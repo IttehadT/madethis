@@ -1,11 +1,57 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Public installation API",
-    "version": "1.0.0",
-    "description": "Read-only metadata on the main host. The gateway rejects unexpected hosts with 421 before routing."
+    "title": "Installation and browser session API",
+    "version": "1.1.0",
+    "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/auth/csrf": {
+      "get": {
+        "operationId": "getRequestToken",
+        "summary": "Create or reuse a browser session and read a masked CSRF token",
+        "responses": {
+          "200": {
+            "description": "Non-cacheable JSON. A new session sets a host-only HttpOnly cookie.",
+            "headers": {
+              "Cache-Control": { "schema": { "type": "string" }, "description": "Includes no-store" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["token"],
+                  "properties": { "token": { "type": "string", "minLength": 1 } },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "429": { "$ref": "#/components/responses/SessionLimited" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "endBrowserSession",
+        "summary": "Invalidate the server session and expire the browser cookie",
+        "description": "Requires the session established by the token request. The browser supplies its cookie and exact Origin. No user-controlled redirects.",
+        "security": [{ "productionSession": [] }, { "developmentSession": [] }],
+        "parameters": [
+          { "in": "header", "name": "Origin", "required": true, "schema": { "type": "string" } },
+          { "in": "header", "name": "X-CSRF-TOKEN", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "303": {
+            "description": "Follow with a GET to the application home page.",
+            "headers": { "Location": { "schema": { "const": "/" } } }
+          },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "429": { "$ref": "#/components/responses/SessionLimited" }
+        }
+      }
+    },
     "/api/v1/config": {
       "get": {
         "operationId": "getPublicIdentity",
@@ -37,7 +83,18 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "productionSession": { "type": "apiKey", "in": "cookie", "name": "__Host-session" },
+      "developmentSession": { "type": "apiKey", "in": "cookie", "name": "platform-local" }
+    },
     "responses": {
+      "SessionDenied": { "description": "The host, origin, browser context or request proof was rejected." },
+      "SessionLimited": {
+        "description": "The application or local gateway request budget was exhausted.",
+        "headers": {
+          "Retry-After": { "description": "Seconds until the next window when limited by Spring.", "schema": { "type": "integer", "minimum": 1 } }
+        }
+      },
       "HostDenied": { "description": "The backend rejected the host or forwarding headers." }
     },
     "schemas": {

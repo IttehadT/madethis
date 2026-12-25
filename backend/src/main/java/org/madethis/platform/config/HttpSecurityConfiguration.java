@@ -1,46 +1,98 @@
-package org.madethis.platform.config;
+/*
+ * update: This file assembles the security checks that run before Spring MVC.
+ * Read it from top to bottom as three decisions about one browser session.
+ * First, choose the cookie settings that Tomcat will use to identify the browser.
+ * Next, install the host, request origin, lifetime and traffic checks.
+ * Finally, allow a small list of reads and let Spring handle protected logout.
+ * An ordinary visit to the preview does not need a session or a login.
+ * BrowserSessionTest exercises the chain. Playwright checks the actual HTTP cookie.
+ */
+package org.madethis.platform.config; // Classes in this package share package-private helpers.
 
-import jakarta.servlet.http.HttpServletRequest;
+import java.time.Clock; // Reads the time. Tests can supply a fixed clock instead.
+import java.time.Duration; // Carries a time value together with its unit.
+import java.util.Set; // A set lists distinct permitted tracking mechanisms.
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
-import org.springframework.http.HttpMethod;
-import org.springframework.security.authorization.AuthorizationDecision;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.boot.web.server.Cookie; // Boot's cookie settings, including SameSite.
+import org.springframework.boot.web.server.WebServerFactoryCustomizer; // Configures the embedded server.
+import org.springframework.boot.web.server.servlet.ConfigurableServletWebServerFactory; // Server setup API.
+import org.springframework.boot.web.server.servlet.Session; // Configuration for all sessions, not one user's data.
+import org.springframework.context.annotation.Bean; // Makes the object returned by a method injectable.
+import org.springframework.context.annotation.Configuration; // Marks a class containing bean factories.
+import org.springframework.core.env.Environment; // Provides the validated local or production mode.
+import org.springframework.http.HttpHeaders; // Standard HTTP header names.
+import org.springframework.http.HttpMethod; // Named request verbs such as GET.
+import org.springframework.http.ResponseCookie; // Builds a Set-Cookie response header.
+import org.springframework.security.authorization.AuthorizationDecision; // Wraps an allow or deny result.
+import org.springframework.security.config.annotation.web.builders.HttpSecurity; // Builds the ordered filter chain.
+import org.springframework.security.web.SecurityFilterChain; // Runs security before a controller is selected.
+import org.springframework.security.web.context.SecurityContextHolderFilter; // Loads a saved identity for a request.
 
-/** Deny new endpoints by default. There is no production login or MCP transport in Phase 0. */
-@Configuration(proxyBeanMethods = false)
-class HttpSecurityConfiguration {
-    @Bean
-    SecurityFilterChain application(HttpSecurity http, PublicIdentity identity, Environment settings)
-            throws Exception {
-        boolean local = "local".equals(settings.getRequiredProperty("APP_ENV"));
-        return http
-                .authorizeHttpRequests(routes -> routes
-                        // Only a local probe can reach health. Nginx also blocks this entire prefix.
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/readiness")
-                        .access((auth, context) -> new AuthorizationDecision(
-                                "127.0.0.1".equals(context.getRequest().getRemoteAddr())))
-                        .requestMatchers(HttpMethod.GET, "/api/v1/config", Installation.LOGO_PATH)
-                        .access((auth, context) -> new AuthorizationDecision(
-                                allowedHost(context.getRequest(), identity.baseDomain(), local)))
-                        .anyRequest().denyAll())
-                .build();
+/** Register shared objects without calling one bean factory from another. */
+@Configuration(proxyBeanMethods = false) // Ask Spring to discover the three @Bean methods below.
+class HttpSecurityConfiguration { // No public modifier means only this package can name this class directly.
+
+    /** Tomcat keeps session state on this server. A browser gets only a random session identifier. */
+    @Bean // Create one reusable session policy during startup.
+    Session browserSession(Environment settings) { // The method returns settings. It does not open a user session.
+        boolean local = "local".equals(settings.getRequiredProperty("APP_ENV")); // Only local HTTP gets the exception.
+        var session = new Session(); // var lets the compiler infer Session from the expression on the right.
+        session.setTimeout(Duration.ofMinutes(30)); // Tomcat expires idle sessions even if nobody logs out.
+        session.setTrackingModes(Set.of(Session.SessionTrackingMode.COOKIE)); // Never add the ID to a URL.
+
+        // An omitted Domain attribute confines the cookie to the issuing host.
+        var cookie = session.getCookie(); // We are editing settings before the server starts.
+        cookie.setName(local ? "platform-local" : "__Host-session"); // condition ? valueIfTrue : valueIfFalse
+        cookie.setPath("/"); // All routes on this host share the session. Required for the __Host- prefix.
+        cookie.setSecure(!local); // ! reverses a boolean. Deployed cookies travel only over HTTPS.
+        cookie.setHttpOnly(true); // Page scripts cannot read the browser's session identifier.
+        cookie.setSameSite(Cookie.SameSite.LAX); // Allow a top-level GET back from a sign-in provider.
+        return session; // Spring passes this configured object to the next two beans.
     }
 
-    /** Nginx preserves the original Host and strips forwarding headers. Do not trust client overrides. */
-    private static boolean allowedHost(HttpServletRequest request, String domain, boolean local) {
-        String host = request.getHeader("Host");
-        if (host == null || request.getHeader("Forwarded") != null || request.getHeader("X-Forwarded-Host") != null) {
-            return false;
-        }
-        if (local) {
-            return host.equals(domain + ":8080") || host.equals("127.0.0.1:8080")
-                    || host.equals("localhost:8080") || host.equals("127.0.0.1:4200")
-                    || host.equals("localhost:4200");
-        }
-        return host.equals(domain) || host.equals(domain + ":443");
+    /** The type inside angle brackets tells Boot which kind of server this callback can configure. */
+    @Bean // Make the callback available to Spring Boot.
+    // The server factory type selects an embedded servlet server.
+    WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> configureServer(Session session) {
+        return factory -> factory.setSession(session); // A lambda is a function Boot calls before starting Tomcat.
+    }
+
+    /** Each chained .method(...) adds a rule to the same builder. build() creates the runnable chain. */
+    @Bean // Spring Security locates this chain by its return type.
+    // The dependencies inside the parentheses are provided by the application context.
+    SecurityFilterChain application(HttpSecurity http, PublicIdentity identity, Environment settings,
+                                    Session session) throws Exception { // Propagate setup failures to stop startup.
+        boolean local = "local".equals(settings.getRequiredProperty("APP_ENV")); // Use the same mode as Tomcat.
+        var guard = new BrowserSessionFilter(identity.baseDomain(), local, Clock.systemUTC()); // One per chain.
+        var cookie = session.getCookie(); // Reuse the exact name and flags when clearing a cookie.
+
+        return http // The next calls describe one chain, returned only after build() finishes.
+                .addFilterBefore(guard, SecurityContextHolderFilter.class) // Check the host before reading identity.
+                .requestCache(cache -> cache.disable()) // Never remember an arbitrary URL as a future redirect.
+                // Two nested lambdas tell Spring to change the session ID after successful authentication.
+                .sessionManagement(policy -> policy.sessionFixation(fixation -> fixation.changeSessionId()))
+                // Login must rotate the ID. Spring's default session-backed CSRF protection remains enabled.
+                .logout(logout -> logout.logoutUrl(BrowserSessionController.LOGOUT) // With CSRF, only POST signs out.
+                        // This callback controls the response once Spring has cleared the server session.
+                        .logoutSuccessHandler((request, response, authentication) -> {
+                            // Spring has invalidated the session. Tell the browser to discard its cookie too.
+                            var expired = ResponseCookie.from(cookie.getName(), "") // Blank value replaces the old ID.
+                                    .path("/").httpOnly(true).secure(cookie.getSecure()) // Match the original scope.
+                                    .sameSite("Lax").maxAge(0).build(); // Zero lifetime requests immediate removal.
+                            response.addHeader(HttpHeaders.SET_COOKIE, expired.toString()); // Send the deletion rule.
+                            response.setStatus(303); // See Other instructs the browser to follow with a GET.
+                            response.setHeader(HttpHeaders.LOCATION, "/"); // Ignore user-provided destination URLs.
+                        }))
+                .authorizeHttpRequests(routes -> routes // Rules match in order, from specific to general.
+                        // Select only the two private GET probes.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/readiness")
+                        .access((auth, context) -> new AuthorizationDecision( // Only a loopback probe sees health.
+                                // Check the direct socket peer even when the request contains proxy headers.
+                                "127.0.0.1".equals(context.getRequest().getRemoteAddr())))
+                        // List public read paths explicitly so new API routes start closed.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/config", Installation.LOGO_PATH,
+                                BrowserSessionController.CSRF).permitAll() // Anonymous reads still pass the guard.
+                        .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
+                .build(); // Return the finished chain. The semicolon ends this multi-line statement.
     }
 }

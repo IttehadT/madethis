@@ -1,34 +1,78 @@
-# Only local development names reach this server. Unknown and wildcard hosts
-# receive no application files while there is no public profile router.
+# update: The local gateway decides which requests may reach Spring.
+# Compose substitutes the test domain at startup while Nginx resolves its own variables per request.
+# Select a server by Host before looking at any route.
+# Serve the Angular build from disk and proxy only four approved API paths.
+# Preserve the original Host and Origin so the Java policy checks the same browser address.
+# Bound session traffic per connected address before it reaches the shared upstream.
+# No private health or administration endpoint is reachable through this file.
+# Allocate one megabyte for per-address counters. The sustained rate is one request per second.
+limit_req_zone $binary_remote_addr zone=session_peers:1m rate=1r/s;
+# Catch addresses that do not name this installation.
 server {
+    # The first listener is also the fallback for unknown hosts.
     listen 8080 default_server;
+    # The underscore is a literal placeholder. default_server handles the fallback.
     server_name _;
+    # Stop processing with Misdirected Request.
     return 421;
 }
 
+# Choose the application routes only for these configured names.
 server {
+    # The gateway is the sole published port in local Compose.
     listen 8080;
+    # Allow the generated test host and two local aliases.
     server_name ${BASE_DOMAIN} 127.0.0.1 localhost;
+    # Read compiled Angular files from this directory.
     root /usr/share/nginx/html;
+    # Keep the Nginx version out of response headers.
     server_tokens off;
+    # Do not record private request paths in an access log.
     access_log off;
+    # Bound currently supported request sizes.
     client_max_body_size 16k;
+    # Limit pauses while receiving a body.
     client_body_timeout 5s;
+    # Bound the time to receive headers.
     client_header_timeout 5s;
+    # Tell browsers to respect declared content types.
     add_header X-Content-Type-Options nosniff always;
+    # Avoid sending private paths as referrers.
     add_header Referrer-Policy no-referrer always;
 
-    # An exact public allowlist keeps actuator, private routes and unimplemented
-    # transport endpoints unreachable. Preserve the original host for Spring.
+    # update: Inherit the same upstream settings in both API locations below.
+    # Forward the exact browser authority including its local port.
+    proxy_set_header Host $http_host;
+    # Bound the initial connection wait.
+    proxy_connect_timeout 3s;
+    # Bound pauses while waiting for Spring.
+    proxy_read_timeout 6s;
+    # Use Too Many Requests for a throttled response.
+    limit_req_status 429;
+
+    # GET reads the public settings or the optional image without creating a session.
+    # Match two named public paths from start to end.
     location ~ ^/api/v1/(config|brand-logo)$ {
+        # Permit reads only.
         limit_except GET { deny all; }
-        proxy_set_header Host $http_host;
-        proxy_connect_timeout 3s;
-        proxy_read_timeout 6s;
+        # Pass the original path to Spring on the private network.
         proxy_pass http://backend:8081;
     }
 
+    # Spring selects the exact method and verifies origin and token before ending a session.
+    # Restrict the gateway to the two session routes.
+    location ~ ^/api/v1/auth/(csrf|logout)$ {
+        # Permit a short burst before the rate limit rejects excess traffic.
+        limit_req zone=session_peers burst=10 nodelay;
+        # Reject other HTTP methods at the gateway.
+        limit_except GET POST { deny all; }
+        # Keep cookies and origin checks in the Spring application.
+        proxy_pass http://backend:8081;
+    }
+
+    # For other URLs look only at built files.
     location / {
+        # Try a file or directory, then return HTTP 404.
         try_files $uri $uri/ =404;
     }
 }
