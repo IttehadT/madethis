@@ -1,0 +1,33 @@
+/*
+ * Reuse the account controls and solid reading surface.
+ * Stack fields to leave space for long addresses.
+ * Preserve body line breaks during review.
+ * Allow resizing without horizontal overflow.
+ * Isolate plain text direction from the rest of the dashboard.
+ */
+form {
+  display: grid;
+  align-items: stretch;
+}
+fieldset,
+textarea {
+  min-width: 0;
+  padding: var(--md);
+  border: var(--hairline);
+  border-radius: var(--radius);
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--canvas);
+  font: inherit;
+  font-weight: 400;
+}
+.text {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+section {
+  overflow-wrap: anywhere;
+}

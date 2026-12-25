@@ -126,10 +126,11 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
             response.setStatus(403); // Require a session and a header. Spring verifies the actual token next.
             return; // The framework never handles a write that failed this preliminary check.
         }
-        // update: Apply the same small JSON limit to handle and account writes.
+        // update: A 64 KiB text body may expand to six JSON characters per byte when escaped.
+        int limit=path.equals("/api/v1/me/mail/preview") ? 409600 : 4096;
         if (!read && (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/handles")
                 || path.startsWith("/api/v1/me/") || path.startsWith("/api/v1/admin/")) && !path.equals(BrowserSessionController.LOGOUT)
-                && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 4096)) {
+                && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > limit)) {
             response.setStatus(413); // Bound JSON before parsing, including unbounded chunked bodies.
             return;
         }

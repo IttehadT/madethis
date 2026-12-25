@@ -284,4 +284,31 @@ class WebmailTest extends PostgresIntegrationTest {
         reader.prune();
         assertThat(mailbox.usage(alias).pruned()).isOne();
     }
+
+    @Autowired Compose compose;
+    @Autowired tools.jackson.databind.ObjectMapper json;
+
+    @Test
+    void onlyAnOwnedSenderAndOneExplicitRecipientReachReview() {
+        activate();
+        reader.sample(account);
+        UUID source=reader.list(account,"inbox",0,20).items().getFirst().id();
+        var draft=new Compose.Draft("team@example.org","Re: Portfolio","Thanks",source);
+        assertThat(compose.review(account,draft).from()).isEqualTo(address);
+        assertThat(compose.validate(account,draft).referenceId()).contains("@example.org>");
+        var other=member();
+        assertThatThrownBy(() -> compose.validate(other,draft)).hasMessage("MAIL_NOT_FOUND");
+        assertThatThrownBy(() -> compose.validate(account,new Compose.Draft(destination,"Hi","Body",source))).hasMessage("INVALID_REPLY");
+        for (var invalid:List.of("x@example.org,y@example.org",address,"x@example.org\r\nCc: more@example.org")) {
+            assertThatThrownBy(() -> compose.review(account,new Compose.Draft(invalid,"Hi","Body",null))).hasMessage("INVALID_ADDRESS");
+        }
+        assertThatThrownBy(() -> compose.review(account,new Compose.Draft(destination,"a\nb","body",null))).hasMessage("INVALID_SUBJECT");
+        assertThatThrownBy(() -> compose.review(account,new Compose.Draft(destination,"Hi","€".repeat(22000),null))).hasMessage("INVALID_BODY");
+        // Verify the real JSON boundary rejects extra fields, including a spoofed From address.
+        for (var key:List.of("from","replyTo","cc","bcc","attachments","headers")) {
+            String extra="{\"to\":\"one@example.org\",\"subject\":\"Hi\",\"body\":\"hello\",\""+key+"\":\"x\"}";
+            assertThatThrownBy(() -> json.readValue(extra,Compose.Draft.class)).isInstanceOf(RuntimeException.class);
+        }
+        assertThat(reader.list(account,"sent",0,20).items()).isEmpty(); // A review never sends.
+    }
 }

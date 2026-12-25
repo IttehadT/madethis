@@ -10,14 +10,16 @@
 <section aria-label="Webmail" [attr.aria-busy]="busy()">
   <div class="row">
     <h2>Webmail</h2>
-    <button type="button" (click)="reload()" [disabled]="busy()">
+    <button type="button" [hidden]="editor()" (click)="reload()" [disabled]="busy()">
       {{ route() ? 'Refresh mailbox' : 'Open mailbox' }}
     </button>
   </div>
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
-  @if (route(); as box) {
+  @if (editor(); as draft) {
+    <app-compose [source]="draft.source" (discarded)="editor.set(null)" />
+  } @else if (route(); as box) {
     <div class="identity">
       <strong>{{ box.address }}</strong><small>{{ box.state }}</small>
       @if (box.simulated) {
@@ -124,10 +126,16 @@
         >
           Sent
         </button>
+        @if (box.state === 'ACTIVE') {
+          <button type="button" (click)="editor.set({ source: null })">Compose</button>
+        }
       </nav>
       @if (message(); as item) {
         <article>
           <h3>{{ item.subject }}</h3>
+          @if (item.folder === 'inbox' && box.state === 'ACTIVE') {
+            <button type="button" (click)="editor.set({ source: item })">Reply</button>
+          }
           <p>{{ item.folder === 'inbox' ? 'From' : 'To' }} {{ item.peer }}</p>
           @if (item.replyTo) {
             <p>Reply-To {{ item.replyTo }}</p>

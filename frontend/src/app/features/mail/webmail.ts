@@ -9,6 +9,7 @@
  */
 import { Component, inject, input, signal, DestroyRef } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { Compose, type Source } from './compose'; // update: A draft lives only while the editor is open.
 import { AccountApi } from '../account/account-api';
 
 /** The provider's verification progress and combined storage consumption. */
@@ -48,7 +49,7 @@ interface Page {
   selector: 'app-webmail',
   templateUrl: './webmail.html',
   styleUrls: ['../account/settings.scss', './webmail.scss'],
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, Compose],
 })
 export class Webmail {
   private readonly api = inject(AccountApi); // Reuse one CSRF token per browser session.
@@ -58,6 +59,7 @@ export class Webmail {
   readonly list = signal<Page>({ items: [], more: false });
   readonly message = signal<Message | null>(null);
   readonly busy = signal(false);
+  readonly editor = signal<{ source: Source | null } | null>(null);
   readonly error = signal('');
   readonly confirm = signal('');
   folder = 'inbox';

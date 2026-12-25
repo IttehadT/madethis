@@ -49,3 +49,11 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** Who supplies the owner ID? The signed-in session. Why use interpolation? It displays text safely. When do expired copies disappear? Reads exclude them immediately at 90 days, then a background batch deletes them.
 
 **Checked** — Thirteen focused Spring checks, lint and the 390 px Edge mailbox exercise passed.
+
+## 6.7 Review a recipient
+
+[Compose](../backend/src/main/java/org/madethis/platform/mail/Compose.java) reuses one validation method for plain text. In a reply to the sample, choose the sender or team address, then review. Java compares the recipient to the owner's stored original and derives the reply reference there. The [editor](../frontend/src/app/features/mail/compose.ts) holds a draft only in memory. Closing its view removes the draft. The first lint pass caught an output called close colliding with a DOM event. Renaming it discarded and implementing OnInit made its purpose explicit.
+
+**Review.** Where does From originate? The active claim. Why reject unknown fields? A supplied CC or attachment cannot silently change the contract. Does review submit mail? No.
+
+**Checked** — Fourteen focused backend checks passed. Lint and Angular build passed after fixing the event name.

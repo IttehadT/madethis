@@ -20,9 +20,16 @@ import org.springframework.web.bind.annotation.*;
 class MailController {
     private final MailRouting routing;
     private final MailReader reader;
-    MailController(MailRouting routing,MailReader reader) {
+    private final Compose compose;
+    MailController(MailRouting routing,MailReader reader,Compose compose) {
         this.routing=routing;
         this.reader=reader;
+        this.compose=compose;
+    }
+
+    @PostMapping("/mail/preview")
+    Compose.Review review(@AuthenticationPrincipal Member user,@RequestBody Compose.Draft draft) {
+        return compose.review(user,draft);
     }
 
     @PostMapping("/email/sample")

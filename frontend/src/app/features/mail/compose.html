@@ -1,0 +1,75 @@
+<!--
+  This form accepts a single recipient and plain text only.
+  ngModel binds the visible fields to an in-memory draft.
+  Replies show the original sender and any distinct reply address.
+  A radio choice makes the destination explicit.
+  The review renders the server's canonical addresses.
+  Edits return to the form and invalidate the prior review.
+-->
+<section aria-label="Write a message">
+  <h3>{{ source() ? 'Reply' : 'New message' }}</h3>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  @if (review(); as item) {
+    <p>From {{ item.envelope.from }}</p>
+    <strong>To {{ item.envelope.to }}</strong>
+    <h4>{{ item.draft.subject }}</h4>
+    <div class="text">{{ item.draft.body }}</div>
+    <p>Review the recipient carefully. Anyone can forge a sender address.</p>
+    <button type="button" (click)="review.set(null)">Edit message</button>
+  } @else {
+    <form method="post" (ngSubmit)="preview()">
+      @if (source(); as original) {
+        <fieldset>
+          <legend>Choose one reply recipient</legend>
+          <label class="choice"
+            ><input
+              type="radio"
+              name="to"
+              [(ngModel)]="to"
+              [value]="original.peer"
+              required
+            />Sender {{ original.peer }}</label
+          >
+          @if (original.replyTo && original.replyTo !== original.peer) {
+            <label class="choice"
+              ><input
+                type="radio"
+                name="to"
+                [(ngModel)]="to"
+                [value]="original.replyTo"
+                required
+              />Reply-To {{ original.replyTo }}</label
+            >
+          }
+        </fieldset>
+      } @else {
+        <label
+          >Recipient<input
+            type="email"
+            name="to"
+            [(ngModel)]="to"
+            required
+            maxlength="254"
+            autocomplete="off"
+        /></label>
+      }
+      <label>Subject<input name="subject" [(ngModel)]="subject" required maxlength="200" /></label>
+      <label
+        >Message<textarea
+          name="body"
+          [(ngModel)]="body"
+          required
+          maxlength="65536"
+          rows="6"
+        ></textarea>
+      </label>
+      <small>Plain text up to 64 KiB. One person only. No attachments or outreach campaigns.</small>
+      <button type="submit" [disabled]="busy() || !to || !subject.trim() || !body.trim()">
+        Review recipient
+      </button>
+    </form>
+  }
+  <button type="button" [disabled]="busy()" (click)="discarded.emit()">Discard draft</button>
+</section>
