@@ -18,7 +18,7 @@
     <p role="alert">{{ error() }}</p>
   }
   @if (editor(); as draft) {
-    <app-compose [source]="draft.source" (discarded)="editor.set(null)" />
+    <app-compose [source]="draft.source" (discarded)="editor.set(null)" (queued)="sent()" />
   } @else if (route(); as box) {
     <div class="identity">
       <strong>{{ box.address }}</strong><small>{{ box.state }}</small>

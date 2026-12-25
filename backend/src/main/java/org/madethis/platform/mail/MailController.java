@@ -21,10 +21,19 @@ class MailController {
     private final MailRouting routing;
     private final MailReader reader;
     private final Compose compose;
-    MailController(MailRouting routing,MailReader reader,Compose compose) {
+    private final Outbox outbox;
+    MailController(MailRouting routing,MailReader reader,Compose compose,Outbox outbox) {
         this.routing=routing;
         this.reader=reader;
         this.compose=compose;
+        this.outbox=outbox;
+    }
+
+    @PostMapping("/mail/send")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    Outbox.Receipt send(@AuthenticationPrincipal Member user,@RequestHeader("Idempotency-Key") UUID key,
+                        @RequestBody Outbox.Request input) {
+        return outbox.queue(user,key,input);
     }
 
     @PostMapping("/mail/preview")

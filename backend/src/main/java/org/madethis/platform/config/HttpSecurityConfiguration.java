@@ -109,7 +109,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                                 "/api/v1/auth/email", "/api/v1/auth/email/confirm", "/api/v1/auth/revoke",
                                 "/api/v1/handles", "/api/v1/me/handle/release", "/api/v1/me/domain/preview",
                                 "/api/v1/me/email/destination", "/api/v1/me/email/simulate", "/api/v1/me/email/sample",
-                                "/api/v1/me/mail/preview", "/api/v1/admin/handles/*/suspend") // update: The service also enforces ADMIN.
+                                "/api/v1/me/mail/preview", "/api/v1/me/mail/send", "/api/v1/admin/handles/*/suspend") // update: The service also enforces ADMIN.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         // update: Confirm an exact session preview only with a still-active account.
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/me/mail/*")

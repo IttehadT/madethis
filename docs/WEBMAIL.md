@@ -57,3 +57,11 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** Where does From originate? The active claim. Why reject unknown fields? A supplied CC or attachment cannot silently change the contract. Does review submit mail? No.
 
 **Checked** — Fourteen focused backend checks passed. Lint and Angular build passed after fixing the event name.
+
+## 6.8 Reserve a send
+
+[Outbox](../backend/src/main/java/org/madethis/platform/mail/Outbox.java) locks the claim, then a single budget row. Two tabs repeating the same key observe one receipt. A changed payload conflicts. The private message, request digest and reservation commit together. Delete the Sent copy and its charge still counts against the rolling 24-hour and 31-day windows. Only the local simulation accepts work in this checkpoint.
+
+**Review.** What happens if a save fails? The whole transaction rolls back. What does 202 mean? The job exists. Can you recover a lost response? Retry the exact review under its original key, or check Sent before starting again.
+
+**Checked** — Sixteen focused backend checks, lint and build passed. Concurrent retries charged once. Consent, deletion, suppression and monthly limits were exercised.

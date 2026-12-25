@@ -52,6 +52,8 @@ class WebmailTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        db.update("DELETE FROM platform.mail_suppressions WHERE recipient_hash=?",Outbox.hash(destination));
+        db.update("DELETE FROM platform.outbound_mail WHERE alias_id=?",alias);
         db.update("DELETE FROM platform.local_routes WHERE address IN (?,?)",address,destination);
         db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",alias);
         db.update("DELETE FROM platform.email_aliases WHERE handle_id=?",alias);
@@ -310,5 +312,48 @@ class WebmailTest extends PostgresIntegrationTest {
             assertThatThrownBy(() -> json.readValue(extra,Compose.Draft.class)).isInstanceOf(RuntimeException.class);
         }
         assertThat(reader.list(account,"sent",0,20).items()).isEmpty(); // A review never sends.
+    }
+
+    @Autowired Outbox outbox;
+    private Outbox.Request request(String text) {
+        return new Outbox.Request(new Compose.Draft(destination,"Review",text,null),routing.state(account).revision(),true,true);
+    }
+
+    @Test
+    void concurrentReplayCostsOneReservationEvenAfterDeletion() throws Exception {
+        activate();
+        var key=UUID.randomUUID();
+        var request=request("One click");
+        try (var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(()->outbox.queue(account,key,request));
+            var second=pool.submit(()->outbox.queue(account,key,request));
+            var receipt=first.get();
+            assertThat(second.get()).isEqualTo(receipt);
+            reader.change(account,receipt.id(),null,true);
+            assertThat(outbox.queue(account,key,request).status()).isEqualTo("CANCELLED");
+        }
+        assertThatThrownBy(()->outbox.queue(account,key,request("Different"))).hasMessage("KEY_CONFLICT");
+        for (int i=1;i<5;i++) outbox.queue(account,UUID.randomUUID(),request("Note "+i));
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request)).hasMessage("SEND_LIMIT");
+        assertThat(reader.list(account,"sent",0,20).items()).hasSize(4);
+    }
+
+    @Test
+    void consentSuppressionAndRollingMonthAreIndependent() {
+        activate();
+        var value=request("Example");
+        var missing=new Outbox.Request(value.draft(),value.revision(),true,false);
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),missing)).hasMessage("CONFIRMATION_REQUIRED");
+        db.update("INSERT INTO platform.mail_suppressions VALUES (?,'BOUNCED',now()+interval '1 day')",Outbox.hash(destination));
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),value)).hasMessage("SEND_BLOCKED");
+        db.update("DELETE FROM platform.mail_suppressions WHERE recipient_hash=?",Outbox.hash(destination));
+        // Put the previous 30 reservations outside today's window and inside this month's.
+        db.update("""
+                INSERT INTO platform.outbound_mail(id,owner_id,alias_id,revision,request_key,payload_hash,recipient_hash,created_at)
+                SELECT gen_random_uuid(),?,?,2,gen_random_uuid(),'test','test',now()-interval '7 days'
+                FROM generate_series(1,30)
+                """,account.owner(),alias);
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),value)).hasMessage("SEND_LIMIT");
+        assertThat(mailbox.usage(alias).messages()).isZero();
     }
 }

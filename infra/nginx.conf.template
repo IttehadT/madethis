@@ -111,7 +111,7 @@ server {
     }
 
     # A fully escaped 64 KiB text body can expand sixfold. Spring enforces decoded limits.
-    location = /api/v1/me/mail/preview {
+    location ~ ^/api/v1/me/mail/(preview|send)$ {
         limit_except POST { deny all; }
         client_max_body_size 400k;
         proxy_pass http://backend:8081;

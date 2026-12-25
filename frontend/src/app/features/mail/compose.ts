@@ -39,8 +39,10 @@ interface Review {
 export class Compose implements OnInit {
   private readonly api = inject(AccountApi);
   readonly source = input.required<Source | null>();
+  readonly queued = output<void>();
+  consent = false;
   readonly discarded = output<void>();
-  readonly review = signal<{ draft: Draft; envelope: Review } | null>(null);
+  readonly review = signal<{ draft: Draft; envelope: Review; key: string } | null>(null);
   readonly error = signal('');
   readonly busy = signal(false);
   to = '';
@@ -67,9 +69,35 @@ export class Compose implements OnInit {
     };
     try {
       const envelope = await this.api.post<Review>('webmail/mail/preview', draft);
-      this.review.set({ draft, envelope });
+      this.consent = false;
+      this.review.set({ draft, envelope, key: crypto.randomUUID() }); // One key survives all retries of this exact review.
     } catch (error) {
       this.error.set(this.api.explain(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** A failed response keeps the same key. A new draft gets a different one. */
+  async send(): Promise<void> {
+    const item = this.review();
+    if (!item || !this.consent || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.api.write(
+        'POST',
+        'webmail/mail/send',
+        {
+          draft: item.draft,
+          revision: item.envelope.revision,
+          confirmed: true,
+          consent: this.consent,
+        },
+        item.key,
+      );
+      this.queued.emit(); // The parent loads Sent to display the latest outcome.
+    } catch (error) {
+      this.error.set(this.api.explain(error) + ' Check Sent before starting another message.');
     } finally {
       this.busy.set(false);
     }

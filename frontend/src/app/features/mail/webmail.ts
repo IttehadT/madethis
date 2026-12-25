@@ -163,4 +163,12 @@ export class Webmail {
       await this.refresh();
     });
   }
+
+  /** A 202 response means the server has reserved one slot. Reload its status. */
+  sent(): void {
+    this.editor.set(null);
+    this.folder = 'sent';
+    this.page = 0;
+    this.reload();
+  }
 }

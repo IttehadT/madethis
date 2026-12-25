@@ -489,6 +489,7 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | GET /api/v1/me/mail/{id} | owner | Own safe text body, metadata and delivery/forwarding status |
 | PATCH /api/v1/me/mail/{id} | owner | Set read status |
 | DELETE /api/v1/me/mail/{id} | owner | Delete own message |
+| POST /api/v1/me/mail/preview | owner | Validate a draft and read its sender, recipient and revision |
 | POST /api/v1/me/mail/send | owner, confirmed | Validate one-to-one send, enforce alias/quotas, enqueue and return 202 |
 | POST /internal/mail/resolve | Worker credential only | Exact active envelope alias lookup, short-lived route revision and verified forwarding destination |
 | POST /internal/mail/inbound | Worker credential only | Bounded MIME ingest or metadata stub, revalidate alias/revision and return status |
@@ -558,10 +559,10 @@ If another owner wins the race, return 409 with a safe problem body. The respons
 
 Return 200 with the normalized document and revision 1. Flush any pending edit before publication. On `POST /api/v1/me/cv/publish`, send `{"expectedRevision":1}` after the user confirms the visible fields. Only display name and the project are visible for this example. If another tab already saved revision 2, respond with 409, `VERSION_CONFLICT` and the latest revision. Keep the local edits available for review. Use the same revision check for MCP. An unpublish must succeed without requiring a fresh draft.
 
-**Queue a message.** Send `POST /api/v1/me/mail/send` with a fresh `Idempotency-Key` header for each deliberate send.
+**Queue a message.** First post the inner draft to `/api/v1/me/mail/preview`. Check the returned sender, recipient and revision, review the text and confirm expected personal correspondence. Send `POST /api/v1/me/mail/send` with a fresh `Idempotency-Key` header for each deliberate send.
 
 ```json
-{"to":"reviewer@example.org","subject":"Project review","body":"Thanks for requesting my project details."}
+{"draft":{"to":"reviewer@example.org","subject":"Project review","body":"Thanks for requesting my project details.","replyToMessage":null},"revision":2,"confirmed":true,"consent":true}
 ```
 
 The test relay captures the message locally. Return 202 with a message ID and `QUEUED` status. Repeating the same request and key for the same user returns the existing message without another quota charge. Changing the payload under that key returns 409. Refuse sender overrides. Only the server can supply the sender. Record provider acceptance separately from delivery.

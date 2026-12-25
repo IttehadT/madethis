@@ -68,13 +68,16 @@ export class AccountApi {
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     action: string,
     body: object,
+    requestKey?: string, // update: Only a deliberate send has an idempotency key.
   ): Promise<T> {
     const csrf = await this.requestToken(); // A new page always checks its current cookie.
     try {
       return await firstValueFrom(
         this.http.request<T>(method, this.endpoint(action), {
           body, // update: Preview and confirmation share CSRF and timeout handling.
-          headers: { 'X-CSRF-TOKEN': csrf.token },
+          headers: requestKey
+            ? { 'X-CSRF-TOKEN': csrf.token, 'Idempotency-Key': requestKey }
+            : { 'X-CSRF-TOKEN': csrf.token },
           timeout: 10000,
         }),
       );

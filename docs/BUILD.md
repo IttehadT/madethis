@@ -935,3 +935,27 @@ git status --short --branch
 ```
 
 See [checkpoint 6.7](WEBMAIL.md#67-review-a-recipient) for the expected outcome and recovery notes.
+
+### Checkpoint 6.8
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reserve durable idempotent mail jobs within independent quotas"
+git status --short --branch
+```
+
+See [checkpoint 6.8](WEBMAIL.md#68-reserve-a-send) for the expected outcome and recovery notes.

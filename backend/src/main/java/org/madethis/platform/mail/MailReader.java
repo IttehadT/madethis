@@ -57,6 +57,11 @@ class MailReader {
     void change(Member user,UUID id,Boolean read,boolean delete) {
         var claim=mailbox.claim(user.owner(),true); // Serialize against claim withdrawal.
         if (!delete && read==null) throw new Mailbox.Problem("INVALID_INPUT");
+        // update: The charge survives deletion. Only an unstarted job can be recalled.
+        if (delete) db.sql("""
+                UPDATE platform.outbound_mail SET state='CANCELLED'
+                WHERE message_id=:id AND alias_id=:alias AND state='QUEUED'
+                """).param("id",id).param("alias",claim.id()).update();
         String command=delete ? "DELETE FROM platform.mail_messages"
                 : "UPDATE platform.mail_messages SET read_at="+(read ? "coalesce(read_at,now())" : "NULL");
         int count=db.sql(command+" WHERE id=:id AND alias_id=:alias AND created_at>now()-interval '90 days'")

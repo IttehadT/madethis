@@ -17,7 +17,16 @@
     <h4>{{ item.draft.subject }}</h4>
     <div class="text">{{ item.draft.body }}</div>
     <p>Review the recipient carefully. Anyone can forge a sender address.</p>
-    <button type="button" (click)="review.set(null)">Edit message</button>
+    <label class="choice"
+      ><input type="checkbox" [(ngModel)]="consent" /> I confirm this recipient expects my message
+      or has agreed to hear from me.</label
+    >
+    <small
+      >Up to 5 messages in 24 hours and 30 in 31 days. Queued messages count toward these
+      limits.</small
+    >
+    <button type="button" [disabled]="!consent || busy()" (click)="send()">Confirm and send</button>
+    <button type="button" [disabled]="busy()" (click)="review.set(null)">Edit message</button>
   } @else {
     <form method="post" (ngSubmit)="preview()">
       @if (source(); as original) {

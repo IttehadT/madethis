@@ -77,7 +77,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **6.5** Forward the original to the verified destination. Track storage and forwarding separately. Simulate full storage, deactivation, ambiguous forwarding and temporary lookup failure. [Lesson](WEBMAIL.md#65-forward-once-per-decision).
 - [x] **6.6** Build paginated Inbox and Sent, message view, read state, delete and retention notices. Verify automatic pruning, owner checks and quota display. [Lesson](WEBMAIL.md#66-read-private-messages).
 - [x] **6.7** Build Compose and Reply with clear recipient confirmation. Derive sender identity on the server. Reject spoofed headers, bulk recipients and unsupported attachments. [Lesson](WEBMAIL.md#67-review-a-recipient).
-- [ ] **6.8** Queue outbound mail with idempotency, consent, suppression and atomic daily and monthly limits. Verify one deliberate send incurs one charge against the quota.
+- [x] **6.8** Queue outbound mail with idempotency, consent, suppression and atomic daily and monthly limits. Verify one deliberate send incurs one charge against the quota. [Lesson](WEBMAIL.md#68-reserve-a-send).
 - [ ] **6.9** Add the local relay and gated OCI SMTP adapter with TLS. Test rejection, cancellation, transient failure, uncertain acceptance, bounce and complaint handling. Never automatically resend after ambiguous acceptance.
 - [ ] **6.10** Disable aliases and cancel pending sends immediately on suspension or release. Reconcile provider cleanup, permanently retire previously activated mail names on release and test attempted reuse beyond the normal hold period.
 
