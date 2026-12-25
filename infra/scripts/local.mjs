@@ -97,6 +97,7 @@ if (import.meta.main) { // Run commands only when Node starts this file directly
     // A native development database is dedicated to this project and listens on loopback.
     // Swap just the internal address for the dedicated local server.
     env.DB_URL = settings.DB_URL.replace('//postgres:5432/', '//127.0.0.1:55438/');
+    env.MCP_LOCAL = 'true'; // update: Only the native loopback lab serves the local test client.
     env.BIND_ADDRESS = '127.0.0.1'; // Listen only on this machine.
     env.BRANDING_DIR = resolve(root, 'config/branding'); // Give Spring the approved asset folder.
     // Windows locks a running JAR. Launch a disposable copy so Maven can rebuild target/.

@@ -38,7 +38,7 @@
         <!-- Pin the test integration dependency family. -->
         <spring-ai.version>2.1.1</spring-ai.version>
     </properties>
-    <!-- Share versions without starting an MCP server. -->
+    <!-- update: Align the Spring AI HTTP transport and SDK with the same BOM. -->
     <dependencyManagement>
         <!-- Import the controlled dependency list below. -->
         <dependencies>
@@ -124,13 +124,19 @@
             <!-- Load the driver when the program runs. -->
             <scope>runtime</scope>
         </dependency>
-        <!-- The transport is present only in integration tests until consent and token validation exist. -->
+        <!-- update: Spring Security validates access tokens before the stateless MCP router runs. -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <!-- Exercise MCP discovery only in tests. -->
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
-            <!-- Exclude this starter from the application JAR. -->
-            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-resource-server</artifactId>
+        </dependency>
+        <!-- OAuth authorization codes and PKCE stay inside the security framework. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-authorization-server</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

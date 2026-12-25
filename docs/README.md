@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 6 complete locally.** Pause for owner review before Phase 7.1. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
+**Phase 7 in progress.** Next is 7.2. See the [MCP lessons](MCP.md) and [commands](BUILD.md#13-phase-7-mcp-lab). No external client has been connected.
 
 ## Where to look
 
@@ -84,6 +84,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 6.8 | [Reserve a send](WEBMAIL.md#68-reserve-a-send). Sixteen focused backend checks, lint and build passed. Concurrent retries charged once. Consent, deletion, suppression and monthly limits were exercised. | Next is 6.9. |
 | 2026-12-25 | 6.9 | [Reconcile relay outcomes](WEBMAIL.md#69-reconcile-relay-outcomes). Nineteen backend checks, lint and a mobile Edge reply through the local relay passed. Real SMTP and provider feedback remain unverified. | Next is 6.10. |
 | 2026-12-26 | 6.10 | [Retire a mail name](WEBMAIL.md#610-retire-a-mail-name). 108 backend checks with V1–V16, seven Node tests, three Angular tests, format, lint and production build passed. Six native browser tests and three gateway tests passed with three native-only gateway skips. The mobile mailbox lab passed through Angular and Nginx. No live delivery or remote publication. | Owner review. |
+| 2026-12-26 | 7.1 | [Authenticate every request](MCP.md#71-authenticate-every-request). Seven focused tests passed, including a real MCP initialize request, wildcard denial, discovery, expiry, wrong issuer, wrong audience and revocation. | Next is 7.2. |
 
 ## Open issues and decisions
 

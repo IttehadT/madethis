@@ -1053,3 +1053,28 @@ Set-Location ..
 ```
 
 The focused tests simulate provider outages and pending cleanup. The [operator guide](OPERATIONS.md#webmail-operator-checks) lists credentials and trials still required. No SMTP submission, DNS change or deployment is part of this lab.
+
+## 13. Phase 7 MCP lab
+
+Read [the lessons](MCP.md). From the root, use sections 2 and 3 and the disposable PostgreSQL instance. Check each result for zero failures and review the working diff and untracked files before staging. The Git commands record local history. Stop for unrelated changes and never replay existing commits. These steps do not push or enable providers.
+
+### Checkpoint 7.1
+
+```powershell
+git switch -c feature/authenticated-mcp
+Set-Location backend
+.\mvnw.cmd -B -ntp compile
+.\mvnw.cmd -o -B -ntp "-Dtest=McpTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs backend/pom.xml infra/scripts/local.mjs infra/nginx.conf.template frontend/proxy.conf.json
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: protect the stateless Spring AI transport and expose resource discovery"
+git status --short --branch
+```
+
+See [checkpoint 7.1](MCP.md#71-authenticate-every-request) for the expected outcome and recovery notes.

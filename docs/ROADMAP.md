@@ -87,7 +87,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 
 **Goal** — An approved client uses tested account, handle and DNS services. CV tools follow their services in Phases 3 and 4. Covers C02, C08, C13 and C14.
 
-- [ ] **7.1** Connect the compatible Spring AI server to the main host using authenticated HTTP. Verify discovery metadata, issuer, audience and denial of anonymous tools.
+- [x] **7.1** Connect the compatible Spring AI server to the main host using authenticated HTTP. Verify discovery metadata, issuer, audience and denial of anonymous tools. [Lesson](MCP.md#71-authenticate-every-request).
 - [ ] **7.2** Add client registration policy, authorization code with PKCE, consent, scoped tokens, expiry, rotation and revocation. Test invalid redirects and wrong-resource tokens.
 - [ ] **7.3** Expose handle availability and account status. Verify scoped responses omit credentials, private mail and forwarding data. Keep unavailable CV and publishing tools and permissions out of discovery and consent.
 - [ ] **7.4** Implement claim through the tested handle service. Test invalid arguments, read-only grants, competing claims and denial of cross-account access.

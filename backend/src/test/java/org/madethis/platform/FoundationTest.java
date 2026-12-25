@@ -80,19 +80,19 @@ class FoundationTest extends PostgresIntegrationTest { // extends inherits the s
         mvc.perform(get("/api/v1/me")).andExpect(status().isForbidden()); // An undeclared route remains private.
     }
 
-    @Test // Exercise the test-only MCP route.
+    @Test // update: The stateless transport has an independent bearer challenge.
     void transportIsDiscoveredButAnonymousCallsFailEvenWithCsrf() throws Exception { // CSRF proof alone never grants an identity.
         // Checking the router separately prevents a missing starter from looking like protection.
         // Confirm that the test transport exists before checking access.
-        assertThat(context.containsBean("webMvcStreamableServerRouterFunction")).isTrue();
+        assertThat(context.containsBean("webMvcStatelessServerRouterFunction")).isTrue();
         // update: Supply a valid origin, host and CSRF header so route authorization is the remaining check.
-        mvc.perform(post("/mcp").header("Host", "profiles.test:8080") // Approved main host.
-                .header("Origin", "http://profiles.test:8080") // A matching browser origin.
+        mvc.perform(post("/mcp").header("Host", "127.0.0.1:4200") // Approved main host.
+                .header("Origin", "http://127.0.0.1:4200") // Local issuer origin.
                 // Place the test token in the same header a browser uses. Send a JSON body.
                 .with(csrf().asHeader()).contentType("application/json")
                 // The request body asks the transport to list its tools.
                 .content("""
                         {"jsonrpc":"2.0","method":"tools/list","id":1}
-                        """)).andExpect(status().isForbidden()); // A client without authentication must remain blocked.
+                        """)).andExpect(status().isUnauthorized()); // A client without a bearer token gets discovery metadata.
     }
 }

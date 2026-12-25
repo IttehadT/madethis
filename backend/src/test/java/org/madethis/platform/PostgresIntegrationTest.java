@@ -27,8 +27,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer; // Starts the database
     "APP_ENV=local", "BASE_DOMAIN=profiles.test", "BRAND_NAME=Example", "BRAND_LOGO=",
     // Also cover system color mode and the opaque fallback.
     "COLOR_MODE=system", "GLASS_MODE=solid", "AUTHOR_NAME=Example Maintainer",
-    // Synthetic attribution and test-only MCP transport.
-    "AUTHOR_HANDLE=maintainer", "REPOSITORY_NAME=profiles", "spring.ai.mcp.server.protocol=STREAMABLE"
+    // update: Synthetic attribution and a disposable signing key for the local MCP lab.
+    "AUTHOR_HANDLE=maintainer", "REPOSITORY_NAME=profiles", "MCP_LOCAL=true", "MCP_TEST_KEYS=true"
 })
 @AutoConfigureMockMvc // Exercise the real MVC security filters without opening a network port.
 public abstract class PostgresIntegrationTest { // abstract defines a base class. Concrete subclasses provide the actual tests.

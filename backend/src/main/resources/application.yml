@@ -19,6 +19,17 @@ server: # Network settings for incoming HTTP requests.
 spring: # Framework services share this namespace.
   application: # Identify this program in its logs.
     name: platform # Use a stable internal application name.
+  # update: The native lab opts in separately. Production needs an explicit owner switch.
+  ai:
+    mcp:
+      server:
+        enabled: ${MCP_LOCAL:${MCP_ENABLED:false}}
+        protocol: STATELESS # Streamable HTTP without a reusable transport session.
+        name: ${BRAND_NAME}
+        capabilities:
+          resources: false
+          prompts: false
+          completion: false
   datasource: # Configure the PostgreSQL connection source.
     url: ${DB_URL} # The launcher selects a local or container URL.
     username: ${DB_USER} # Database role, separate from a website account.
