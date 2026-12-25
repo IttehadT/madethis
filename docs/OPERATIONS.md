@@ -1,6 +1,6 @@
 # Deployment, operations and recovery
 
-This runbook defines the expected implementation and release process. The [local file setup](#22-public-metadata-and-secret-configuration) is available now. Application commands and release scripts are planned for Phases 0 and 8 respectively. Check the [work record](README.md#work-record) for verified results. No external resources have been provisioned. Read [PROJECT.md](PROJECT.md) for behavior, [AGENTS.md](../AGENTS.md) for coding standards and [README.md](../README.md) for the contributor entry point.
+The [native local preview](#24-native-development-and-tests) is available. The [Compose path](#23-local-compose) has passed configuration validation and awaits a container runtime test. Production provisioning, release and recovery remain plans. No external resources have been provisioned. See [the work record](README.md#work-record), [the specification](PROJECT.md), [repository instructions](../AGENTS.md) and [contributor guide](../README.md).
 
 ## 1. Free-tier deployment contract
 
@@ -27,7 +27,7 @@ Oracle may reclaim idle compute and free accounts have no uptime promise. Resour
 
 ### 2.1 Install prerequisites
 
-Start with Git, Java 21 and the Node.js and npm versions selected in Phase 0. Verify the [stack](PROJECT.md#21-stack) before installation. The Maven Wrapper and Angular workspace will pin build tools. Use `npm ci` with the committed lockfile once the frontend exists. No live account, API keys or payment details are needed locally.
+Start with Git, Java 21 and the Node.js and npm versions selected in Phase 0. Verify the [stack](PROJECT.md#21-stack) before installation. The Maven Wrapper and Angular workspace pin build tools. Install frontend dependencies with `npm ci` using the committed lockfile. No live account, API keys or payment details are needed locally.
 
 **When containers matter** — Git, a basic Spring context and frontend work can run directly on the computer. At checkpoint 0.4, [Testcontainers](https://java.testcontainers.org/supported_docker_environment/) needs a Docker-compatible runtime to test migrations and concurrency on real, isolated PostgreSQL. [Compose](https://docs.docker.com/compose/) lets the team start the same services, private network and storage together for development, CI and recovery. It uses the host's memory, CPU and disk. A manual installation would require maintaining those dependencies and an equivalent test setup ourselves.
 
@@ -56,11 +56,11 @@ if (-not (Test-Path -LiteralPath .env.secrets)) {
 }
 ```
 
-**Local domain** — Phase 0 will resolve `BASE_DOMAIN` once using `APP_ENV`. In local mode the final label becomes `test`, for example `madethis.test`. All services consume the same result. The old separate copy of the public settings is no longer used. Local tests must use a local resolver, explicit hosts entries or Playwright host rules. A hosts file needs each test name listed individually. Keep local HTTP and test identities restricted to local mode.
+**Local domain** — The launcher resolves `BASE_DOMAIN` once using `APP_ENV`. In local mode the final label becomes `test`, for example `madethis.test`. All services consume the same result. Use the loopback addresses below without changing system DNS. Local tests must use a local resolver, explicit hosts entries or Playwright host rules. A hosts file needs each test name listed individually. Keep local HTTP and test identities restricted to local mode.
 
 **Brand assets** — Add an approved transparent SVG or PNG to `config/branding/` and set `BRAND_LOGO` to its filename. Leave it blank for a text-only brand. Ship the approved file with the deployment's public settings and include it in backup and restore checks. Use `COLOR_MODE` and `GLASS_MODE` for site display defaults. Changing appearance alone requires no DNS changes.
 
-**Phase 0 startup check** — Reject duplicate keys, conflicting shell settings, malformed domains, invalid modes and unapproved logos before starting services. Compose can interpolate variables from multiple files. Pass only the needed settings to each service and never load these files wholesale into a frontend build. Test conflicting values without printing their contents. The following table describes planned settings across development and production.
+**Startup checks** — [The launcher](../infra/scripts/local.mjs) uses Node's dotenv parser, checks key ownership and shell conflicts, disables live integrations and resolves the test host. Spring checks the effective domain, logo filename and appearance modes before accepting requests. Compose passes explicit variables to each service. Only public fields from the API reach the browser. The table includes planned integrations. Enable them only as their adapters and tests arrive. The local allowlist currently rejects extra credentials.
 
 | Variable / group | Description |
 | --- | --- |
@@ -86,38 +86,110 @@ if (-not (Test-Path -LiteralPath .env.secrets)) {
 
 Variable names may be refined during implementation but should remain short and documented. No independent configurable canonical URLs duplicating BASE_DOMAIN. For local OAuth/SSR/E2E port, use a clearly dev-only origin override validated at startup. In development provide sample safe defaults, e.g. local DB fake credentials in ignored config. Production must fail fast for missing required credentials or disable only dependent feature with explicit health/status. The owner enters secrets directly in deployment environment.
 
-### 2.3 Expected local commands (implement and verify)
+### 2.3 Local Compose
 
-These are planned commands for the repository root once Phase 0 provides Compose, configuration validation and local host resolution. The `postgres` service name in `.env.local` is for the internal Compose network. Host-based development will need the documented local port mapping.
+Run these commands at the repository root with Node 24.15+ in the 24.x line and a Docker engine with Compose v2. This installation is for synthetic local data. The standalone Compose CLI validated the file. Container builds and the one-command boot still need verification on a machine with an engine.
 
-```bash
-# Single supported startup command after phase 0
-docker compose --env-file config/project.env --env-file .env.local --env-file .env.secrets -f infra/compose.yml up --build -d
-
-docker compose --env-file config/project.env --env-file .env.local --env-file .env.secrets -f infra/compose.yml ps
-docker compose --env-file config/project.env --env-file .env.local --env-file .env.secrets -f infra/compose.yml logs -f backend
+```powershell
+node infra/scripts/local.mjs check
+node infra/scripts/local.mjs up
+node infra/scripts/local.mjs ps
 ```
 
-### 2.4 Development outside the containers
+`check` validates the settings and Compose definition quietly. `up` builds images, starts services and waits for readiness. `ps` lists service state. Open [the local gateway](http://127.0.0.1:8080/) once all three are healthy. Stop with `node infra/scripts/local.mjs down`. Named volumes persist. Do not pass volume removal options to recover from a failed start.
 
-```bash
-# Terminal 1, from the repository root
-cd backend
-./mvnw verify
-./mvnw spring-boot:run
+A configuration error names a missing or conflicting key. Correct the selected settings or remove a conflicting variable from the current shell. Keep the launcher in the path so the proxy and backend receive the same derived domain. PostgreSQL and Spring have no published ports. Use the browser-facing gateway for smoke tests. The local database role initializes a disposable cluster. Production requires separate migration and runtime permissions.
+
+### 2.4 Native development and tests
+
+The following route was exercised on Windows with Java 21, Node 24 and an isolated PostgreSQL 18 instance. Use a dedicated development cluster listening only on `127.0.0.1:55438` with password authentication. Provision `madethis` and `madethis_test` owned by `madethis_local` with the example database password. The role needs permission to create a schema in both databases. Keep existing application databases separate. The native launcher replaces the Compose service address with loopback. No real providers are needed.
+
+**Terminal 1** — From the repository root, use the explicit native test switch only for this isolated pair of databases.
+
+```powershell
+node --test infra/scripts/local.test.mjs
+$env:USE_LOCAL_TEST_POSTGRES = 'true'
+Set-Location backend
+.\mvnw.cmd -B -ntp verify
+Set-Location ..
+node infra/scripts/local.mjs backend
 ```
 
-```bash
-# Terminal 2, from the repository root
-cd frontend
-npm ci
-npm run lint
-npm run test:ci
-npm run build
-npm run e2e
+The Node tests check file ownership and conflicts. Maven's `verify` compiles Java, runs Spring tests and packages the application. `-B` selects batch mode and `-ntp` suppresses transfer progress. The switch uses `madethis_test`. Without it the integration tests require Testcontainers. The launcher copies the JAR to an ignored runtime path because Windows locks a running JAR. Rebuild at any time and restart the backend to load changes. The app uses `madethis`. The private [readiness endpoint](http://127.0.0.1:8081/actuator/health/readiness) should report `UP`. A database outage makes it return 503.
+
+**Terminal 2** — From the repository root, install the locked packages and run the frontend checks.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run test:ci
+npm.cmd run build
+$env:EDGE_BROWSER = 'true'
+npm.cmd run e2e
+npm.cmd start
 ```
 
-Use the Compose database and test services only when running application processes on the host. Document the port mapping and the local profile selection. Make the end-to-end test command start its own frontend server and wait for it. Use the pinned scripts documented by generated package.json. No one must manually edit source for local URLs. `docker compose down` stops services without deleting volumes. A destructive local DB reset requires explicit local-only command and confirmation. Never use `down -v` on production.
+`ci` recreates the dependency tree. Stop a running Angular development server first. Formatting, ESLint, Vitest and the production compiler check different failure paths. Playwright starts Angular if needed and checks it against Spring. The flag selects installed Edge. To use Chromium instead, leave it unset and run `npx.cmd playwright install chromium` once. For an already running Compose deployment, set `$env:TEST_GATEWAY = 'true'` before the browser suite to target port 8080.
+
+Open [the development preview](http://127.0.0.1:4200/). Enter a sample handle and press Enter. Both addresses change in the browser. Stop each foreground application with Ctrl+C. Stop the dedicated PostgreSQL instance using its own service manager. If the page shows its retry action, check the backend readiness and `GET /api/v1/config` through port 4200. Requests to the backend with arbitrary host headers are denied intentionally.
+
+### 2.5 Local Git walkthrough
+
+These commands document the initial work. Do not repeat initialization or commits in an existing checkout. Git reports a missing repository before the first `init`. Configure your own Git author identity privately if the two identity lookups are empty.
+
+```powershell
+git --version
+git rev-parse --show-toplevel
+git init -b main
+git status --short --untracked-files=all
+git check-ignore -v -- .env.local .env.secrets .local/
+git config --get user.name
+git config --get user.email
+git add -- .dockerignore .env.example .env.secrets.example .gitignore AGENTS.md LICENSE README.md config/project.env docs/OPERATIONS.md docs/PROJECT.md docs/README.md docs/ROADMAP.md
+git add -- .gitattributes docs/PROJECT.md docs/README.md docs/ROADMAP.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "chore: record the project plan and local configuration baseline"
+git switch -c feature/foundation
+git clone --quiet --local . .local\baseline-test
+```
+
+`init -b` chooses the first branch. `status` shows each untracked file and `check-ignore -v` explains the rule shielding private paths. `add --` stages the exact paths following the separator. A staged diff shows the proposed snapshot. `--stat` summarizes the file sizes and `--check` detects whitespace problems. `commit -m` records that snapshot locally. `switch -c` creates and selects the feature branch. The local clone checks that a new contributor can recreate ignored files from the examples.
+
+```powershell
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard -- backend/ infra/
+git add -- backend infra/scripts
+git add --chmod=+x -- backend/mvnw
+git add -- infra/scripts/local.mjs
+git diff --cached --check
+git commit -m "feat: validate public identity and check PostgreSQL readiness"
+git add -- frontend
+git diff --cached --stat
+git add -- frontend/src/styles/theme.scss frontend/src/app/features/home/address-preview.scss
+git diff --cached --check
+git commit -m "feat: preview matching web and email addresses in Angular"
+git add -- .github/workflows/ci.yml infra/compose.yml infra/backend.Dockerfile infra/frontend.Dockerfile infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "build: define local Compose services and CI checks"
+git clone --local --quiet . .local\foundation-check
+git status --short --branch
+git log -4 --oneline
+git diff --stat
+git diff --check
+git add -- README.md docs/README.md docs/PROJECT.md docs/OPERATIONS.md docs/ROADMAP.md docs/openapi.json
+git diff --cached --stat
+git diff --cached --check
+git commit -m "docs: record the working preview and remaining container checks"
+git status --short --branch
+git log -5 --oneline
+```
+
+The working-tree diff covers unstaged changes. `ls-files --others --exclude-standard` lists new, non-ignored paths. The executable bit lets Linux CI run the wrapper. Inspect the index again after any last edit. To unstage a mistakenly added file after the baseline, use `git restore --staged -- path/to/file`. This leaves the working copy intact. Check branch status and the short commit log. None of these steps publishes a branch.
 
 ## 3. Production provisioning
 

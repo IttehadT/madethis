@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Next up** — [0.2 · Establish local version control](ROADMAP.md#phase-0-foundation).
+**Phase 0 · Local preview available.** Six of nine checkpoints are verified. Start with the [native setup](OPERATIONS.md#24-native-development-and-tests). The remaining work is to run the [container checks](ROADMAP.md#phase-0-foundation) for 0.4, 0.7 and 0.9 and review the result with the owner before Phase 1. No service has been deployed.
 
 ## Where to look
 
@@ -34,24 +34,25 @@ Follow the rows in order. The task IDs stay stable even when the sequence change
 
 ## Work record
 
-Update the **Next up** line when work changes hands. Record a short row per meaningful result. Include the item ID, date, changed area, command or test reference, observed outcome, skipped checks and next dependency. Record owner reviews here before advancing to another phase. Keep test data synthetic and omit machine paths, secrets, private content and account identifiers.
+Update the opening status when work changes hands. Record a short row per meaningful result. Include the item ID, date, changed area, command or test reference, observed outcome, skipped checks and next dependency. Record owner reviews here before advancing to another phase. Keep test data synthetic and omit machine paths, secrets, private content and account identifiers.
 
 | Date | Item | Result and evidence | Remaining work |
 | --- | --- | --- | --- |
-| 2026-12-25 | Planning | Split the nine phases into [testable tasks](ROADMAP.md). Added the local templates and teaching workflow. | Owner review and environment check in 0.1. |
-| 2026-12-25 | Local files | Created the [local settings and credential files](OPERATIONS.md#22-public-metadata-and-secret-configuration). An isolated `git check-ignore -v -n` confirmed Git ignores both and allows their templates and the public settings. | No application, Compose or live provider tests have run. |
-| 2026-12-25 | Scope review | Moved CV editing and publishing to the end of feature development. Scheduled the related MCP, DNS and privacy tests alongside their dependencies. | Confirm the full installation in 8.6–8.13. |
-| 2026-12-25 | Branding | Removed the redundant public settings copy. Added logo and appearance defaults and translated the five design references into the specification. | Implement and verify the resolved test domain and visual modes in 0.5–0.8. |
-| 2026-12-25 | Planning checks | Node verified 104 local links, all 73 task IDs in the revised order, C01–C20 references and distinct configuration keys. Repeating the PowerShell setup preserved local file contents and timestamps. | These checks cover documents and settings. Runtime and visual tests start in Phase 0. |
-| 2026-12-25 | 0.1 | Verified Git 2.47.0, Java and javac 21.0.13.1, Maven 3.9.15, Node 24.24.0 and npm 11.21.3. The isolated toolchain leaves the machine defaults unchanged. Selected Boot 4.2.1 and Spring AI 2.1.1 per the linked stack requirements, Angular CLI 22.3.2 and TypeScript 6.0.x. | No Docker engine or WSL distribution available. |
+| 2026-12-25 | Planning | Mapped C01–C20 to 73 tasks and moved the CV editor and publishing to the end of feature development. Documented the five design references and central branding settings. | Verify the complete installation at the final release gate. |
+| 2026-12-25 | 0.1 | Verified Git 2.47.0, Java and javac 21.0.13.1, Maven 3.9.15, Node 24.24.0 and npm 11.21.3. Selected compatible stable releases per the [stack](PROJECT.md#21-stack). | Portable tools leave the machine defaults unchanged. |
+| 2026-12-25 | 0.2 | Created the local baseline and `feature/foundation`. Confirmed Git ignores both runtime files and `.local/`. Recreated settings in a clean [local clone](OPERATIONS.md#25-local-git-walkthrough). | No remote configured or changes published. |
+| 2026-12-25 | 0.3–0.5 | Maven `verify` passed 7 tests against native PostgreSQL 18.7. Verified the test-only MCP router, anonymous denial, strict public DTO, hosts, appearance and assets. Flyway applied V1 once, then found no pending migration. Readiness returned 503 during an outage and 200 after recovery. Three Node configuration tests passed. | Windows sandbox shutdown stalled on the disposable database. Immediate shutdown and recovery succeeded. Repeat with Testcontainers. |
+| 2026-12-25 | 0.5 | Validated the local configuration response against the [OpenAPI schema](openapi.json). An extra field and an unknown display mode failed validation. The image URL returned 404 with the text logo selected. | Extend the contract as each endpoint ships. |
+| 2026-12-25 | 0.6 | Angular lint, formatting, two unit tests and production build passed. Two Playwright cases passed in Edge. Tests caught and verified fixes for native form submission and collapsed SVG sizing on mobile. Inspected desktop and mobile screenshots. | The owner approved using the brand name until the logo arrives. |
+| 2026-12-25 | 0.7–0.8 | Validated Compose configuration. Ran the built app through native Nginx with loopback paths and upstream. Verified unknown host 421, private health 404, configuration 200 and two passing browser tests. Verified a second real installation with changed domain, brand, image, display modes and attribution. Restored the original identity. | Verify container networking, health probes and automatic template substitution. |
+| 2026-12-25 | 0.9 | The clean local clone passed Node tests, Maven verification, locked npm installation, formatting, ESLint, Vitest, Angular build and browser tests through the native proxy. Added [the workflow](../.github/workflows/ci.yml). | The Docker and hosted runner checks have not run. |
 
 ## Open issues and decisions
 
 | Related item | What remains unresolved | How we will resolve it |
 | --- | --- | --- |
-| 0.2 | The supplied project folder has no Git history. | Review the initial file list, then initialize locally and teach the first commit. |
-| 0.4 | Docker was unavailable on the current PATH. | Verify a compatible container runtime and Compose for database tests. Earlier steps can proceed. |
-| 0.6 | The owner will supply the logo. | Use the configured brand name while waiting. Prefer a transparent SVG or a large transparent PNG. |
-| 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Review existing resources with the owner as each integration approaches and record controlled live checks separately. |
+| 0.4, 0.7, 0.9 | Windows has no Docker engine or installed WSL distribution. A standalone Compose CLI can validate YAML only. | Once a Linux container engine is available, run the default Maven suite without the native switch and exercise the [Compose stack](OPERATIONS.md#23-local-compose) from a fresh checkout. |
+| 0.9, 8.7 | The GitHub source link is derived from provisional metadata. The workflow has no hosted run. | Owner confirms the repository and authorizes publication and a hosted CI check. |
+| 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

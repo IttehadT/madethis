@@ -386,11 +386,20 @@ Keep each of these operations atomic — claiming a name, saving a draft at an e
 
 ## 9. API contract
 
+### Phase 0 endpoints
+
+The Angular home page reads `GET /api/v1/config` on the main host. The [OpenAPI contract](openapi.json) defines the public fields and image formats. A null `logoUrl` means the page displays the configured name as text and the image endpoint returns 404. The local gateway accepts the configured test domain on port 8080. Loopback aliases work on ports 4200 and 8080. The backend rejects unexpected hosts, `Forwarded` and `X-Forwarded-Host` with 403. The proxy rejects unknown hosts with 421.
+
+The [address preview](../frontend/src/app/features/home/address-preview.ts) formats examples locally. It makes no claim, availability, DNS or mail request. The remaining product routes below describe planned features. Actuator readiness is private and the MCP starter is test-only.
+
+### Planned API surface
+
 Version application API under `/api/v1`. Use JSON, UTF-8, documented request and response schemas, ISO timestamps, pagination and RFC 9457-style problem details. Browser same-origin API uses session and CSRF. MCP uses bearer authorization, separate endpoint. Routes below are the contract shape. Exact payloads must be documented in implementation-generated OpenAPI or a checked-in spec without duplicating canonical schemas.
 
 | Method and path | Auth | Behavior |
 | --- | --- | --- |
 | GET /api/v1/config | public on app apex | Safe public metadata and derived links/limits |
+| GET /api/v1/brand-logo | public on app apex | Current reviewed brand image, or 404 if unset |
 | GET /api/v1/handles/availability?handle=… | public, rate-limited | Valid flag, normalized handle, availability. No owner details |
 | POST /api/v1/handles | verified account | Atomic claim, 201, 409 conflict, quota errors |
 | GET /api/v1/me | session | Account summary and own handle/status |

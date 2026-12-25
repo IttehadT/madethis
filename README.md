@@ -1,8 +1,8 @@
 # madethis
 
-Claim a name, publish a CV at your personal subdomain or point it to a website you already host. Your name can also give you a private web inbox with forwarding, compose and reply. You can edit your CV, export a PDF and use a connected AI assistant to manage your profile.
+Preview a personal website address and matching email address from one name. The planned service will support automatic claims, external websites, private webmail, CV editing, PDF export, publication and authenticated MCP clients.
 
-**Project status** — Planning and local configuration are in place. Application development starts in Phase 0. No public service has been deployed.
+**Phase 0 is in progress.** The Angular preview, Spring configuration API and PostgreSQL readiness check work locally. The form only formats examples in the browser. It cannot reserve a name, check availability or send mail. No public service has been deployed.
 
 The goal is a free, open-source service. Hosted pages share one wildcard DNS record. External DNS records and email addresses have separate limits, so check their availability before offering either feature. The operator pays for the domain and keeps the deployment within free provider allowances.
 
@@ -19,15 +19,21 @@ The goal is a free, open-source service. Hosted pages share one wildcard DNS rec
 
 ### Local preparation
 
-Start at the [current checkpoint](docs/README.md). Review the [Phase 0 plan](docs/ROADMAP.md#phase-0-foundation) and verify the local tools before writing application code.
+Use the [PowerShell setup](docs/OPERATIONS.md#22-public-metadata-and-secret-configuration) to create `.env.local` and `.env.secrets` from the examples. Keep the testing password local. Edit [config/project.env](config/project.env) to change the public identity. Leaving `BRAND_LOGO` blank displays the configured brand as text. The launcher derives a `.test` domain and rejects conflicting settings.
 
-Edit [config/project.env](config/project.env) once for the site's identity and appearance. The [PowerShell setup](docs/OPERATIONS.md#22-public-metadata-and-secret-configuration) prepares two Git-ignored files. `.env.local` contains local runtime options and `.env.secrets` holds the local test database password. During Phase 0, local startup will derive a safe `.test` address from the shared domain. The application startup and test commands are still planned.
+For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, the [Compose path](docs/OPERATIONS.md#23-local-compose) is `node infra/scripts/local.mjs up`. Its configuration passed validation. The first full container start and Testcontainers run are pending.
 
 ## Technology
 
-Java 21, Spring Boot 4, Spring MVC, Spring Security, Spring Data JPA/Hibernate, Flyway, Spring AI MCP, Angular, TypeScript, Reactive Forms, SCSS/CSS custom properties, PostgreSQL, Maven, Docker Compose, Nginx and GitHub Actions.
+Versions selected and tested on 2026-12-25. See the [stack and compatibility references](docs/PROJECT.md#21-stack) and [verification record](docs/README.md#work-record).
 
-Use a modular monolith. Ship a single repository and a single operational deployment. Use free and open-source dependencies and a self-hosted database. See the specification for compatibility and version pinning.
+| Area | Versions |
+| --- | --- |
+| Backend | Temurin 21.0.13.1, Maven 3.9.15 with Wrapper 3.3.4, Spring Boot 4.2.1, Spring AI 2.1.1 for the isolated transport test |
+| Frontend | Node 24.24.0, npm 11.21.3, Angular 22.3.4, CLI 22.3.2, TypeScript 6.0.3, Vitest 5.1.2 and Playwright 1.66.1 |
+| Services | PostgreSQL 18.7, Flyway managed by Boot, Nginx 1.30.2 and Compose 2.40.3 for configuration validation |
+
+The first slice uses Spring MVC, Security, Actuator and JDBC. JPA joins with domain entities. The Angular page uses a typed reactive form. The MCP starter is restricted to the test classpath until authorization exists.
 
 ## Development workflow
 

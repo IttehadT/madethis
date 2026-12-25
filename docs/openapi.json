@@ -1,0 +1,64 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Public installation API",
+    "version": "1.0.0",
+    "description": "Read-only metadata on the main host. The gateway rejects unexpected hosts with 421 before routing."
+  },
+  "paths": {
+    "/api/v1/config": {
+      "get": {
+        "operationId": "getPublicIdentity",
+        "summary": "Read the active public installation settings",
+        "responses": {
+          "200": {
+            "description": "Public values selected at startup",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PublicIdentity" } }
+            }
+          },
+          "403": { "$ref": "#/components/responses/HostDenied" }
+        }
+      }
+    },
+    "/api/v1/brand-logo": {
+      "get": {
+        "operationId": "getBrandLogo",
+        "summary": "Read the owner-supplied brand image",
+        "responses": {
+          "200": {
+            "description": "The selected asset, up to 1 MiB",
+            "content": { "image/png": {}, "image/svg+xml": {} }
+          },
+          "403": { "$ref": "#/components/responses/HostDenied" },
+          "404": { "description": "No image configured. Display the brand name as text." }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "HostDenied": { "description": "The backend rejected the host or forwarding headers." }
+    },
+    "schemas": {
+      "PublicIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "baseDomain", "brandName", "logoUrl", "colorMode", "glassMode",
+          "authorName", "authorUrl", "repositoryUrl"
+        ],
+        "properties": {
+          "baseDomain": { "type": "string", "maxLength": 253, "description": "Effective DNS name without a scheme or port." },
+          "brandName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "logoUrl": { "enum": [null, "/api/v1/brand-logo"] },
+          "colorMode": { "enum": ["light", "dark", "system"] },
+          "glassMode": { "enum": ["auto", "solid"] },
+          "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "authorUrl": { "type": "string", "format": "uri" },
+          "repositoryUrl": { "type": "string", "format": "uri" }
+        }
+      }
+    }
+  }
+}
