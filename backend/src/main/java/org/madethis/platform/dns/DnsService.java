@@ -24,7 +24,11 @@ public class DnsService {
     private final AccountSessions sessions;
     private final PublicIdentity site;
 
-    DnsService(DnsStore store, AccountSessions sessions, PublicIdentity site) {
+    private final org.madethis.platform.claim.ClaimRepository claims;
+
+    DnsService(DnsStore store, AccountSessions sessions, PublicIdentity site,
+               org.madethis.platform.claim.ClaimRepository claims) {
+        this.claims = claims;
         this.store = store;
         this.sessions = sessions;
         this.site = site;
@@ -48,7 +52,11 @@ public class DnsService {
     private List<DnsPolicy.Entry> validate(DnsStore.Claim claim, Choice choice) {
         if (!store.enabled()) throw new Refusal("DNS_DISABLED");
         if (!claim.status().equals("ACTIVE")) throw new Refusal("HANDLE_LOCKED");
-        if (choice != null && "HOSTED".equals(choice.mode()) && choice.target() == null) return List.of();
+        if (choice != null && "HOSTED".equals(choice.mode()) && choice.target() == null) {
+            // update: An already hosted claim needs no withdrawal job. Bound work by existing reservations.
+            if (!store.hasJob(claim.id())) throw new Refusal("VERSION_CONFLICT");
+            return List.of();
+        }
         if (choice == null || !"EXTERNAL".equals(choice.mode())) throw new Refusal("INVALID_DNS");
         try {
             return DnsPolicy.records(claim.handle(), site.baseDomain(), choice.target());
@@ -80,6 +88,34 @@ public class DnsService {
         var preview = new Preview(UUID.randomUUID(), choice.mode(), claim.handle()+"."+site.baseDomain(),
                 records, effect, Instant.now().plusSeconds(300), store.local());
         return new Intent(member, claim.id(), claim.revision(), choice, preview);
+    }
+
+    /** update: Purely hosted claims finish immediately. A provider job always requires a verified withdrawal. */
+    @Transactional
+    Receipt release(Member member, String expected, boolean confirmed) {
+        if (!sessions.lockAndCheck(member)) throw new Refusal("REAUTH_REQUIRED");
+        if (!confirmed || expected==null || org.madethis.platform.claim.HandlePolicy.normalize(expected)
+                .filter(expected::equals).isEmpty()) throw new Refusal("CONFIRMATION_REQUIRED");
+        var claim = store.owned(member.owner(),true);
+        boolean retry = claim.status().equals("CLEANUP") && store.failedCleanup(claim.id(),"RELEASE");
+        if (!claim.handle().equals(expected) || (!claim.status().equals("ACTIVE") && !retry))
+            throw new Refusal("RELEASE_UNAVAILABLE");
+        if (claims.finishRelease(member.owner(),expected,false)) return null; // No provider record or job.
+        store.withdraw(claim,"RELEASE");
+        return new Receipt(claim.revision()+1,"PENDING"); // Ownership stays attached until verified absence.
+    }
+
+    record Suspension(boolean confirmed, String reason) {}
+
+    /** A recent browser check alone is insufficient. The repository also checks operator-granted ADMIN. */
+    @Transactional
+    Receipt suspend(Member actor, UUID id, Suspension input) {
+        if (!sessions.lockAndCheck(actor)) throw new Refusal("REAUTH_REQUIRED");
+        if (!input.confirmed() || input.reason()==null || !List.of("ABUSE","PHISHING","SPAM").contains(input.reason()))
+            throw new Refusal("CONFIRMATION_REQUIRED");
+        var claim = store.moderation(actor.owner(),id,input.reason()); // Check role before looking up the target.
+        store.withdraw(claim,"SUSPEND");
+        return store.hasJob(id) ? new Receipt(claim.revision()+1,"PENDING") : null;
     }
 
     /** One owner transaction covers the active grant, handle, scarce capacity and job. */

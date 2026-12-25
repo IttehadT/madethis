@@ -21,8 +21,10 @@ class DnsQueue {
     private final JdbcClient db;
     private final DnsStore store;
     private final ObjectMapper json;
+    private final org.madethis.platform.claim.ClaimRepository claims; // Share the exact same hold rules.
 
-    DnsQueue(JdbcClient db, DnsStore store, ObjectMapper json) {
+    DnsQueue(JdbcClient db, DnsStore store, ObjectMapper json, org.madethis.platform.claim.ClaimRepository claims) {
+        this.claims = claims;
         this.db = db;
         this.store = store;
         this.json = json;
@@ -72,6 +74,14 @@ class DnsQueue {
     /** Readback must account for every requested entry before we call this method. */
     @Transactional
     void verified(Work work, List<Seen> records) {
+        // update: For release lock the user before the claim, matching confirmation and account writes.
+        UUID owner = null;
+        if (work.action().equals("RELEASE")) {
+            owner = db.sql("""
+                    SELECT u.id FROM platform.users u JOIN platform.handles h ON u.id=h.user_id
+                    WHERE h.id=:id FOR UPDATE OF u
+                    """).param("id",work.handleId()).query(UUID.class).optional().orElse(null);
+        }
         // Keep the same lock order as the service. Recheck the lease after waiting for either row.
         db.sql("SELECT id FROM platform.handles WHERE id=:id FOR UPDATE").param("id",work.handleId())
                 .query(UUID.class).optional();
@@ -88,6 +98,8 @@ class DnsQueue {
         if (!external) {
             db.sql("DELETE FROM platform.dns_jobs WHERE handle_id=:id")
                     .param("id",work.handleId()).update(); // Return capacity only after verified absence.
+            if (work.action().equals("RELEASE") && (owner==null || !claims.finishRelease(owner,work.handle(),true)))
+                throw new IllegalStateException("Release state changed"); // Roll back deletion and keep quarantine.
             return;
         }
         // A short follow-up checks provider stability. Public resolvers can still cache older answers.

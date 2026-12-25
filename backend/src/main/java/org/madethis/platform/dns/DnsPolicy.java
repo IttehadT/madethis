@@ -34,7 +34,7 @@ final class DnsPolicy {
     }
 
     static List<Entry> records(String handle, String domain, Target target) {
-        if (HandlePolicy.normalize(handle).filter(handle::equals).isEmpty() || target == null) throw invalid();
+        if (handle == null || HandlePolicy.normalize(handle).filter(handle::equals).isEmpty() || target == null) throw invalid();
         String owner = handle + "." + domain; // Never accept a caller's zone or relative name.
         boolean addresses = target.ipv4() != null || target.ipv6() != null;
         if ((target.cname() != null) == addresses || owner.length() > 253) throw invalid(); // Exactly one route.

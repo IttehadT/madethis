@@ -2,10 +2,83 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account, handle and DNS API",
-    "version": "5.5.0",
+    "version": "5.6.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/admin/handles/{id}/suspend": {
+      "post": {
+        "summary": "Suspend a claim as a recently verified administrator",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Suspension"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Suspend a claim as a recently verified administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsReceipt"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Suspended without external work"
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Claim or revision changed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me/domain/preview": {
       "post": {
         "summary": "Review the exact DNS change in this browser",
@@ -165,7 +238,7 @@
     },
     "/api/v1/me/handle/release": {
       "post": {
-        "summary": "Release the exact hosted name after confirming identity in this browser",
+        "summary": "Release the exact claim after reauthentication, waiting for any DNS cleanup",
         "security": [
           {
             "productionSession": []
@@ -190,6 +263,10 @@
           }
         },
         "responses": {
+          "202": {
+            "description": "Cleanup queued. The account and name remain reserved.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DnsReceipt" } } }
+          },
           "204": {
             "description": "Completed"
           },
@@ -1163,6 +1240,26 @@
       }
     },
     "schemas": {
+      "Suspension": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true
+          },
+          "reason": {
+            "enum": [
+              "ABUSE",
+              "PHISHING",
+              "SPAM"
+            ]
+          }
+        },
+        "required": [
+          "confirmed",
+          "reason"
+        ]
+      },
       "DnsStatus": {
         "type": "object",
         "additionalProperties": false,

@@ -9,7 +9,7 @@
  */
 import { DomainSettings } from './domain-settings'; // update: Owner-only DNS panel.
 import { DatePipe } from '@angular/common'; // Format the server deadline in the owner's time zone.
-import { Component, inject, input, output, signal } from '@angular/core'; // Angular component metadata and reactive state.
+import { Component, DestroyRef, inject, input, output, signal } from '@angular/core'; // Angular component metadata and reactive state.
 import { HttpErrorResponse } from '@angular/common/http'; // Recognize safe status codes.
 import { AccountApi } from './account-api'; // Shared private GET and protected POST operations.
 
@@ -43,9 +43,13 @@ export class HandleDashboard {
   protected readonly state = signal<Dashboard | null>(null); // Never display unowned controls until the GET succeeds.
   protected readonly busy = signal(false); // Block repeated clicks during a request.
   protected readonly error = signal(''); // A failure remains readable until the next deliberate action.
+  private readonly life = inject(DestroyRef); // update: Never poll after navigation.
+  private cleanupTimer?: ReturnType<typeof setTimeout>;
+  protected readonly cleanupFailed = signal(false); // Only a failed withdrawal permits re-confirmation.
   protected suggestion = ''; // Optional and always editable.
 
   constructor() {
+    this.life.onDestroy(() => clearTimeout(this.cleanupTimer)); // A release can outlive the page.
     try {
       this.suggestion = sessionStorage.getItem('suggestedHandle') ?? ''; // Read only the value from this tab.
       sessionStorage.removeItem('suggestedHandle'); // Do not carry it into another account later.
@@ -56,11 +60,25 @@ export class HandleDashboard {
   }
 
   /** A reload is always safe. It cannot repeat a failed write. */
-  protected async load(): Promise<void> {
-    this.state.set(null); // Remove stale ownership immediately.
+  protected async load(remaining = 5): Promise<void> {
+    clearTimeout(this.cleanupTimer);
+    this.cleanupFailed.set(false);
+    if (remaining === 5) this.state.set(null); // Keep pending status visible during automatic checks.
     this.error.set(''); // Show a fresh loading message.
     try {
-      this.state.set(await this.api.get<Dashboard>('dashboard')); // Read this user's claim, if any.
+      const state = await this.api.get<Dashboard>('dashboard'); // Read this user's claim, if any.
+      this.state.set(state);
+      if (state.status === 'CLEANUP' && !this.life.destroyed) {
+        // The provider may finish between these reads. A fresh dashboard resolves that race.
+        const result = await this.api.get<{ state: string }>('domain').catch((failure: unknown) => {
+          if (failure instanceof HttpErrorResponse && failure.status === 409) return null;
+          throw failure;
+        });
+        this.cleanupFailed.set(result?.state === 'FAILED');
+        if (!this.life.destroyed && remaining && !this.cleanupFailed()) {
+          this.cleanupTimer = setTimeout(() => void this.load(remaining - 1), 3000);
+        }
+      }
     } catch (failure) {
       this.error.set(this.api.explain(failure)); // Never display raw exception text.
     }

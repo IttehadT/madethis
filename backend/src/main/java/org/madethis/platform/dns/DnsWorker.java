@@ -48,7 +48,14 @@ class DnsWorker {
         }
     }
 
+    private void checkZone(List<Remote> zone) {
+        // update: Live inventory must include this installation's apex and wildcard before any mutation.
+        if (zone.size()>200 || (!store.local() && (zone.stream().noneMatch(row -> row.name().equals(domain))
+                || zone.stream().noneMatch(row -> row.name().equals("*."+domain))))) throw conflict();
+    }
+
     private int capacity(List<Remote> zone) {
+        checkZone(zone);
         var available = new HashMap<String,DnsStore.Allocation>();
         var unique = new HashSet<String>();
         int total = 0;
@@ -100,6 +107,7 @@ class DnsWorker {
             for (var entry : DnsPolicy.records(work.handle(),domain,target)) wanted.put(entry.type(),entry);
         }
         var before = provider.list();
+        checkZone(before); // Do not infer successful removal from a different or empty production zone.
         if (!wanted.isEmpty()) {
             if (capacity(before)==0) throw new Failure("DNS_CAPACITY",false,0);
             // Reject aliases back to a platform address even if it is publicly routable.
@@ -129,7 +137,9 @@ class DnsWorker {
             if (row==null) provider.create(next);
             else provider.update(next); // Update in place so the observed identity remains stable.
         }
-        var after = scoped(provider.list(),name,marker); // A successful HTTP response alone proves very little.
+        var readback = provider.list(); // A successful HTTP response alone proves very little.
+        checkZone(readback);
+        var after = scoped(readback,name,marker);
         var matched = new ArrayList<DnsQueue.Seen>();
         if (after.size()!=wanted.size()) throw new Failure("DNS_PARTIAL",true,2);
         for (var entry : wanted.values()) {

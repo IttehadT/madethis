@@ -18,7 +18,14 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name="DNS_SCHEDULE",havingValue="true",matchIfMissing=true)
 class DnsSchedule {
     private final DnsWorker worker;
-    DnsSchedule(DnsWorker worker) { this.worker = worker; }
+    private final DnsStore store;
+    DnsSchedule(DnsWorker worker, DnsStore store) {
+        this.worker = worker;
+        this.store = store;
+    }
+
+    @Scheduled(fixedDelay=86400000)
+    void retain() { store.expireAudit(); } // update: Prune suspension decisions daily, including at startup.
 
     @Scheduled(fixedDelay=60000)
     void inventory() { worker.refresh(); } // Snapshot remains useful for at most five minutes.

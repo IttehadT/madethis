@@ -17,18 +17,33 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal; // 
 import org.springframework.web.bind.annotation.*; // Declare JSON routes.
 
 @RestController
-@RequestMapping("/api/v1/me/domain")
+@RequestMapping("/api/v1")
 class DnsController {
     private static final String KEY = DnsController.class.getName(); // Avoid sharing keys with login.
     private final DnsService service;
     DnsController(DnsService service) { this.service = service; }
 
-    @GetMapping
+    record Release(String handle, boolean confirmed) {} // update: Must match the exact owned spelling.
+
+    @PostMapping("/me/handle/release")
+    ResponseEntity<DnsService.Receipt> release(@AuthenticationPrincipal Member member, @RequestBody Release input) {
+        var queued = service.release(member,input.handle(),input.confirmed());
+        return queued==null ? ResponseEntity.noContent().build() : ResponseEntity.accepted().body(queued);
+    }
+
+    @PostMapping("/admin/handles/{id}/suspend")
+    ResponseEntity<DnsService.Receipt> suspend(@AuthenticationPrincipal Member actor, @PathVariable UUID id,
+                                               @RequestBody DnsService.Suspension input) {
+        var queued = service.suspend(actor,id,input); // Only administrators can address a specific claim.
+        return queued==null ? ResponseEntity.noContent().build() : ResponseEntity.accepted().body(queued);
+    }
+
+    @GetMapping("/me/domain")
     DnsService.Status status(@AuthenticationPrincipal Member member) {
         return service.status(member); // The session is the sole source of account identity.
     }
 
-    @PostMapping("/preview")
+    @PostMapping("/me/domain/preview")
     DnsService.Preview preview(@AuthenticationPrincipal Member member, @RequestBody DnsService.Choice choice,
                                HttpSession session) {
         var intent = service.preview(member, choice);
@@ -36,7 +51,7 @@ class DnsController {
         return intent.preview(); // Never expose server-only authorization data.
     }
 
-    @PutMapping
+    @PutMapping("/me/domain")
     @ResponseStatus(HttpStatus.ACCEPTED)
     DnsService.Receipt confirm(@AuthenticationPrincipal Member member, @RequestBody DnsService.Confirmation proof,
                                HttpSession session) {
@@ -50,7 +65,9 @@ class DnsController {
     ProblemDetail problem(Exception failure) {
         String code = failure instanceof DnsService.Refusal known ? known.code : "INVALID_DNS";
         var problem = ProblemDetail.forStatus(switch (code) {
-            case "INVALID_DNS", "PREVIEW_REQUIRED" -> HttpStatus.BAD_REQUEST;
+            case "ACCESS_DENIED" -> HttpStatus.FORBIDDEN;
+            case "REAUTH_REQUIRED" -> HttpStatus.PRECONDITION_REQUIRED;
+            case "INVALID_DNS", "PREVIEW_REQUIRED", "CONFIRMATION_REQUIRED" -> HttpStatus.BAD_REQUEST;
             case "DNS_DISABLED", "DNS_INVENTORY" -> HttpStatus.SERVICE_UNAVAILABLE;
             case "DNS_CAPACITY" -> HttpStatus.TOO_MANY_REQUESTS;
             default -> HttpStatus.CONFLICT;

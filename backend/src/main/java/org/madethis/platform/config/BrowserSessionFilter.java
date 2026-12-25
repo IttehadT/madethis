@@ -128,7 +128,7 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
         }
         // update: Apply the same small JSON limit to handle and account writes.
         if (!read && (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/handles")
-                || path.startsWith("/api/v1/me/")) && !path.equals(BrowserSessionController.LOGOUT)
+                || path.startsWith("/api/v1/me/") || path.startsWith("/api/v1/admin/")) && !path.equals(BrowserSessionController.LOGOUT)
                 && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 4096)) {
             response.setStatus(413); // Bound JSON before parsing, including unbounded chunked bodies.
             return;

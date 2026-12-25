@@ -92,6 +92,49 @@ class DnsStore {
                 """).param("scope",scope).param("capacity",capacity).update();
     }
 
+    boolean hasJob(UUID id) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM platform.dns_jobs WHERE handle_id=:id)")
+                .param("id",id).query(Boolean.class).single(); // Caller already locked this claim.
+    }
+
+    void withdraw(Claim claim, String action) {
+        // update: Hold ownership while external records might still exist. Suspension never frees the label.
+        boolean suspend = action.equals("SUSPEND");
+        boolean pending = hasJob(claim.id());
+        if (pending) enqueue(claim,action,null,0); // Retain reservations and supersede earlier intent.
+        else if (!suspend || !claim.appliedMode().equals("HOSTED") || !claim.desiredMode().equals("HOSTED"))
+            throw new DnsService.Refusal("RELEASE_UNAVAILABLE");
+        db.sql("UPDATE platform.handles SET status=:status,revision=revision+:increment WHERE id=:id")
+                .param("status",suspend ? "SUSPENDED" : "CLEANUP").param("increment",pending ? 0 : 1)
+                .param("id",claim.id()).update(); // enqueue already advanced a pending revision.
+    }
+
+    Claim moderation(UUID actor, UUID id, String reason) {
+        // Membership is read inside the same transaction as the immutable audit decision.
+        if (!db.sql("SELECT EXISTS(SELECT 1 FROM platform.user_roles WHERE user_id=:actor AND role='ADMIN')")
+                .param("actor",actor).query(Boolean.class).single()) throw new DnsService.Refusal("ACCESS_DENIED");
+        var claim = db.sql("""
+                SELECT id,handle,revision,status,desired_mode,applied_mode FROM platform.handles
+                WHERE id=:id AND status IN ('ACTIVE','SUSPENDED') FOR UPDATE
+                """).param("id",id).query(Claim.class).optional()
+                .orElseThrow(() -> new DnsService.Refusal("NO_HANDLE"));
+        if (claim.status().equals("SUSPENDED") && !failedCleanup(id,"SUSPEND"))
+            throw new DnsService.Refusal("HANDLE_LOCKED"); // Only a failed removal needs another decision.
+        db.sql("INSERT INTO platform.handle_suspensions(actor,handle_id,reason) VALUES (:actor,:id,:reason)")
+                .param("actor",actor).param("id",id).param("reason",reason).update();
+        return claim;
+    }
+
+    boolean failedCleanup(UUID id, String action) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM platform.dns_jobs WHERE handle_id=:id AND action=:action AND state='FAILED')
+                """).param("id",id).param("action",action).query(Boolean.class).single();
+    }
+
+    void expireAudit() {
+        db.sql("DELETE FROM platform.handle_suspensions WHERE decided_at<now()-interval '90 days'").update();
+    }
+
     void enqueue(Claim claim, String action, DnsPolicy.Target target, int count) {
         // Lock the existing job after the claim. Preserve its reservation across replacements.
         var old = db.sql("""

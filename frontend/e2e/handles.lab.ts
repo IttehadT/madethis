@@ -7,15 +7,29 @@
  * Use the native setup with a fresh rate window, separate from the identity suite.
  * All data stays on the local development installation.
  */
+import { setTimeout as delay } from 'node:timers/promises'; // Pace synthetic requests through the local gateway.
 import { randomUUID } from 'node:crypto'; // Fresh names prevent previous runs from interfering.
 import { expect, test, type Page } from '@playwright/test'; // Real browser and web assertions.
 import { link } from './local-inbox'; // Local-only mailbox helper.
 
 test('two verified visitors race for a name', async ({ page, browser, request, baseURL }) => {
+  // update: The gateway allows one sustained auth call per second across both local browsers.
+  // Schedule only auth calls. The two competing claim requests must still arrive together.
+  const gatewayLab = process.env['TEST_GATEWAY'] === 'true';
+  if (gatewayLab) test.setTimeout(120000);
+  let nextAuth = 0;
   const name = 'race-' + randomUUID().slice(0, 8); // The exact same key for both visitors.
   const other = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } }); // Separate cookies and mobile layout.
   const passphrase = 'a disposable local passphrase'; // Synthetic credential for this exercise only.
   async function prepare(tab: Page): Promise<void> {
+    if (gatewayLab) {
+      await tab.route('**/api/v1/auth/**', async (route) => {
+        const slot = Math.max(Date.now(), nextAuth); // Reserve a slot before yielding to another tab.
+        nextAuth = slot + 1050;
+        await delay(Math.max(0, slot - Date.now()));
+        await route.continue();
+      });
+    }
     const email = randomUUID() + '@example.test'; // Unique mailbox per account.
     await tab.goto('/'); // Start as a guest on the public application host.
     await tab.getByRole('textbox').fill(name.toUpperCase()); // Exercise lowercase normalization.
@@ -32,7 +46,9 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
     await tab.getByLabel('Email address').fill(email);
     await tab.getByLabel('Password', { exact: true }).fill(passphrase);
     await tab.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(tab.getByLabel('Website name')).toHaveValue(name); // No auto-claim after login.
+    await expect(tab.getByLabel('Website name')).toHaveValue(name, {
+      timeout: gatewayLab ? 15000 : 5000,
+    }); // Include the paced auth reads.
   }
 
   try {
@@ -69,7 +85,7 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
     }
     // update: Review a safe simulation, verify the exact record and return to a private page.
     if (process.env['DNS_LAB'] === 'true') {
-      test.setTimeout(75000); // Allow two scheduled reads plus slow local browser startup.
+      if (!gatewayLab) test.setTimeout(75000); // Allow two scheduled reads plus slow local browser startup.
       const panel = winner.locator('app-domain-settings');
       await expect(panel.getByText('Local simulation')).toBeVisible(); // Never point this lab at a real zone.
       await panel.getByRole('button', { name: 'Connect external host' }).click();
@@ -91,6 +107,27 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
       await expect(panel.getByText(/Remove managed DNS records/)).toBeVisible();
       await panel.getByRole('button', { name: 'Confirm DNS change' }).click();
       await expect(panel.getByText(/Hosted · Unpublished/)).toBeVisible({ timeout: 10000 });
+      if (process.env['TEST_HOSTED'] === 'true') {
+        const neutral = await request.get('http://127.0.0.1:8080/', { headers: { Host: host } });
+        expect(neutral.status()).toBe(200); // Return restores only a neutral document.
+        expect(await neutral.text()).toContain('not been published');
+      }
+      // update: Exercise all three record slots and release while still externally routed.
+      await winner.setViewportSize({ width: 390, height: 844 });
+      await panel.getByRole('button', { name: 'Connect external host' }).click();
+      await panel.getByLabel('IP addresses').check();
+      await panel.getByLabel('IPv4 address').fill('8.8.8.8');
+      await panel.getByLabel('IPv6 address').fill('2606:4700::1111');
+      await panel.getByLabel('Verification ID').fill('a'.repeat(64));
+      await panel.getByRole('button', { name: 'Review DNS change' }).click();
+      await expect(panel.locator('.entry')).toHaveCount(3);
+      await expect(panel.locator('.entry').last()).toContainText('asuid.' + name);
+      expect(await winner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await panel.screenshot({ path: '../.local/dns-mobile.png' }); // Only synthetic DNS data in the ignored workspace.
+      await panel.getByRole('button', { name: 'Confirm DNS change' }).click();
+      await expect(panel.getByText('Last verified records')).toBeVisible({ timeout: 10000 });
     }
     // A regular sign-in gives ownership but does not unlock the release button.
     await expect(winner.getByRole('button', { name: 'Release name' })).toHaveCount(0);
@@ -104,7 +141,7 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
     await winner.getByRole('button', { name: 'Release name' }).click();
     await winner.getByLabel('Type ' + name + ' to confirm').fill(name);
     await winner.getByRole('button', { name: 'Confirm release' }).click(); // Explicit, final consent.
-    await expect(winner.getByText(/Name released/)).toBeVisible();
+    await expect(winner.getByText(/Name released/)).toBeVisible({ timeout: 15000 }); // Include confirmed cleanup.
     await winner.reload(); // An account deadline survives a full reload.
     await expect(winner.getByText(/Name released/)).toBeVisible();
     await expect(winner.getByRole('button', { name: 'Claim name' })).toHaveCount(0);

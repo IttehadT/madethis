@@ -62,7 +62,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **5.3** Build the durable PostgreSQL job runner with leases, revision checks, retry limits and recovery after restart. Simulate two workers and an outdated result. [Lesson](DNS.md#53-recover-interrupted-jobs).
 - [x] **5.4** Implement fake and server-only Cloudflare adapters. Reconcile exact managed records after timeouts and partial success. Preserve unrelated records and avoid duplicates. [Lesson](DNS.md#54-reconcile-provider-records).
 - [x] **5.5** Show pending, accepted, propagation and failure states with bounded retry. Test target changes and exhausted quotas while hosted pages remain available. [Lesson](DNS.md#55-review-changes-in-the-dashboard).
-- [ ] **5.6** Return to hosted mode, release or suspend a name. Require confirmed cleanup before reuse and serve a neutral page on return. Test mailbox independence in 6.2 and draft preservation in 4.5.
+- [x] **5.6** Return to hosted mode, release or suspend a name. Require confirmed cleanup before reuse and serve a neutral page on return. Test mailbox independence in 6.2 and draft preservation in 4.5. [Lesson](DNS.md#56-withdraw-and-protect-a-name).
 
 **Demo** — Switch a test user to an external host, simulate a lost response and restart, then return to an unpublished hosted page without duplicate DNS changes.
 

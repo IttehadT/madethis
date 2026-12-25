@@ -58,14 +58,14 @@ For `ira.profiles.test:8080`, only a root read reaches the public handler. Nginx
 
 Use the [two-browser exercise](BUILD.md#native-wildcard-check) with synthetic data. On a disposable account, confirm your identity in **Security check**. Select **Release name**, read the consequences, and enter the exact canonical name. Cancel first to see that nothing changes. A real confirmation cannot be undone. Never test on a name you want to keep.
 
-[The service](../backend/src/main/java/org/madethis/platform/claim/ClaimService.java) locks the active account, rechecks the grant and requires a credential check within five minutes. A login alone leaves that second proof absent. The [release query](../backend/src/main/java/org/madethis/platform/claim/ClaimRepository.java) matches both owner and name. Read `WITH released AS (... RETURNING hold_until)` as a temporary result containing the deadline of the row just changed. Only that result can start the account cooldown. A failed write rolls back both changes.
+[The release service](../backend/src/main/java/org/madethis/platform/dns/DnsService.java) locks the active account, rechecks the grant and requires a credential check within five minutes. A login alone leaves that second proof absent. The [release query](../backend/src/main/java/org/madethis/platform/claim/ClaimRepository.java) matches both owner and name. Read `WITH released AS (... RETURNING hold_until)` as a temporary result containing the deadline of the row just changed. Only that result can start the account cooldown. A failed write rolls back both changes.
 
 | Database state | Effect |
 | --- | --- |
 | Active, hosted, no provider resources | Confirmation detaches the owner, removes the public page and starts both waits. |
 | An account with future `claim_after` | The former owner cannot claim any name yet. [V8](../backend/src/main/resources/db/migration/V8__claim_cooldown.sql) stores this separately. |
 | Held spelling | Nobody can claim that name before `hold_until`. After expiry, a new claim receives a new ID. |
-| Cleanup pending or retired | A timeout alone can never free the name. Future provider cleanup and mail activation belong to Phases 5 and 6. |
+| Cleanup pending or retired | A timeout alone can never free the name. See [verified DNS cleanup](DNS.md). Mail activation follows in Phase 6. |
 
 [The tests](../backend/src/test/java/org/madethis/platform/claim/ClaimTest.java) expire just the account deadline first. The former owner claims another name while the first stays blocked. Next, expiring the name hold lets another account claim the original spelling. Only the isolated test database uses this time shortcut.
 

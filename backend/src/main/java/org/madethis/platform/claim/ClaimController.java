@@ -91,12 +91,4 @@ class ClaimController {
                         """.formatted(message)); // Only the two constant strings above can fill this slot.
     }
 
-    /** A stale dashboard cannot accidentally release a different name. */
-    record Release(String handle, boolean confirmed) {}
-
-    @PostMapping("/api/v1/me/handle/release") // State changes require a same-origin POST and CSRF proof.
-    @ResponseStatus(HttpStatus.NO_CONTENT) // A successful response contains no personal information.
-    void release(@AuthenticationPrincipal Member member, @RequestBody Release input) {
-        claims.release(member, input.handle(), input.confirmed()); // No ownership selector in the body.
-    }
 }

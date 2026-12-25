@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 5 in progress.** See the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab). Next is 5.6.
+**Phase 5 complete locally.** Review the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab) before Phase 6.1. Public DNS and real provider checks are still disabled.
 
 ## Where to look
 
@@ -73,6 +73,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 5.3 | [Recover interrupted jobs](DNS.md#53-recover-interrupted-jobs). Ten DNS checks passed, including two workers, expired lease recovery, stale completion and five bounded attempts. | Next is 5.4. |
 | 2026-12-25 | 5.4 | [Reconcile provider records](DNS.md#54-reconcile-provider-records). Nineteen checks passed including lost responses, partial success, replacement, duplicates, unmanaged records, mocked Cloudflare HTTP and V10. No live zone access. | Next is 5.5. |
 | 2026-12-25 | 5.5 | [Review changes in the dashboard](DNS.md#55-review-changes-in-the-dashboard). All 80 backend and 3 Angular tests passed. Formatting, lint and production build passed. The two-browser lab exercised invalid input, preview, acceptance, verified records, reload and hosted return. | Next is 5.6. |
+| 2026-12-25 | 5.6 | [Withdraw and protect a name](DNS.md#56-withdraw-and-protect-a-name). 85 backend tests passed with 11 migrations. Three launcher and three Angular tests, lint, formatting, production build, six native browser tests and three gateway regressions passed. Three native-only tests were skipped at the gateway. The separate two-browser Nginx lab passed, including all three record slots, mobile layout, hosted return and external release. | Pause for owner review. |
 
 ## Open issues and decisions
 
@@ -81,7 +82,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 0.4 | The outage and recovery exercise used native PostgreSQL. The GitHub job starts a healthy stack and tears it down. | Restart the [Compose database](OPERATIONS.md#23-local-compose) with its volume intact. Verify retained data and private readiness returning 503 during an outage and 200 after recovery. |
 | 8.7 | [The public GitHub repository](https://github.com/IttehadT/madethis) has a passing workflow on `main`. | Verify repository protections and reporting settings before release. |
 | 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
-| 2.5–2.6, 5.6, 6.10 | Wildcard checks used native Nginx on loopback. Release currently handles purely hosted names with no provider resources. | Verify deployed DNS and TLS in 8.8. Connect confirmed cleanup in 5.6 and permanent retirement after mailbox activation in 6.10. |
+| 5.6, 6.10, 8.8 | DNS checks used a local provider and mocked Cloudflare responses. | Verify the [live canary](OPERATIONS.md#external-dns-operator-checks) with the owner in 8.8. Add permanent retirement after mailbox activation in 6.10. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

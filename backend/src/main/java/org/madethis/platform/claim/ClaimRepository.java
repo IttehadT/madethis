@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient; // Bind named parameters
 import org.springframework.stereotype.Repository; // Register the persistence component.
 
 @Repository // Spring creates the component and supplies its constructor dependencies.
-class ClaimRepository {
+public class ClaimRepository {
     private final JdbcClient db; // final keeps the injected client reference stable.
 
     ClaimRepository(JdbcClient db) {
@@ -79,26 +79,29 @@ class ClaimRepository {
         return db.sql("""
                 SELECT EXISTS (SELECT 1 FROM platform.handles h JOIN platform.users u ON u.id=h.user_id
                     WHERE h.handle=:key AND h.status='ACTIVE' AND u.status='ACTIVE'
-                    AND h.desired_mode='HOSTED' AND h.applied_mode='HOSTED')
+                    AND h.desired_mode='HOSTED' AND h.applied_mode='HOSTED'
+                    AND NOT EXISTS (SELECT 1 FROM platform.dns_jobs j WHERE j.handle_id=h.id))
                 """).param("key", key).query(Boolean.class).single(); // Any mismatch is treated as absent.
     }
 
     /**
-     * Complete a purely hosted release in one database statement. No provider resources exist in this mode yet.
-     * A cleanup-pending or external record cannot take this shortcut, even after 30 days.
+     * update: Begin both deadlines only after confirmed cleanup or a purely hosted release.
+     * An outstanding job always blocks detachment, including a partially applied external change.
      */
-    boolean releaseHosted(UUID owner, String key) {
+    public boolean finishRelease(UUID owner, String key, boolean cleanup) {
         // RETURNING passes the same deadline to the account update without a second clock reading.
         // The identity lock is already held. The owner and expected name must still match at write time.
         return db.sql("""
                 WITH released AS (
                     UPDATE platform.handles SET user_id=NULL, status='HELD', revision=revision+1,
                         hold_until=statement_timestamp()+interval '720 hours'
-                    WHERE user_id=:owner AND handle=:key AND status='ACTIVE'
+                    WHERE user_id=:owner AND handle=:key AND status=:expected
+                        AND NOT EXISTS (SELECT 1 FROM platform.dns_jobs j WHERE j.handle_id=handles.id)
                         AND desired_mode='HOSTED' AND applied_mode='HOSTED'
                     RETURNING hold_until
                 )
                 UPDATE platform.users SET claim_after=released.hold_until FROM released WHERE id=:owner
-                """).param("owner", owner).param("key", key).update() == 1; // No matching claim means no cooldown.
+                """).param("owner", owner).param("key", key)
+                .param("expected",cleanup ? "CLEANUP" : "ACTIVE").update() == 1; // Require the correct transition.
     }
 }

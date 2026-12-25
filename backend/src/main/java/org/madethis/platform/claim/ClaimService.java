@@ -92,16 +92,4 @@ public class ClaimService {
         return names.hosted(key); // One indexed query. No lifetime or ownership information is published.
     }
 
-    /**
-     * Require an explicit, exact-name confirmation and a fresh proof in this same session.
-     * All failures roll back. A successful return means both 30-day restrictions have committed on return to MVC.
-     */
-    @Transactional // Keep account eligibility, grant check and the two deadlines together.
-    public void release(Member member, String expected, boolean confirmed) {
-        if (!accounts.lockAndCheck(member)) throw new Rejected("REAUTH_REQUIRED"); // Five minutes, server time.
-        if (!confirmed || expected == null || HandlePolicy.normalize(expected).filter(expected::equals).isEmpty()) {
-            throw new Rejected("CONFIRMATION_REQUIRED"); // No missing, padded or mixed-case confirmation.
-        }
-        if (!names.releaseHosted(member.owner(), expected)) throw new Rejected("RELEASE_UNAVAILABLE");
-    }
 }

@@ -45,3 +45,15 @@ Open [account settings](http://127.0.0.1:4200/account/settings) with a local tes
 **Check yourself.** What is pending? Does provider acceptance prove HTTPS works? What does retry do? Pending means the provider work is queued or incomplete. A repeat read confirms records while public DNS caches and the host certificate remain independent. A manual retry creates a fresh reviewed revision.
 
 **Evidence** — All 80 backend and 3 Angular tests passed. Formatting, lint and production build passed. The two-browser lab exercised invalid input, preview, acceptance, verified records, reload and hosted return.
+
+## 5.6 Withdraw and protect a name
+
+**Return to hosted.** [The claim lookup](../backend/src/main/java/org/madethis/platform/claim/ClaimRepository.java) checks both modes and the absence of a job. A provider can create a record even if the reply never reaches us. Switching back must remove that record and verify absence before the neutral page returns. No public snapshot appears.
+
+**Release.** [The service](../backend/src/main/java/org/madethis/platform/dns/DnsService.java) requires the exact handle, confirmation and a recent identity check. A purely hosted name can go straight to a hold. For a name with pending or applied records, the service responds with 202 and keeps it in CLEANUP. The worker rechecks the provider, deletes only managed records and confirms absence. The same transaction then detaches the owner and starts both 720-hour deadlines. If cleanup fails, repair the underlying issue and repeat the identity check and confirmation. The browser never retries the destructive action on its own.
+
+**Suspension.** An administrator confirms a reason through the protected API. A [minimal audit record](../backend/src/main/resources/db/migration/V11__handle_suspension_log.sql) captures the actor, claim, reason and time. Cleanup leaves the name suspended. Admin setup and controlled restoration belong to Phase 8.1. Mailbox behavior and CV drafts require Phases 6 and 4.
+
+**Check yourself.** Why do two hosted flags sometimes fail to prove safety? When does the hold start? Can a suspended name be claimed again? An unresolved job may have changed DNS, a hold starts only after cleanup, and suspension keeps the existing owner attached.
+
+**Evidence** — 85 backend tests passed with 11 migrations. Three launcher and three Angular tests, lint, formatting, production build, six native browser tests and three gateway regressions passed. Three native-only tests were skipped at the gateway. The separate two-browser Nginx lab passed, including all three record slots, mobile layout, hosted return and external release.

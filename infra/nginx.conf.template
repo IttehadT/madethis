@@ -4,7 +4,7 @@
 # Serve the Angular build and proxy only explicitly approved routes.
 # Preserve the original Host and Origin so the Java policy checks the same browser address.
 # Bound session traffic per connected address before it reaches the shared upstream.
-# No private health or administration endpoint is reachable through this file.
+# update: Health stays private. One admin-only suspension action has an explicit route below.
 # Allocate one megabyte for per-address counters. The sustained rate is one request per second.
 limit_req_zone $binary_remote_addr zone=session_peers:1m rate=1r/s;
 # Catch addresses that do not name this installation.
@@ -72,6 +72,12 @@ server {
 
     # Only a protected POST can create a handle. The public check has a different exact path.
     location = /api/v1/handles {
+        limit_except POST { deny all; }
+        proxy_pass http://backend:8081;
+    }
+
+    # update: Only the main host reaches the suspension endpoint. Spring rechecks role and recent proof.
+    location ~ "^/api/v1/admin/handles/[a-f0-9-]{36}/suspend$" {
         limit_except POST { deny all; }
         proxy_pass http://backend:8081;
     }

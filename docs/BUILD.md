@@ -7,6 +7,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | Start the prepared app | [Open the preview](#1-open-the-preview) |
 | Rebuild or run tests | [Tools](#2-select-local-tools), [Java and PostgreSQL](#3-database-and-backend), [Angular](#4-angular-and-browser-checks) |
 | Search, claim and release a name | [Phase 2 lab](#10-phase-2-handles-lab) and [wildcard routing](#native-wildcard-check) |
+| Set up external hosting in simulation | [Phase 5 DNS lab](#11-phase-5-dns-lab) and [recovery lessons](DNS.md) |
 | Test account email without a provider | [Account mail checks](#account-mail-checks) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
 | Review changes and commits | [Git practice](#6-git-practice) |
@@ -317,87 +318,6 @@ git add -- README.md docs/BUILD.md docs/OPERATIONS.md docs/README.md docs/ROADMA
 git diff --cached --stat
 git diff --cached --check
 git commit -m "docs: record passing GitHub checks and remaining container exercise"
-git status --short --branch
-```
-
-Repeat [the frontend checks](#4-angular-and-browser-checks) with the new backend running. For the extended native lab use a fresh rate window and two disposable test addresses. The lab exercises only local simulation. The final release action applies to its own generated name. Expect one passing browser test. If a status stalls, check the scheduler, database and current API response before retrying.
-
-```powershell
-Set-Location frontend
-.\node_modules\.bin\prettier.cmd --write src/app/features/account e2e/handles.lab.ts
-$env:EDGE_BROWSER = 'true'
-$env:HANDLE_LAB = 'true'
-$env:DNS_LAB = 'true'
-npm.cmd run e2e
-Remove-Item Env:HANDLE_LAB, Env:DNS_LAB
-Set-Location ..
-```
-
-### Checkpoint 5.5
-
-```powershell
-Set-Location backend
-.\mvnw.cmd -o -B -ntp verify
-Set-Location ..
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs frontend/src frontend/e2e README.md
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: review and track external hosting changes on the owner dashboard"
-git status --short --branch
-```
-
-### Checkpoint 5.4
-
-```powershell
-Set-Location backend
-.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest,CloudflareDnsProviderTest,FoundationTest" test
-Set-Location ..
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: reconcile managed DNS records with local and Cloudflare providers"
-git status --short --branch
-```
-
-### Checkpoint 5.3
-
-```powershell
-Set-Location backend
-.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest" test
-Set-Location ..
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: lease PostgreSQL DNS jobs and reject stale worker outcomes"
-git status --short --branch
-```
-
-### Checkpoint 5.2
-
-```powershell
-Set-Location backend
-.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest,FoundationTest" test
-Set-Location ..
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs infra/nginx.conf.template
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: confirm session-bound DNS previews and reserve records atomically"
 git status --short --branch
 ```
 
@@ -742,3 +662,121 @@ git diff --cached --check
 git commit -m "feat: validate scoped external DNS destinations"
 git status --short --branch
 ```
+
+### Checkpoint 5.2
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: confirm session-bound DNS previews and reserve records atomically"
+git status --short --branch
+```
+
+### Checkpoint 5.3
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: lease PostgreSQL DNS jobs and reject stale worker outcomes"
+git status --short --branch
+```
+
+### Checkpoint 5.4
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest,CloudflareDnsProviderTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reconcile managed DNS records with local and Cloudflare providers"
+git status --short --branch
+```
+
+### Checkpoint 5.5
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src frontend/e2e README.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: review and track external hosting changes on the owner dashboard"
+git status --short --branch
+```
+
+Repeat [the frontend checks](#4-angular-and-browser-checks) with the new backend running. For the extended native lab use a fresh rate window and two disposable test addresses. The lab exercises only local simulation. The final release action applies to its own generated name. Expect one passing browser test. If a status stalls, check the scheduler, database and current API response before retrying.
+
+```powershell
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account e2e/handles.lab.ts
+$env:EDGE_BROWSER = 'true'
+$env:HANDLE_LAB = 'true'
+$env:DNS_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB, Env:DNS_LAB
+Set-Location ..
+```
+
+### Checkpoint 5.6
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/nginx.conf.template frontend/src frontend/e2e README.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: verify DNS cleanup before hosting, release or suspension completes"
+git status --short --branch
+```
+
+Run section 3 after building to restart the backend, then use the [native gateway instructions](#native-wildcard-check). With Nginx running, these commands from the root run the whole DNS lab through the gateway, followed by the ordinary gateway suite. Only the local development inbox helper uses port 8081 directly. Return to the same section to stop the temporary gateway. Do not run the lab against production.
+
+```powershell
+Set-Location frontend
+$env:EDGE_BROWSER = 'true'
+$env:TEST_GATEWAY = 'true'
+$env:TEST_HOSTED = 'true'
+$env:HANDLE_LAB = 'true'
+$env:DNS_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB, Env:DNS_LAB, Env:TEST_HOSTED
+npm.cmd run e2e
+Remove-Item Env:TEST_GATEWAY
+Set-Location ..
+```
+
+**Expected results.** The lab races two claims, blocks an invalid hostname, verifies a CNAME, returns to hosted and reconnects with A, AAAA and a scoped TXT record. It saves the synthetic mobile review under `.local/dns-mobile.png`. Confirmed release waits for cleanup before the hold. The regular gateway suite skips three native-only identity cases. The original full lab hit HTTP 429 on a sign-in burst. The gateway version now paces authentication requests across both browsers, keeping claim submissions concurrent. Allow a fresh minute between suites if the shared request budget is exhausted.
+
+**Recovery exercise.** From `backend` after section 2 with the section 3 database switch enabled, run `.\mvnw.cmd -o -B -ntp "-Dtest=DnsFlowTest,ClaimTest,FoundationTest" test`. The isolated tests simulate an interrupted worker by expiring a lease and using a new worker over existing PostgreSQL state. They also verify a failed cleanup and a retry. The production canary, live DNS propagation and real HTTPS still require [owner checks](OPERATIONS.md#external-dns-operator-checks).

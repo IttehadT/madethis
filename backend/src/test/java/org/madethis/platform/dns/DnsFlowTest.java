@@ -59,6 +59,7 @@ class DnsFlowTest extends PostgresIntegrationTest {
         for (UUID id : ids) {
             db.update("DELETE FROM platform.simulated_dns WHERE marker=?",DnsWorker.MARK+id); // Independent provider rows.
             db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",id); // Respect foreign key order.
+            db.update("DELETE FROM platform.handle_suspensions WHERE handle_id=?",id); // Scope audit cleanup to this test.
             db.update("DELETE FROM platform.handles WHERE id=?",id);
         }
         for (Member owner : owners) db.update("DELETE FROM platform.users WHERE id=?",owner.owner());
@@ -279,5 +280,128 @@ class DnsFlowTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> submit(stranger,dns.preview(stranger,EXTERNAL))).isInstanceOf(DnsService.Refusal.class);
         mvc.perform(get("/").header("Host",store.owned(stranger.owner(),false).handle()+"."+HOST))
                 .andExpect(status().isOk()); // A full zone does not prevent normal wildcard hosting.
+    }
+
+    @Autowired org.madethis.platform.claim.ClaimService claims;
+
+    private void recent(Member owner) {
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=now() WHERE id=?",owner.grant());
+    }
+
+    @Test
+    void hostedReturnWaitsForVerifiedAbsenceEvenIfFirstWriteWasUncertain() throws Exception {
+        var owner = member();
+        var plan = dns.preview(owner,EXTERNAL);
+        var host = plan.preview().name()+":8080";
+        submit(owner,plan);
+        // The old job has no confirmed observation. A provider row can still exist after an ambiguous response.
+        simulator.create(new DnsProvider.Remote(null,plan.preview().name(),"CNAME","pages.github.io",
+                DnsWorker.MARK+plan.claim(),false));
+        submit(owner,dns.preview(owner,new DnsService.Choice("HOSTED",null)));
+        mvc.perform(get("/").header("Host",host)).andExpect(status().isNotFound());
+        worker.runOne();
+        assertThat(simulator.list()).isEmpty();
+        assertThat(dns.status(owner).state()).isEqualTo("HOSTED");
+        mvc.perform(get("/").header("Host",host)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("not been published")));
+    }
+
+    @Test
+    void failedReleaseRetainsOwnershipAndRetriesBeforeStartingHold() throws Exception {
+        var owner = member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        worker.runOne();
+        String key = store.owned(owner.owner(),false).handle();
+        recent(owner);
+        var auth = UsernamePasswordAuthenticationToken.authenticated(owner,null,List.of());
+        mvc.perform(post("/api/v1/me/handle/release").header("Host",HOST).header("Origin","http://"+HOST)
+                .with(authentication(auth)).with(csrf().asHeader()).contentType("application/json")
+                .content(json.writeValueAsString(new DnsController.Release(key,true)))).andExpect(status().isAccepted());
+        assertThat(store.owned(owner.owner(),false).status()).isEqualTo("CLEANUP");
+        assertThat(claims.search(key).available()).isFalse();
+        var work = queue.take().orElseThrow();
+        queue.failed(work,"PROVIDER_REFUSED",false,0); // A permanent error requires a fresh owner decision.
+        assertThat(claims.dashboard(owner.owner()).claimAfter()).isNull();
+        assertThat(simulator.list()).hasSize(1);
+        assertThatThrownBy(() -> submit(owner,dns.preview(owner,EXTERNAL))).isInstanceOf(DnsService.Refusal.class);
+        dns.release(owner,key,true); // A retry must pass the same confirmation and recent identity gates.
+        worker.runOne();
+        assertThat(simulator.list()).isEmpty();
+        assertThat(claims.dashboard(owner.owner()).claimAfter()).isNotNull();
+        assertThat(claims.search(key).available()).isFalse();
+        assertThat(db.queryForObject("""
+                SELECT h.status='HELD' AND h.user_id IS NULL AND h.hold_until=u.claim_after
+                FROM platform.handles h,platform.users u WHERE h.id=? AND u.id=?
+                """,Boolean.class,ids.getFirst(),owner.owner())).isTrue();
+    }
+
+    @Test
+    void suspensionRequiresRecentAdminAndNeverFreesTheName() throws Exception {
+        var owner = member();
+        var admin = member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        worker.runOne();
+        var id = ids.getFirst();
+        var request = new DnsService.Suspension(true,"ABUSE");
+        String path = "/api/v1/admin/handles/"+id+"/suspend";
+        var auth = UsernamePasswordAuthenticationToken.authenticated(admin,null,List.of());
+        recent(admin);
+        mvc.perform(post(path).with(authentication(auth)).with(csrf().asHeader()).header("Host",HOST)
+                .header("Origin","http://"+HOST).contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isForbidden()); // A recent ordinary account is insufficient.
+        db.update("INSERT INTO platform.user_roles(user_id,role) VALUES (?,'ADMIN')",admin.owner());
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=NULL WHERE id=?",admin.grant());
+        assertThatThrownBy(() -> dns.suspend(admin,id,request)).isInstanceOf(DnsService.Refusal.class);
+        recent(admin);
+        mvc.perform(post(path).with(authentication(auth)).with(csrf().asHeader()).header("Host",HOST)
+                .header("Origin","http://"+HOST).contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+        assertThat(claims.dashboard(owner.owner()).status()).isEqualTo("SUSPENDED");
+        worker.runOne();
+        assertThat(simulator.list()).isEmpty();
+        var current = store.owned(owner.owner(),false);
+        assertThat(current.status()).isEqualTo("SUSPENDED");
+        assertThat(claims.search(current.handle()).available()).isFalse();
+        assertThat(db.queryForObject("SELECT reason FROM platform.handle_suspensions WHERE handle_id=? AND actor=?",
+                String.class,id,admin.owner())).isEqualTo("ABUSE");
+    }
+
+    @Test
+    void expiredPreviewStaleInventoryAndEmptyWithdrawalDoNotConsumeCapacity() {
+        var owner = member();
+        assertThatThrownBy(() -> dns.preview(owner,new DnsService.Choice("HOSTED",null)))
+                .isInstanceOf(DnsService.Refusal.class); // No unreserved work for a purely hosted claim.
+        var intent = dns.preview(owner,EXTERNAL);
+        var original = intent.preview();
+        var expired = new DnsService.Preview(original.previewId(),original.mode(),original.name(),original.records(),
+                original.effect(),java.time.Instant.EPOCH,true); // Move only the preview deadline.
+        assertThatThrownBy(() -> submit(owner,new DnsService.Intent(owner,intent.claim(),1,EXTERNAL,expired)))
+                .isInstanceOfSatisfying(DnsService.Refusal.class, failure -> assertThat(failure.code).isEqualTo("PREVIEW_REQUIRED"));
+        db.update("UPDATE platform.dns_inventory SET checked_at=now()-interval '6 minutes' WHERE scope=?",store.scope());
+        assertThatThrownBy(() -> submit(owner,intent)).isInstanceOfSatisfying(DnsService.Refusal.class,
+                failure -> assertThat(failure.code).isEqualTo("DNS_INVENTORY"));
+        assertThat(store.hasJob(intent.claim())).isFalse(); // Neither path committed a pending change.
+    }
+
+    @Test
+    void inventoryReservesSystemHeadroomAndProtectsTheOrigin() {
+        var owner = member();
+        var origin = new DnsProvider.Remote(null,site.baseDomain(),"A","8.8.8.8","system",false);
+        simulator.create(origin);
+        try {
+            var config = new org.springframework.mock.env.MockEnvironment().withProperty("DNS_ZONE_LIMIT","27");
+            var small = new DnsWorker(store,queue,simulator,site,json,config);
+            small.refresh(); // 27 total minus one operator record and 25 spare leaves one slot.
+            var dual = new DnsService.Choice("EXTERNAL",new DnsPolicy.Target(null,"8.8.8.8","2606:4700::1111",null));
+            assertThatThrownBy(() -> submit(owner,dns.preview(owner,dual))).isInstanceOf(DnsService.Refusal.class);
+            var single = new DnsService.Choice("EXTERNAL",new DnsPolicy.Target(null,"8.8.8.8",null,null));
+            submit(owner,dns.preview(owner,single));
+            small.runOne();
+            assertThat(dns.status(owner).error()).isEqualTo("PROTECTED_ADDRESS");
+            assertThat(simulator.list()).hasSize(1); // The operator's address was never copied.
+        } finally {
+            db.update("DELETE FROM platform.simulated_dns WHERE marker='system' AND name=? AND scope=?",
+                    origin.name(),store.scope());
+        }
     }
 }

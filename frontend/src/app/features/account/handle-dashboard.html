@@ -26,17 +26,31 @@
               : 'Suspended'
         }}</strong>
       </div>
+      @if (current.status === 'CLEANUP') {
+        <!-- update: Keep the ownership hold visible until provider absence is verified. -->
+        <p role="status">
+          {{
+            cleanupFailed()
+              ? 'DNS removal failed. Confirm release again to retry.'
+              : 'Waiting for DNS removal. The name stays reserved until cleanup finishes.'
+          }}
+        </p>
+        <button type="button" (click)="load()" [disabled]="busy()">Check cleanup</button>
+      }
       @if (current.status === 'ACTIVE') {
         <!-- update: This panel owns live routing status and keeps pending choices separate. -->
         <app-domain-settings />
+      }
+      @if (current.status === 'ACTIVE' || (current.status === 'CLEANUP' && cleanupFailed())) {
         <!-- Hide the destructive action until the parent reports a fresh identity check. -->
         @if (!recent()) {
           <p>To release this name, complete the security check below.</p>
         } @else if (confirming()) {
           <!-- A separate explicit form prevents an accidental click from removing ownership. -->
           <p id="release-warning">
-            This removes the website immediately. You must wait 30 days to claim any name. After the
-            hold, someone else may claim this name. You cannot undo this.
+            This hides the hosted page and requests removal of external records. Cached DNS may
+            remain. The 30-day wait to claim any name starts after cleanup. Someone else can claim
+            this name after the hold. You cannot undo a release.
           </p>
           <form (submit)="release($event, confirmation.value)" method="post">
             <label
