@@ -2,10 +2,65 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account and handle API",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/handles": {
+      "post": {
+        "summary": "Claim one name for the verified session",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Candidate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Website"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "429": {
+            "description": "Rate or account limit reached"
+          }
+        }
+      }
+    },
     "/api/v1/handles/availability": {
       "get": {
         "summary": "Check one candidate without reserving it",
@@ -842,6 +897,54 @@
       }
     },
     "schemas": {
+      "Candidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "Website": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "publicUrl",
+          "desiredMode",
+          "appliedMode",
+          "published"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "publicUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "desiredMode": {
+            "enum": [
+              "HOSTED",
+              "EXTERNAL"
+            ]
+          },
+          "appliedMode": {
+            "enum": [
+              "HOSTED",
+              "EXTERNAL"
+            ]
+          },
+          "published": {
+            "type": "boolean"
+          }
+        }
+      },
       "Availability": {
         "type": "object",
         "additionalProperties": false,

@@ -313,6 +313,22 @@ git commit -m "feat: verify email before choosing a password"
 git status --short --branch
 ```
 
+### Checkpoint 2.3
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: assign one hosted handle per verified account atomically"
+git status --short --branch
+```
+
+Run `.\mvnw.cmd -o -B -ntp -Dtest=ClaimTest test` inside `backend` with section 3's test switch to repeat both races. The test creates its own synthetic grants, waits for contenders and removes its fixtures.
+
 ### Checkpoint 2.2
 
 ```powershell

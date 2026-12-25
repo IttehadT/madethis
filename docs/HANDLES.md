@@ -23,3 +23,13 @@ Try searching for `Held-01` in [the test](../backend/src/test/java/org/madethis/
 **Try it.** Why does search use GET? What does 429 mean? Why can the result change?
 
 **Answers.** It reads without assigning ownership. The search budget is exhausted. Another person can claim a name between the read and the write.
+
+## 2.3 Competing claims
+
+Start at [ClaimTest](../backend/src/test/java/org/madethis/platform/claim/ClaimTest.java). Each worker supplies a different authenticated session, an origin and a CSRF proof. The barrier is a meeting point that holds the workers until all 50 are ready. They still share a pool of five database connections.
+
+Inside [claim](../backend/src/main/java/org/madethis/platform/claim/ClaimService.java), a conditional update locks the verified account for this transaction. Expected refusals consume one of five attempts in a UTC hour. Unexpected errors roll back the transaction. The spelling goes through the same policy as search. PostgreSQL [ignores a conflicting insert](https://www.postgresql.org/docs/18/sql-insert.html). The affected row count distinguishes the winner. [V7](../backend/src/main/resources/db/migration/V7__claim_limits.sql) adds a separate index for one owned record per person.
+
+**Try it.** Which index arbitrates the 50 requests? Which one protects two tabs of one account? Where does the owner ID come from?
+
+**Answers.** The unique handle key, the unique owner index and the authenticated principal, respectively.

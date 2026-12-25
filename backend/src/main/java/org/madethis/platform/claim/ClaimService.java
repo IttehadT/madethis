@@ -3,19 +3,24 @@
  * The web controller deals only with the incoming HTTP request.
  * A future authenticated MCP tool can ask the same service about a label.
  * An invalid suggestion stops here without an unnecessary database lookup.
- * The response carries exactly three public fields.
+ * update: Search carries three public fields. A claim uses an authenticated account.
  * The caller cannot infer who owns an unavailable name or why it is blocked.
  * Availability is advisory and gives the caller no rights over the name.
  */
 package org.madethis.platform.claim; // Group the public rules with their storage.
 
+import java.util.UUID; // Account identity, independent of any user-proposed spelling.
+import org.madethis.platform.config.PublicIdentity; // Trusted source for website links.
+import org.springframework.transaction.annotation.Transactional; // Group database changes into one unit.
 import org.springframework.stereotype.Service; // Mark a reusable business operation.
 
 @Service // Spring injects the repository into the constructor below.
 public class ClaimService {
+    private final PublicIdentity site; // Installation metadata, never a request header.
     private final ClaimRepository names; // The only SQL collaborator for search.
 
-    ClaimService(ClaimRepository names) {
+    ClaimService(ClaimRepository names, PublicIdentity site) {
+        this.site = site; // Use this installation's effective base domain.
         this.names = names; // this refers to the service object being constructed.
     }
 
@@ -28,5 +33,36 @@ public class ClaimService {
         if (key.isEmpty()) return new Availability(false, null, false); // Never echo malformed input.
         String label = key.orElseThrow(); // The guard above established that a key exists.
         return new Availability(true, label, names.available(label)); // Take a single point-in-time reading.
+    }
+
+    /** Read-only website information. The URL is derived and never written to the registry. */
+    public record Website(String handle, String publicUrl, String desiredMode, String appliedMode, boolean published) {}
+
+    /** Expected policy outcomes. No exception message contains the supplied name or account details. */
+    static final class Rejected extends RuntimeException {
+        final String code; // A stable machine-readable reason for the caller.
+
+        Rejected(String code) {
+            this.code = code; // The controller maps this to a safe HTTP problem.
+        }
+    }
+
+    /**
+     * Claim for the authenticated owner. A policy failure counts as an attempt.
+     * Unexpected database failures roll back the entire transaction, including that attempt.
+     */
+    @Transactional(noRollbackFor = Rejected.class) // Commit the budget even on a normal refusal.
+    public Website claim(UUID owner, String input) {
+        if (!names.admit(owner)) throw new Rejected("CLAIM_LIMIT"); // Lock the active user and reserve one slot.
+        var key = HandlePolicy.normalize(input).orElseThrow(() -> new Rejected("INVALID_HANDLE")); // Recheck every write.
+        if (!names.insert(owner, key)) { // A prior search may already be stale.
+            throw new Rejected(names.ownsName(owner) ? "ALREADY_CLAIMED" : "HANDLE_TAKEN");
+        }
+        return website(key, "HOSTED", "HOSTED"); // The new address has no published snapshot.
+    }
+
+    private Website website(String key, String desired, String applied) {
+        String url = "https://" + key + "." + site.baseDomain(); // Never accept a URL from a form.
+        return new Website(key, url, desired, applied, false); // Publication requires the later snapshot workflow.
     }
 }

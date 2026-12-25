@@ -505,6 +505,8 @@ Return 400/422 invalid values as documented. 401 unauthenticated. 403 insufficie
 
 All examples use fictional test data. The authenticated session supplies the owner. The backend generates addresses from the current deployment configuration. Requests with a body use JSON and a valid session CSRF token unless the endpoint specifies a different credential.
 
+The claim service charges at most five parsed attempts per verified account per fixed UTC hour, including rejected spellings and collisions. A locked account row serializes this budget. V6 protects the spelling and V7 applies a partial unique index to owned rows. A competing write returns `HANDLE_TAKEN` or `ALREADY_CLAIMED`. See [PostgreSQL INSERT](https://www.postgresql.org/docs/18/sql-insert.html) and [partial indexes](https://www.postgresql.org/docs/18/indexes-partial.html).
+
 **Claim a name.** Send `POST /api/v1/handles` with the following body.
 
 ```json
@@ -526,7 +528,7 @@ A newly assigned name returns 201. With the local domain set to `profiles.test`,
 If another owner wins the race, return 409 with a safe problem body. The response never identifies the winner.
 
 ```json
-{"type":"about:blank","title":"Conflict","status":409,"code":"HANDLE_TAKEN","detail":"That name has already been claimed.","requestId":"test-17"}
+{"type":"about:blank","title":"Conflict","status":409,"code":"HANDLE_TAKEN","requestId":"test-17"}
 ```
 
 **Save an incomplete draft.** Use `PUT /api/v1/me/cv`. The client sends the complete editable document and the last revision it read, starting at zero. The following minimal document has one optional project. Missing optional collections default to empty.
