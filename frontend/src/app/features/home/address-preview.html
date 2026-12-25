@@ -1,0 +1,70 @@
+<section class="hero" aria-labelledby="title">
+  <div class="hero-inner">
+    <div class="intro">
+      <h1 id="title">Your name.<br />Your space.</h1>
+      <p>See how one name looks as your personal website and matching email address.</p>
+    </div>
+
+    <!-- The illustration is decorative. Address information is always selectable HTML below. -->
+    <div class="illustration" aria-hidden="true"></div>
+
+    <form (submit)="showPreview($event)" novalidate>
+      <div class="field">
+        <label class="visually-hidden" for="handle">Your name</label>
+        <span class="at" aria-hidden="true">&#64;</span>
+        <input
+          id="handle"
+          [formControl]="name"
+          placeholder="yourname"
+          maxlength="32"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          aria-describedby="hint"
+          [attr.aria-invalid]="name.touched && name.invalid"
+        />
+        <button type="submit">
+          Preview
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+        </button>
+      </div>
+      <div id="hint" aria-live="polite">
+        @if (name.invalid && name.touched) {
+          Use 3–32 letters, numbers or internal hyphens. Avoid the xn-- prefix.
+        } @else {
+          Preview only. No name is reserved.
+        }
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- One live region announces both related results when the user submits the form. -->
+<section class="results" aria-label="Address preview" aria-live="polite" aria-atomic="true">
+  <span class="visually-hidden">{{ submitted() ? 'Preview' : 'Example' }}</span>
+  <div class="address">
+    <span class="icon web">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </svg>
+    </span>
+    <div>
+      <h2>Website</h2>
+      <p>{{ website() }}</p>
+    </div>
+  </div>
+  <div class="address">
+    <span class="icon mail">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+        <path d="m3 7 8 6q1 1 2 0l8-6" />
+      </svg>
+    </span>
+    <div>
+      <h2>Email</h2>
+      <p>{{ email() }}</p>
+    </div>
+  </div>
+</section>

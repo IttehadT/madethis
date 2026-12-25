@@ -1,0 +1,131 @@
+// The shell takes its color scheme from Spring's public identity response.
+.site,
+.notice {
+  min-height: 100svh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.site {
+  display: flex;
+  flex-direction: column;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lg);
+  width: min(var(--content), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+header {
+  min-height: 88px;
+}
+.brand {
+  text-decoration: none;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  span {
+    color: var(--blue);
+  }
+  img {
+    display: block;
+    height: 40px;
+    width: auto;
+    object-fit: contain;
+    max-width: min(36vw, 180px);
+    max-height: 44px;
+  }
+}
+nav,
+.source {
+  display: flex;
+  align-items: center;
+  font-size: 0.925rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+nav {
+  gap: var(--xxl);
+  button {
+    min-height: 44px;
+  }
+  button:hover,
+  a:hover {
+    color: var(--blue);
+  }
+}
+.source {
+  text-decoration: none;
+  gap: var(--sm);
+  border: var(--hairline);
+  padding: 0 var(--lg);
+  height: 44px;
+  border-radius: var(--round);
+  background-color: var(--glass);
+  backdrop-filter: var(--glass-blur);
+}
+footer {
+  margin-top: auto;
+  border-top: var(--hairline);
+  padding-block: var(--xl);
+  font-size: 0.875rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+  a {
+    color: var(--ink);
+  }
+}
+.notice {
+  display: grid;
+  place-content: center;
+  gap: var(--lg);
+}
+dialog {
+  background: var(--glass);
+  color: var(--ink);
+  backdrop-filter: var(--glass-blur);
+  padding: var(--xxl);
+  border-radius: var(--xl);
+  border: var(--hairline);
+  width: min(90%, 27rem);
+  box-shadow: var(--sheet-shadow);
+  p {
+    margin-block: var(--lg);
+  }
+  &::backdrop {
+    background: var(--overlay);
+  }
+}
+dialog button,
+.notice button {
+  background: var(--ink);
+  color: var(--canvas);
+  padding: var(--md) var(--xl);
+  border-radius: var(--round);
+}
+@media (max-width: 620px) {
+  header {
+    min-height: 72px;
+  }
+  .brand {
+    font-size: 1.48rem;
+  }
+  nav {
+    gap: var(--md);
+    font-size: 0.82rem;
+  }
+  .source {
+    padding: var(--md);
+    span {
+      display: none;
+    }
+  }
+  footer {
+    gap: var(--sm);
+    font-size: 0.8rem;
+  }
+}

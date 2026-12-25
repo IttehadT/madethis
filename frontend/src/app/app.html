@@ -1,0 +1,53 @@
+@if (identity(); as site) {
+  <div class="site" [attr.data-color]="site.colorMode" [attr.data-glass]="site.glassMode">
+    <header>
+      <a class="brand" href="/" [attr.aria-label]="site.brandName">
+        @if (site.logoUrl) {
+          <img [src]="site.logoUrl" [alt]="site.brandName" />
+        } @else {
+          {{ site.brandName }}<span aria-hidden="true">.</span>
+        }
+      </a>
+      <nav aria-label="Main navigation">
+        <button type="button" (click)="guide.showModal()">How it works</button>
+        <a class="source" [href]="site.repositoryUrl" aria-label="Source code on GitHub">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16" />
+          </svg>
+          <span>Source code</span>
+        </a>
+      </nav>
+    </header>
+
+    <main><app-address-preview [domain]="site.baseDomain" /></main>
+
+    <footer>
+      <span
+        >Made by <a [href]="site.authorUrl">{{ site.authorName }}</a></span
+      >
+      <span>Open source · MIT</span>
+    </footer>
+
+    <!-- Native dialogs manage Escape, focus containment and focus restoration. -->
+    <dialog #guide aria-labelledby="guide-title">
+      <h2 id="guide-title">How it works</h2>
+      <p>
+        Enter a name to see how it would look in a website address and a matching email address.
+      </p>
+      <p>
+        The preview stays in your browser. It doesn't check availability, reserve a name or activate
+        a mailbox.
+      </p>
+      <button type="button" (click)="guide.close()">Got it</button>
+    </dialog>
+  </div>
+} @else {
+  <main class="notice">
+    @if (failed()) {
+      <p role="alert">We couldn't load the site settings.</p>
+      <button type="button" (click)="load()">Try again</button>
+    } @else {
+      <p role="status">Loading site settings…</p>
+    }
+  </main>
+}
