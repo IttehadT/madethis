@@ -825,3 +825,23 @@ git status --short --branch
 ```
 
 See [checkpoint 6.2](WEBMAIL.md#62-verify-forwarding) for the expected outcome and recovery notes.
+
+### Checkpoint 6.3
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+node --test --test-isolation=none infra/email-worker/worker.test.mjs
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/email-worker infra/nginx.conf.template .github/workflows/ci.yml
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: authenticate and bind inbound Worker events to live mail routes"
+git status --short --branch
+```
+
+See [checkpoint 6.3](WEBMAIL.md#63-authenticate-the-worker) for the expected outcome and recovery notes.

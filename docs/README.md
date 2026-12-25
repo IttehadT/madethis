@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 6 in progress.** Next is 6.3. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
+**Phase 6 in progress.** Next is 6.4. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
 
 ## Where to look
 
@@ -76,6 +76,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 5.6 | [Withdraw and protect a name](DNS.md#56-withdraw-and-protect-a-name). 85 backend tests passed with 11 migrations. Three launcher and three Angular tests, lint, formatting, production build, six native browser tests and three gateway regressions passed. Three native-only tests were skipped at the gateway. The separate two-browser Nginx lab passed, including all three record slots, mobile layout, hosted return and external release. | Pause for owner review. |
 | 2026-12-25 | 6.1 | [Own a private mailbox](WEBMAIL.md#61-own-a-private-mailbox). Six tests passed with V12, account isolation, redacted message formatting, UTF-8 limits, oldest-message pruning and independent account-mail usage. | Next is 6.2. |
 | 2026-12-25 | 6.2 | [Verify forwarding](WEBMAIL.md#62-verify-forwarding). Seven checks passed including V13, refusal before verification, exhausted capacity, repeated activation, DNS independence and removal. Cloudflare stayed disconnected. | Next is 6.3. |
+| 2026-12-25 | 6.3 | [Authenticate the Worker](WEBMAIL.md#63-authenticate-the-worker). Eight Spring and two Worker checks passed including denial of anonymous, browser, expired and mismatched events, as well as replay-safe storage. | Next is 6.4. |
 
 ## Open issues and decisions
 

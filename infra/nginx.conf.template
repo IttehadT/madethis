@@ -95,6 +95,15 @@ server {
         proxy_pass http://backend:8081;
     }
 
+    # update: Only the separate credentialed Worker chain can process these POSTs.
+    location ~ ^/internal/mail/(resolve|inbound|forward-status)$ {
+        limit_except POST { deny all; }
+        client_max_body_size 2m;
+        proxy_request_buffering off;
+        proxy_http_version 1.1;
+        proxy_pass http://backend:8081;
+    }
+
     # update: Only authenticated main-host visitors can manage private forwarding.
     location ~ ^/api/v1/me/email(/destination|/simulate)?$ {
         limit_except GET POST PUT DELETE { deny all; }

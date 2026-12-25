@@ -37,7 +37,7 @@ jobs: # Group work into jobs.
         run: | # The pipe preserves newlines in a shell script.
           cp .env.example .env.local # Use safe runtime defaults.
           cp .env.secrets.example .env.secrets # Use only the example test password.
-          node --test infra/scripts/local.test.mjs # Check launcher guards.
+          node --test infra/scripts/local.test.mjs infra/email-worker/worker.test.mjs # update: Check launcher and simulated Worker.
           node infra/scripts/local.mjs check # Validate the generated Compose settings.
 
       # No native database override. Testcontainers creates a fresh PostgreSQL 18 instance.

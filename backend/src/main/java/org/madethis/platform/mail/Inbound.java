@@ -1,0 +1,102 @@
+/*
+ * An incoming delivery starts with a renewable, event-specific resolution.
+ * The signed-in application user has no access to this trusted service path.
+ * Verify exact recipient, revision and owner state again on each operation.
+ * Lock the current alias so simultaneous retries cannot create multiple copies.
+ * Keep storage and forwarding outcomes separate, including skipped ingestion.
+ * Return a forwarding permit only to the caller that wins the start transition.
+ * An uncertain external outcome must never trigger an automatic second forward.
+ */
+package org.madethis.platform.mail;
+
+import java.util.*;
+import org.madethis.platform.claim.HandlePolicy;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import static org.madethis.platform.mail.Mailbox.Problem;
+
+@Service
+class Inbound {
+    private final JdbcTemplate db;
+    private final Mailbox mailbox;
+    private final MailRouting routing;
+    Inbound(JdbcTemplate db,Mailbox mailbox,MailRouting routing) {
+        this.db=db;
+        this.mailbox=mailbox;
+        this.routing=routing;
+    }
+
+    record Route(String destination,long revision) {
+        @Override public String toString() { return "[private destination]"; }
+    }
+    record Result(String storage,String forwarding,boolean permit) {}
+    private record Active(UUID alias,long revision,String destination) {
+        @Override public String toString() { return "[private alias]"; }
+    }
+
+    private Active active(String recipient) {
+        String key=recipient.split("@",2)[0];
+        if (!routing.enabled() || HandlePolicy.normalize(key).filter(key::equals).isEmpty()
+                || !routing.address(key).equals(recipient)) throw new Problem("INACTIVE");
+        var rows=db.query("""
+                SELECT a.handle_id,a.revision,a.destination FROM platform.email_aliases a
+                JOIN platform.handles h ON a.handle_id=h.id JOIN platform.users u ON u.id=a.owner_id
+                WHERE h.handle=? AND a.scope=? AND a.state='ACTIVE' AND a.verified_at IS NOT NULL
+                    AND h.status='ACTIVE' AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL
+                FOR UPDATE OF a
+                """,(r,i)->new Active(r.getObject(1,UUID.class),r.getLong(2),r.getString(3)),key,routing.scope());
+        if (rows.isEmpty()) throw new Problem("INACTIVE");
+        return rows.getFirst();
+    }
+
+    @Transactional
+    Route resolve(UUID event,String recipient) {
+        var active=active(recipient);
+        int changed=db.update("""
+                INSERT INTO platform.mail_events(id,alias_id,revision) VALUES (?,?,?)
+                ON CONFLICT(id) DO UPDATE SET resolved_until=now()+interval '90 seconds'
+                WHERE mail_events.alias_id=excluded.alias_id AND mail_events.revision=excluded.revision
+                  AND mail_events.created_at>now()-interval '5 minutes'
+                """,event,active.alias(),active.revision());
+        if (changed!=1) throw new Problem("STALE_EVENT");
+        return new Route(active.destination(),active.revision());
+    }
+
+    private Result read(UUID event,Active active,long revision) {
+        var rows=db.query("""
+                SELECT storage,forwarding FROM platform.mail_events
+                WHERE id=? AND alias_id=? AND revision=? AND resolved_until>now() FOR UPDATE
+                """,(r,i)->new Result(r.getString(1),r.getString(2),false),event,active.alias(),revision);
+        if (rows.isEmpty() || active.revision()!=revision) throw new Problem("STALE_EVENT");
+        return rows.getFirst();
+    }
+
+    @Transactional
+    Result receive(UUID event,String recipient,long revision,String sender,byte[] raw,boolean oversize) {
+        var active=active(recipient);
+        var previous=read(event,active,revision);
+        if (!previous.storage().equals("PENDING")) return previous;
+        var text=new Mailbox.Text(MailAddress.one(sender),null,null,"Message received","",true);
+        var copy=oversize ? Optional.<UUID>empty() : mailbox.save(active.alias(),"inbox",text);
+        String outcome=oversize ? "OVERSIZE" : copy.isPresent() ? "STORED" : "FULL";
+        db.update("UPDATE platform.mail_events SET storage=?,message_id=? WHERE id=?",outcome,copy.orElse(null),event);
+        return new Result(outcome,"WAITING",false);
+    }
+
+    @Transactional
+    Result status(UUID event,String recipient,long revision,String action) {
+        var active=active(recipient);
+        Result previous=read(event,active,revision);
+        if (previous.storage().equals("PENDING")) throw new Problem("STALE_EVENT");
+        boolean start="FORWARDING".equals(action);
+        if (!start && !Set.of("FORWARDED","FORWARD_FAILED","UNCERTAIN").contains(action)) throw new Problem("INVALID_STATE");
+        if (!(start ? "WAITING" : "FORWARDING").equals(previous.forwarding())) return previous;
+        db.update("UPDATE platform.mail_events SET forwarding=? WHERE id=?",action,event);
+        db.update("""
+                UPDATE platform.mail_messages SET delivery=? WHERE alias_id=? AND id=(
+                    SELECT message_id FROM platform.mail_events WHERE id=?)
+                """,action,active.alias(),event);
+        return new Result(previous.storage(),action,start);
+    }
+}

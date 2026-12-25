@@ -143,4 +143,35 @@ class WebmailTest extends PostgresIntegrationTest {
         assertThat(provider.list().destinations()).isEmpty();
         assertThat(routing.state(account).mailUsed()).isTrue();
     }
+
+    @Autowired Inbound inbound;
+    private final String secret="synthetic-worker-proof-for-mockmvc-only";
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder worker(String path,UUID id) {
+        return post("/internal/mail/"+path).header("Host","profiles.test").header("X-Mail-Key",secret)
+                .header("X-Mail-Time",System.currentTimeMillis()).header("X-Event-Id",id).header("X-Envelope-To",address);
+    }
+
+    @Test
+    void ingressIsRestrictedFreshAndBoundToTheEnvelope() throws Exception {
+        activate();
+        UUID event=UUID.randomUUID();
+        mvc.perform(post("/internal/mail/resolve").header("Host","profiles.test")).andExpect(status().isForbidden());
+        mvc.perform(worker("resolve",event).header("Origin","https://profiles.test")).andExpect(status().isForbidden());
+        mvc.perform(worker("resolve",event).with(req -> {req.removeHeader("X-Mail-Time");
+            req.addHeader("X-Mail-Time","1000000000000");return req;})).andExpect(status().isForbidden());
+        mvc.perform(worker("resolve",event)).andExpect(status().isOk()).andExpect(jsonPath("$.destination").value(destination));
+        long revision=routing.state(account).revision();
+        assertThatThrownBy(() -> inbound.resolve(event,handle+"@other.test")).hasMessage("INACTIVE");
+        assertThatThrownBy(() -> inbound.receive(event,address,revision+1,destination,new byte[0],false)).hasMessage("STALE_EVENT");
+        for (int i=0;i<2;i++) {
+            mvc.perform(worker("inbound",event).header("X-Route-Revision",revision).header("X-Envelope-From",destination)
+                    .content("Subject: hello\r\n\r\nexample")).andExpect(status().isOk());
+        }
+        assertThat(mailbox.usage(alias).messages()).isOne();
+        mvc.perform(worker("forward-status",event).header("X-Route-Revision",revision)
+                .header("X-Forward-State","FORWARDING")).andExpect(jsonPath("$.permit").value(true));
+        db.update("UPDATE platform.mail_events SET resolved_until=now() WHERE id=?",event);
+        assertThatThrownBy(() -> inbound.status(event,address,revision,"FORWARDED")).hasMessage("STALE_EVENT");
+    }
 }

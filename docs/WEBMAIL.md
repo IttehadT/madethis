@@ -17,3 +17,11 @@ Use the [build guide](BUILD.md#12-phase-6-webmail-lab). Local data is synthetic.
 **Review.** Who verifies delivery ownership? Can a replay create a second rule? Does external DNS change mail? The provider supplies verification, a stale revision fails, and the two features maintain independent versions.
 
 **Checked** — Seven checks passed including V13, refusal before verification, exhausted capacity, repeated activation, DNS independence and removal. Cloudflare stayed disconnected.
+
+## 6.3 Authenticate the Worker
+
+The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A sender could put someone else's address in a visible To header. [Spring](../backend/src/main/java/org/madethis/platform/mail/WorkerSecurity.java) accepts only three credentialed POSTs at the configured domain. The timestamp lasts 60 seconds and the event resolution lasts 90 seconds. Set the same high-entropy key in Worker secrets and in the protected backend environment only. The developer preview has no enabled external ingress.
+
+**Review.** Why a separate credential? Why an event ID? Why a revision? Browser cookies cannot act as a Worker, the ID lets the database recognize retries, and the revision rejects decisions from an earlier routing configuration.
+
+**Checked** — Eight Spring and two Worker checks passed including denial of anonymous, browser, expired and mismatched events, as well as replay-safe storage.

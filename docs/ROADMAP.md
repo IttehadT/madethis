@@ -72,7 +72,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 
 - [x] **6.1** Add mailbox ownership, alias lifecycle, message storage, quota reservations and privacy controls. Test isolation between accounts, restricted logs and independent account-mail limits. [Lesson](WEBMAIL.md#61-own-a-private-mailbox).
 - [x] **6.2** Implement destination verification, routing capacity and alias activation with fake and Cloudflare adapters. Refuse unverified destinations and duplicate rules. Verify website mode changes leave an active alias alone. [Lesson](WEBMAIL.md#62-verify-forwarding).
-- [ ] **6.3** Build the small Email Worker and restricted resolve, inbound and forwarding-status endpoints. Reject stale credentials, the wrong envelope recipient, expired revisions and duplicate writes.
+- [x] **6.3** Build the small Email Worker and restricted resolve, inbound and forwarding-status endpoints. Reject stale credentials, the wrong envelope recipient, expired revisions and duplicate writes. [Lesson](WEBMAIL.md#63-authenticate-the-worker).
 - [ ] **6.4** Stream bounded mail into Spring, parse MIME safely and keep only safe text. Test HTML, attachments, oversized bodies, repeated events and distinct messages without identifiers.
 - [ ] **6.5** Forward the original to the verified destination. Track storage and forwarding separately. Simulate full storage, deactivation, ambiguous forwarding and temporary lookup failure.
 - [ ] **6.6** Build paginated Inbox and Sent, message view, read state, delete and retention notices. Verify automatic pruning, owner checks and quota display.
