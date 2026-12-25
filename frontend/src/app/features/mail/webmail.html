@@ -109,6 +109,9 @@
       </button>
     }
     @if (box.mailUsed) {
+      @if (!box.sending) {
+        <p>Sending is unavailable while relay approval or setup is pending.</p>
+      }
       <nav aria-label="Mail folders">
         <button
           type="button"
@@ -126,14 +129,14 @@
         >
           Sent
         </button>
-        @if (box.state === 'ACTIVE') {
+        @if (box.state === 'ACTIVE' && box.sending) {
           <button type="button" (click)="editor.set({ source: null })">Compose</button>
         }
       </nav>
       @if (message(); as item) {
         <article>
           <h3>{{ item.subject }}</h3>
-          @if (item.folder === 'inbox' && box.state === 'ACTIVE') {
+          @if (item.folder === 'inbox' && box.state === 'ACTIVE' && box.sending) {
             <button type="button" (click)="editor.set({ source: item })">Reply</button>
           }
           <p>{{ item.folder === 'inbox' ? 'From' : 'To' }} {{ item.peer }}</p>

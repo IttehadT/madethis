@@ -916,8 +916,9 @@ See [checkpoint 6.6](WEBMAIL.md#66-read-private-messages) for the expected outco
 
 ```powershell
 Set-Location backend
-.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" package
 Set-Location ..
+# Restart the local backend with the new package. Keep the Angular server running.
 Set-Location frontend
 .\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
 npm.cmd run lint
@@ -959,3 +960,29 @@ git status --short --branch
 ```
 
 See [checkpoint 6.8](WEBMAIL.md#68-reserve-a-send) for the expected outcome and recovery notes.
+
+### Checkpoint 6.9
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
+npm.cmd run lint
+$env:MAIL_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:MAIL_LAB
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features/mail frontend/e2e/webmail.lab.ts .env.example .env.secrets.example
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reconcile bounded webmail delivery through local and gated SMTP adapters"
+git status --short --branch
+```
+
+See [checkpoint 6.9](WEBMAIL.md#69-reconcile-relay-outcomes) for the expected outcome and recovery notes.

@@ -65,3 +65,11 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** What happens if a save fails? The whole transaction rolls back. What does 202 mean? The job exists. Can you recover a lost response? Retry the exact review under its original key, or check Sent before starting again.
 
 **Checked** — Sixteen focused backend checks, lint and build passed. Concurrent retries charged once. Consent, deletion, suppression and monthly limits were exercised.
+
+## 6.9 Reconcile relay outcomes
+
+[Delivery](../backend/src/main/java/org/madethis/platform/mail/Delivery.java) commits SUBMITTING before calling [UserMailSender](../backend/src/main/java/org/madethis/platform/mail/UserMailSender.java). Imagine a relay accepting a letter just before the network disconnects. A retry might deliver twice. Keep UNCERTAIN until evidence arrives. Only definite temporary failures retry after one and five minutes, at most three attempts. Every attempt consumes the physical budget. Read the [operator checks](OPERATIONS.md#webmail-operator-checks) before any live trial.
+
+**Review.** Does ACCEPTED mean delivered? No, the provider took responsibility. What does a complaint do? It suppresses the destination and pauses the sender. What if the app restarts during submission? Expired SUBMITTING work becomes UNCERTAIN.
+
+**Checked** — Nineteen backend checks, lint and a mobile Edge reply through the local relay passed. Real SMTP and provider feedback remain unverified.

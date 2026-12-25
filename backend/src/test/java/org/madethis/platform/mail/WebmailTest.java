@@ -356,4 +356,65 @@ class WebmailTest extends PostgresIntegrationTest {
         assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),value)).hasMessage("SEND_LIMIT");
         assertThat(mailbox.usage(alias).messages()).isZero();
     }
+
+    @Autowired Delivery delivery;
+    @Autowired UserMailSender sender;
+
+    @Test
+    void transientRetryKeepsIdentityAndLostAcceptanceStopsRetries() throws Exception {
+        activate();
+        var id=outbox.queue(account,UUID.randomUUID(),request("Thank you")).id();
+        delivery.process(letter->{
+            assertThat(letter.from()).isEqualTo(address); // The relay sees the owned alias.
+            assertThat(letter.id()).isEqualTo(id);
+            return UserMailSender.Outcome.TEMPORARY;
+        });
+        assertThat(reader.open(account,id).delivery()).isEqualTo("QUEUED");
+        db.update("UPDATE platform.outbound_mail SET due=now() WHERE id=?",id); // Advance the retry deadline.
+        delivery.process(letter->{
+            assertThat(letter.id()).isEqualTo(id);
+            throw new IllegalStateException("Simulated connection loss");
+        });
+        delivery.process(letter->{throw new AssertionError("Must not retry ambiguous submission");});
+        assertThat(reader.open(account,id).delivery()).isEqualTo("UNCERTAIN");
+        var mail=sender.render(new UserMailSender.Letter(id,address,destination,"Hi","Text","<source@example.org>"));
+        assertThat(mail.getMessageID()).isEqualTo("<"+id+"@profiles.test>");
+        assertThat(mail.getHeader("In-Reply-To",null)).isEqualTo("<source@example.org>");
+        assertThat(mail.getAllRecipients()).hasSize(1);
+        assertThat(mail.getSession().getProperty("mail.smtp.starttls.required")).isEqualTo("true");
+        assertThat(mail.getSession().getProperty("mail.smtp.ssl.checkserveridentity")).isEqualTo("true");
+        var settings=new org.springframework.mock.env.MockEnvironment().withProperty("APP_ENV","production")
+                .withProperty("WEBMAIL_SEND_ENABLED","true");
+        assertThat(new UserMailSender(settings).ready()).isFalse();
+    }
+
+    @Test
+    void providerFeedbackSuppressesPendingAndFutureDelivery() {
+        activate();
+        var first=outbox.queue(account,UUID.randomUUID(),request("First")).id();
+        delivery.runOne(); // Local transport builds the MIME message, then simulates acceptance.
+        assertThat(reader.open(account,first).delivery()).isEqualTo("ACCEPTED");
+        var second=outbox.queue(account,UUID.randomUUID(),request("Second")).id();
+        db.update("INSERT INTO platform.mail_feedback VALUES (?,'BOUNCED')",first);
+        delivery.runOne();
+        assertThat(reader.open(account,first).delivery()).isEqualTo("BOUNCED");
+        assertThat(reader.open(account,second).delivery()).isEqualTo("CANCELLED");
+        db.update("INSERT INTO platform.mail_feedback VALUES (?,'COMPLAINT')",first);
+        delivery.runOne();
+        assertThat(reader.open(account,first).delivery()).isEqualTo("COMPLAINT");
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Third"))).hasMessage("SEND_BLOCKED");
+    }
+
+    @Test
+    void rejectionAndProcessLossGiveDifferentResults() {
+        activate();
+        var lost=outbox.queue(account,UUID.randomUUID(),request("Uncertain")).id();
+        db.update("UPDATE platform.outbound_mail SET state='SUBMITTING',due=now()-interval '1 minute' WHERE id=?",lost);
+        delivery.runOne();
+        assertThat(reader.open(account,lost).delivery()).isEqualTo("UNCERTAIN");
+        var refused=outbox.queue(account,UUID.randomUUID(),request("Refused")).id();
+        delivery.process(letter->UserMailSender.Outcome.REJECTED);
+        assertThat(reader.open(account,refused).delivery()).isEqualTo("REJECTED");
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Again"))).hasMessage("SEND_BLOCKED");
+    }
 }

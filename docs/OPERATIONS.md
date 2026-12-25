@@ -441,3 +441,27 @@ Use current official docs, verify release versions/terms at implementation and r
 
 ### Security and accessibility
 - [OWASP Multi-Tenant Security](https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html), [Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html), [CSRF Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), [Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+## Webmail operator checks
+
+Local Spring uses a simulated routing inventory and a local relay. An ACCEPTED local message exists only in Sent. This setup needs PostgreSQL and the native launcher. Never set MAIL_TEST_INGRESS on a development installation with personal data. It exists only for disposable integration tests. Keep EMAIL_ROUTING_ENABLED and WEBMAIL_SEND_ENABLED false outside an approved controlled trial.
+
+### Worker and routing
+
+Use one dedicated Cloudflare account inventory and the configured zone. Never share forwarding destinations with unrelated rules. Stop if the inventory cannot be read fully, an unexpected rule exists, another service uses a destination, or an invitation ID was lost. Inspect provider state before retrying removal. Follow [routing setup](#34-incoming-personal-mail) where applicable. Confirm the account's [actual limits](https://developers.cloudflare.com/email-service/platform/limits/) first. Reserve 25 entries for other use and cap admissions at 150 or a lower MAIL_ROUTE_CAP. Also verify the global app-data and provider budgets. Do not activate a catch-all.
+
+After owner approval deploy [worker.mjs](../infra/email-worker/worker.mjs) as an [Email Worker](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/). Derive the Worker's BASE_DOMAIN from the same installation configuration. Set the server's CF_ACCOUNT_ID, CF_ZONE_ID, MAIL_WORKER_NAME and restricted CF_EMAIL_ROUTING_TOKEN. Use a dedicated random MAIL_WORKER_SHARED_SECRET of at least 32 bytes on Spring and as a Worker secret. For rotation put the old key in MAIL_WORKER_PREVIOUS_SECRET on Spring briefly, change the Worker to the new key, verify and remove the old key. Require HTTPS, clock sync, no redirects and no request or payload logging. Ingress is limited to resolve, inbound and forward-status under /internal/mail. Test mismatched recipients, invalid credentials, the 90-second route binding, a 2 MiB boundary, delivery reports, duplicate attempts and a controlled verified forward. Investigate rising FULL, OVERSIZE, UNCERTAIN, rejected requests or stale leases using aggregate counts. Keep real users off until monitored end-to-end delivery and cleanup pass.
+
+### Personal relay
+
+[Oracle's overview](https://docs.oracle.com/en-us/iaas/Content/Email/Concepts/overview.htm) warns that Email Delivery is not optimized for personal correspondence. The adapter is a candidate only. Obtain explicit permission for user-generated one-to-one correspondence, verify a zero-cost allowance and a hard spend limit, approved sender domain, SPF, DKIM, DMARC and the [regional submission endpoint](https://docs.oracle.com/en-us/iaas/Content/Email/Reference/gettingstarted_topic-Configure_the_SMTP_connection.htm). Verify encryption of VM storage and backups and disable sensitive access logs. If any check fails, leave sending off. Never substitute the account email credential.
+
+After approval only, configure production-only OCI_SMTP_HOST, OCI_SMTP_USERNAME, OCI_SMTP_PASSWORD, WEBMAIL_DAILY_LIMIT and WEBMAIL_MONTHLY_LIMIT. Zero or absent limits disable the adapter. The maximum is 80 per rolling day and 2,400 per 31 days, including provider attempts. Set WEBMAIL_APPROVED=true and WEBMAIL_SEND_ENABLED=true only for an authorized trial. Verify STARTTLS on 587, hostname verification, acceptance, bounce, throttling and suppression using a controlled recipient. Delivery needs separate evidence. Keep routing independently operable by switching WEBMAIL_SEND_ENABLED off and restarting. Check outstanding jobs before restoring it. Never manually replay an uncertain submission without confirming the provider outcome.
+
+For each provider-authenticated feedback event, match the server Message-ID to its receipt UUID. An operator with restricted database write access can record one verified event using bound parameters. Do not infer delivery from acceptance or untrusted inbound messages.
+
+```sql
+INSERT INTO platform.mail_feedback(receipt,outcome) VALUES ($1,$2) ON CONFLICT DO NOTHING;
+```
+
+Allowed outcomes are DELIVERED, BOUNCED and COMPLAINT. Confirm the resulting state in outbound_mail. Restrict access to this table. A rejection, bounce or complaint suppresses the recipient for 90 days. One complaint or two adverse results pause that sender during the 31-day charge window. Eight pause the service. Review complaints immediately and disable sending on abuse or missing feedback. Live feedback collection, alerts and reconciliation must be rehearsed before launch.

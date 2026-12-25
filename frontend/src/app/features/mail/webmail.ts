@@ -20,6 +20,7 @@ interface Route {
   revision: number;
   enabled: boolean;
   simulated: boolean;
+  sending: boolean; // The server reports relay readiness independently of forwarding.
   invited: boolean;
   mailUsed: boolean;
   usage: { messages: number; bytes: number; pruned: number };

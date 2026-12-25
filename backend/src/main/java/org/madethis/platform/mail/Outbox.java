@@ -24,12 +24,14 @@ class Outbox {
     private final Compose compose;
     private final MailRouting routing;
     private final JdbcTemplate db;
+    private final UserMailSender sender;
 
-    Outbox(Mailbox mailbox,Compose compose,MailRouting routing,JdbcTemplate db) {
+    Outbox(Mailbox mailbox,Compose compose,MailRouting routing,JdbcTemplate db,UserMailSender sender) {
         this.mailbox=mailbox;
         this.compose=compose;
         this.routing=routing;
         this.db=db;
+        this.sender=sender;
     }
 
     record Request(Compose.Draft draft,long revision,boolean confirmed,boolean consent) {
@@ -68,11 +70,11 @@ class Outbox {
     /** Count each reservation for 24 hours and 31 days, including cancelled and uncertain work. */
     private void allowance(UUID owner) {
         var full=db.queryForObject("""
-                SELECT count(*)>=2400 OR count(*) FILTER(WHERE created_at>now()-interval '24 hours')>=80
+                SELECT count(*)>=? OR count(*) FILTER(WHERE created_at>now()-interval '24 hours')>=?
                   OR count(*) FILTER(WHERE owner_id=?)>=30
                   OR count(*) FILTER(WHERE owner_id=? AND created_at>now()-interval '24 hours')>=5
                 FROM platform.outbound_mail WHERE created_at>now()-interval '31 days'
-                """,Boolean.class,owner,owner);
+                """,Boolean.class,sender.monthly,sender.daily,owner,owner);
         if (Boolean.TRUE.equals(full)) throw new Problem("SEND_LIMIT");
     }
 
@@ -95,7 +97,7 @@ class Outbox {
         if (!prior.isEmpty()) return prior.getFirst();
 
         var route=routing.state(member);
-        if (!route.simulated()) throw new Problem("SENDING_DISABLED"); // Only the local queue is available.
+        if (!route.enabled() || !route.sending()) throw new Problem("SENDING_DISABLED"); // update: Require a ready relay.
         if (!route.state().equals("ACTIVE") || route.revision()!=request.revision()) throw new Problem("MAIL_DISABLED");
         var text=compose.validate(member,draft); // Never trust previous browser validation.
         String recipient=hash(text.peer());

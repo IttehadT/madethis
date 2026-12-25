@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 6 in progress.** Next is 6.9. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
+**Phase 6 in progress.** Next is 6.10. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
 
 ## Where to look
 
@@ -82,6 +82,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 6.6 | [Read private messages](WEBMAIL.md#66-read-private-messages). Thirteen focused Spring checks, lint and the 390 px Edge mailbox exercise passed. | Next is 6.7. |
 | 2026-12-25 | 6.7 | [Review a recipient](WEBMAIL.md#67-review-a-recipient). Fourteen focused backend checks passed. Lint and Angular build passed after fixing the event name. | Next is 6.8. |
 | 2026-12-25 | 6.8 | [Reserve a send](WEBMAIL.md#68-reserve-a-send). Sixteen focused backend checks, lint and build passed. Concurrent retries charged once. Consent, deletion, suppression and monthly limits were exercised. | Next is 6.9. |
+| 2026-12-25 | 6.9 | [Reconcile relay outcomes](WEBMAIL.md#69-reconcile-relay-outcomes). Nineteen backend checks, lint and a mobile Edge reply through the local relay passed. Real SMTP and provider feedback remain unverified. | Next is 6.10. |
 
 ## Open issues and decisions
 

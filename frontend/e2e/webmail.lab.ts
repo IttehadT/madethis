@@ -55,6 +55,23 @@ test('verify forwarding and manage a private mailbox', async ({ page, request })
   await button('Mark unread').click();
   await expect(row).toContainText('Unread');
   await row.click();
+  // A different Reply-To always requires an explicit selection and a separate consent.
+  await button('Reply').click();
+  await page.getByLabel('Reply-To team@example.org').check();
+  await page.getByLabel('Message', { exact: true }).fill('I started with the account dashboard.');
+  await button('Review recipient').click();
+  await expect(page.getByText('To team@example.org', { exact: true })).toBeVisible();
+  await expect(button('Confirm and send')).toBeDisabled();
+  await page.getByLabel(/I confirm this recipient/).check();
+  await button('Confirm and send').click();
+  await expect(row).toContainText('Re: Portfolio feedback');
+  await expect(async () => {
+    await button('Refresh mailbox').click();
+    await expect(row).toContainText('ACCEPTED', { timeout: 1500 });
+  }).toPass({ timeout: 12000, intervals: [1500] });
+  await button('Inbox').click();
+  await expect(row).toContainText('reader@example.org');
+  await row.click();
   await button('Delete message').click();
   await button('Confirm delete').click();
   await expect(page.getByText('No messages in this folder.')).toBeVisible();

@@ -27,16 +27,18 @@ class MailRouting {
     private final AccountSessions sessions;
     private final PublicIdentity site;
     private final RoutingProvider provider;
+    private final UserMailSender sender;
     private final boolean local,enabled;
     private final UUID scope;
 
     MailRouting(JdbcTemplate db,Mailbox mailbox,AccountSessions sessions,PublicIdentity site,
-                RoutingProvider provider,Environment env) {
+                RoutingProvider provider,UserMailSender sender,Environment env) {
         this.db=db;
         this.mailbox=mailbox;
         this.sessions=sessions;
         this.site=site;
         this.provider=provider;
+        this.sender=sender;
         local="local".equals(env.getProperty("APP_ENV"));
         enabled=local || "true".equals(env.getProperty("EMAIL_ROUTING_ENABLED"));
         String region = local ? "local" : env.getProperty("CF_ACCOUNT_ID")+"/"+env.getProperty("CF_ZONE_ID");
@@ -47,7 +49,7 @@ class MailRouting {
     String address(String key) { return key+"@"+site.baseDomain(); }
 
     record State(String address,String state,String destination,long revision,boolean simulated,boolean enabled,
-                 boolean invited,boolean mailUsed,Mailbox.Usage usage) {
+                 boolean sending,boolean invited,boolean mailUsed,Mailbox.Usage usage) {
         @Override public String toString() { return "[private mailbox]"; }
     }
     record Confirmation(long revision,boolean confirmed) {}
@@ -58,10 +60,10 @@ class MailRouting {
         return db.query("""
                 SELECT state,destination,revision,scope,destination_id FROM platform.email_aliases WHERE owner_id=? AND handle_id=?
                 """,rs -> {
-            if (!rs.next()) return new State(address(claim.handle()),"DISABLED",null,0,local,enabled,false,claim.mailUsed(),usage);
+            if (!rs.next()) return new State(address(claim.handle()),"DISABLED",null,0,local,enabled,sender.ready(),false,claim.mailUsed(),usage);
             if (!scope.equals(rs.getObject(4))) throw new Problem("ROUTING_UNAVAILABLE");
             return new State(address(claim.handle()),rs.getString(1),rs.getString(2),rs.getLong(3),
-                    local,enabled,rs.getString(5)!=null,claim.mailUsed(),usage);
+                    local,enabled,sender.ready(),rs.getString(5)!=null,claim.mailUsed(),usage);
         },member.owner(),claim.id());
     }
 
