@@ -1,0 +1,100 @@
+/*
+ * Each example gets a fresh verified owner, session grant and claimed handle.
+ * Synthetic fixtures exercise the same transactions as the authenticated API.
+ * Another account must never read, alter or reply to the owner's correspondence.
+ * Native development and CI use the dedicated test database configured by Spring.
+ * Queue workers run under explicit test control so retries need no real waiting.
+ * Remove only this test's rows and never send an email to an external provider.
+ */
+package org.madethis.platform.mail;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.util.*; // Unique claim, session and event identifiers.
+import org.junit.jupiter.api.*; // Fixture lifetime and executable examples.
+import org.madethis.platform.PostgresIntegrationTest;
+import org.madethis.platform.auth.AccountSessions.Member; // The authenticated principal.
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate; // Independent SQL observations.
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
+
+class WebmailTest extends PostgresIntegrationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired TransactionTemplate tx;
+    @Autowired Mailbox mailbox;
+    @Autowired MockMvc mvc;
+    private final UUID alias = UUID.randomUUID();
+    private final String handle = "mail-"+alias.toString().substring(0,10);
+    private final String destination = alias+"@example.org";
+    private final String address = handle+"@profiles.test";
+    private Member account;
+    private final List<UUID> owners = new ArrayList<>();
+
+    @BeforeEach
+    void setup() {
+        account = member(); // The primary fixture owns exactly one handle.
+        db.update("INSERT INTO platform.handles(id,user_id,handle) VALUES (?,?,?)",alias,account.owner(),handle);
+    }
+
+    Member member() {
+        var id = UUID.randomUUID();
+        owners.add(id);
+        db.update("INSERT INTO platform.users(id,email,status,email_verified_at) VALUES (?,?,'ACTIVE',now())",id,id+"@example.test");
+        var grant = db.queryForObject("""
+                INSERT INTO platform.access_grants(user_id,kind,method,reauthenticated_at)
+                VALUES (?,'BROWSER','password',now()) RETURNING id
+                """,UUID.class,id);
+        return new Member(id,grant);
+    }
+
+    @AfterEach
+    void cleanup() {
+        db.update("DELETE FROM platform.email_aliases WHERE handle_id=?",alias);
+        db.update("DELETE FROM platform.handles WHERE id=?",alias);
+        for (var id : owners) db.update("DELETE FROM platform.users WHERE id=?",id);
+    }
+
+    void fixture() {
+        db.update("INSERT INTO platform.email_aliases(handle_id,owner_id,destination,scope) VALUES (?,?,?,?)",
+                alias,account.owner(),destination,UUID.randomUUID());
+    }
+
+    UUID copy(String body) {
+        var text = new Mailbox.Text("peer@example.org",null,null,"Demo",body,false);
+        return tx.execute(t -> mailbox.save(alias,"inbox",text).orElseThrow()); // Commit like a real delivery.
+    }
+
+    @Test
+    void isolationAndRedaction() {
+        fixture();
+        var id = copy("private content");
+        var value = mailbox.message(account.owner(),id);
+        assertThat(value.body()).isEqualTo("private content");
+        assertThat(value.toString()).doesNotContain("private content","peer@");
+        var other = member();
+        assertThatThrownBy(() -> mailbox.message(other.owner(),id)).hasMessage("MAIL_NOT_FOUND");
+        db.update("UPDATE platform.handles SET status='SUSPENDED' WHERE id=?",alias);
+        assertThatThrownBy(() -> mailbox.message(account.owner(),id)).hasMessage("MAIL_NOT_FOUND");
+    }
+
+    @Test
+    void quotasCountUtf8AndLeaveAccountMailAlone() {
+        fixture();
+        int before = db.queryForObject("SELECT count(*) FROM platform.account_mail_attempts",Integer.class);
+        assertThatThrownBy(() -> copy("é".repeat(32769))).hasMessage("MAIL_TOO_LARGE");
+        var oldest = copy("old");
+        db.update("""
+                INSERT INTO platform.mail_messages(alias_id,folder,peer,subject,body,delivery,created_at)
+                SELECT ?,'inbox','peer@example.org','Demo','new','RECEIVED',now()+interval '1 second'
+                FROM generate_series(1,99)
+                """,alias);
+        copy("newest");
+        assertThat(mailbox.usage(alias).messages()).isEqualTo(100);
+        assertThat(mailbox.usage(alias).pruned()).isOne();
+        assertThatThrownBy(() -> mailbox.message(account.owner(),oldest)).hasMessage("MAIL_NOT_FOUND");
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.account_mail_attempts",Integer.class)).isEqualTo(before);
+    }
+}

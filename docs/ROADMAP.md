@@ -70,7 +70,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 
 **Goal** — The claimed alias supports a private inbox, verified forwarding and bounded one-to-one sending. Covers C02, C08, C11, C12, C15, C17 and C20.
 
-- [ ] **6.1** Add mailbox ownership, alias lifecycle, message storage, quota reservations and privacy controls. Test isolation between accounts, restricted logs and independent account-mail limits.
+- [x] **6.1** Add mailbox ownership, alias lifecycle, message storage, quota reservations and privacy controls. Test isolation between accounts, restricted logs and independent account-mail limits. [Lesson](WEBMAIL.md#61-own-a-private-mailbox).
 - [ ] **6.2** Implement destination verification, routing capacity and alias activation with fake and Cloudflare adapters. Refuse unverified destinations and duplicate rules. Verify website mode changes leave an active alias alone.
 - [ ] **6.3** Build the small Email Worker and restricted resolve, inbound and forwarding-status endpoints. Reject stale credentials, the wrong envelope recipient, expired revisions and duplicate writes.
 - [ ] **6.4** Stream bounded mail into Spring, parse MIME safely and keep only safe text. Test HTML, attachments, oversized bodies, repeated events and distinct messages without identifiers.

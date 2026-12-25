@@ -59,6 +59,17 @@
     </dependencyManagement>
     <!-- Each dependency below uses a group and artifact pair. The optional scope limits availability. -->
     <dependencies>
+        <!-- update: Use the parent-managed Jakarta Mail parser and Angus transport. No automatic mail server. -->
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>jakarta.mail</artifactId>
+        </dependency>
+        <!-- Convert untrusted HTML into text without a browser, network requests or remote images. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.24.1</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <!-- Spring MVC maps web requests to controller methods. -->

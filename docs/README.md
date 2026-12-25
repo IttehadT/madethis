@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 5 complete locally.** Review the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab) before Phase 6.1. Public DNS and real provider checks are still disabled.
+**Phase 6 in progress.** Next is 6.2. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
 
 ## Where to look
 
@@ -74,6 +74,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 5.4 | [Reconcile provider records](DNS.md#54-reconcile-provider-records). Nineteen checks passed including lost responses, partial success, replacement, duplicates, unmanaged records, mocked Cloudflare HTTP and V10. No live zone access. | Next is 5.5. |
 | 2026-12-25 | 5.5 | [Review changes in the dashboard](DNS.md#55-review-changes-in-the-dashboard). All 80 backend and 3 Angular tests passed. Formatting, lint and production build passed. The two-browser lab exercised invalid input, preview, acceptance, verified records, reload and hosted return. | Next is 5.6. |
 | 2026-12-25 | 5.6 | [Withdraw and protect a name](DNS.md#56-withdraw-and-protect-a-name). 85 backend tests passed with 11 migrations. Three launcher and three Angular tests, lint, formatting, production build, six native browser tests and three gateway regressions passed. Three native-only tests were skipped at the gateway. The separate two-browser Nginx lab passed, including all three record slots, mobile layout, hosted return and external release. | Pause for owner review. |
+| 2026-12-25 | 6.1 | [Own a private mailbox](WEBMAIL.md#61-own-a-private-mailbox). Six tests passed with V12, account isolation, redacted message formatting, UTF-8 limits, oldest-message pruning and independent account-mail usage. | Next is 6.2. |
 
 ## Open issues and decisions
 

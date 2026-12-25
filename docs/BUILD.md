@@ -780,3 +780,29 @@ Set-Location ..
 **Expected results.** The lab races two claims, blocks an invalid hostname, verifies a CNAME, returns to hosted and reconnects with A, AAAA and a scoped TXT record. It saves the synthetic mobile review under `.local/dns-mobile.png`. Confirmed release waits for cleanup before the hold. The regular gateway suite skips three native-only identity cases. The original full lab hit HTTP 429 on a sign-in burst. The gateway version now paces authentication requests across both browsers, keeping claim submissions concurrent. Allow a fresh minute between suites if the shared request budget is exhausted.
 
 **Recovery exercise.** From `backend` after section 2 with the section 3 database switch enabled, run `.\mvnw.cmd -o -B -ntp "-Dtest=DnsFlowTest,ClaimTest,FoundationTest" test`. The isolated tests simulate an interrupted worker by expiring a lease and using a new worker over existing PostgreSQL state. They also verify a failed cleanup and a retry. The production canary, live DNS propagation and real HTTPS still require [owner checks](OPERATIONS.md#external-dns-operator-checks).
+
+## 12. Phase 6 webmail lab
+
+Read [the lessons](WEBMAIL.md). From the root, use sections 2 and 3 and the disposable PostgreSQL instance. Check each result for zero failures and review the working diff and untracked files before staging. The Git commands record local history. Stop for unrelated changes and never replay existing commits. These steps do not push or enable providers.
+
+### Checkpoint 6.1
+
+```powershell
+git switch -c feature/webmail
+Set-Location backend
+.\mvnw.cmd -B -ntp compile
+.\mvnw.cmd -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs backend/pom.xml
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: bind bounded private mail storage to the verified claim"
+git status --short --branch
+```
+
+See [checkpoint 6.1](WEBMAIL.md#61-own-a-private-mailbox) for the expected outcome and recovery notes.
