@@ -1,0 +1,60 @@
+name: Foundation
+
+# Public PRs only need read access. The workflow uses isolated test data and
+# never receives a production deployment file, provider key or user content.
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v6.0.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify public settings and local isolation
+        run: |
+          cp .env.example .env.local
+          cp .env.secrets.example .env.secrets
+          node --test infra/scripts/local.test.mjs
+          node infra/scripts/local.mjs check
+
+      # No native database override. Testcontainers creates a fresh PostgreSQL 18 instance.
+      - name: Compile and test Spring
+        working-directory: backend
+        run: ./mvnw -B -ntp verify
+
+      - name: Check Angular
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run format:check
+          npm run lint
+          npm run test:ci
+          npm run build
+          npx playwright install --with-deps chromium
+
+      - name: Exercise the complete local deployment through Nginx
+        run: |
+          node infra/scripts/local.mjs up
+          TEST_GATEWAY=true npm --prefix frontend run e2e
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: unknown.test' http://127.0.0.1:8080/)" = 421
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/actuator/health)" = 404
+
+      - name: Stop local services
+        if: always() && hashFiles('.env.local') != ''
+        run: node infra/scripts/local.mjs down

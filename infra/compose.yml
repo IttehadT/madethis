@@ -1,0 +1,77 @@
+# Local development only. Invoke through infra/scripts/local.mjs so both services
+# use the resolved test host. The application and database have no published ports.
+name: madethis-local
+services:
+  postgres:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_DB: ${DB_NAME:?}
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    mem_limit: 512m
+    networks: [data]
+
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/backend.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      APP_ENV: local
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+      BRAND_NAME: ${BRAND_NAME:?}
+      BRAND_LOGO: ${BRAND_LOGO:-}
+      BRANDING_DIR: /app/branding
+      COLOR_MODE: ${COLOR_MODE:?}
+      GLASS_MODE: ${GLASS_MODE:?}
+      AUTHOR_NAME: ${AUTHOR_NAME:?}
+      AUTHOR_HANDLE: ${AUTHOR_HANDLE:?}
+      REPOSITORY_NAME: ${REPOSITORY_NAME:?}
+      DB_URL: ${DB_URL:?}
+      DB_USER: ${DB_USER:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - ../config/branding:/app/branding:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 768m
+    networks: [data, web]
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/config"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
+    mem_limit: 128m
+    networks: [web]
+
+networks:
+  data:
+    internal: true
+  web: {}
+volumes:
+  db-data: {}
