@@ -37,7 +37,31 @@ export class Account {
     alternate: boolean;
   } | null>(null);
 
+  // update: Only a server-reviewed OAuth request can populate the permission form.
+  protected readonly approval = signal<{
+    client: string;
+    scopes: string[];
+    resource: string;
+    state: string;
+    csrf: string;
+  } | null>(null);
+  private async review(): Promise<void> {
+    const state = new URLSearchParams(location.search).get('state') ?? '';
+    try {
+      const item = await this.api.get<{ client: string; scopes: string[]; resource: string }>(
+        'connections/approval?state=' + encodeURIComponent(state),
+      );
+      const csrf = await this.api.get<{ token: string }>('csrf');
+      this.approval.set({ ...item, state, csrf: csrf.token }); // A native form lets Spring redirect to the registered callback.
+    } catch {
+      this.error.set(
+        'This request expired or belongs to another browser. Start again in the client.',
+      );
+    }
+  }
+
   constructor() {
+    if (this.screen === 'connect') void this.review();
     if (this.screen === 'login' || this.screen === 'settings') {
       this.api
         .get<string[]>('providers')

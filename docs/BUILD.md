@@ -1078,3 +1078,27 @@ git status --short --branch
 ```
 
 See [checkpoint 7.1](MCP.md#71-authenticate-every-request) for the expected outcome and recovery notes.
+
+### Checkpoint 7.2
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=McpTest,FoundationTest" test
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features/account infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: require explicit consent and PKCE for revocable MCP grants"
+git status --short --branch
+```
+
+See [checkpoint 7.2](MCP.md#72-approve-a-client) for the expected outcome and recovery notes.

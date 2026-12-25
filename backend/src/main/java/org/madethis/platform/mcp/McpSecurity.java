@@ -115,7 +115,7 @@ class McpSecurity {
     @Bean
     @Order(3)
     SecurityFilterChain metadata(HttpSecurity http) throws Exception {
-        return http.securityMatcher(METADATA,METADATA+"/mcp")
+        return http.securityMatcher(METADATA,METADATA+"/mcp","/.well-known/oauth-authorization-server")
                 .addFilterBefore(boundary(),SecurityContextHolderFilter.class)
                 .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(r->r.anyRequest().permitAll()).build();

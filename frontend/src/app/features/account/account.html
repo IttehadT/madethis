@@ -30,6 +30,36 @@
         Continue with test account
       </button>
       <button type="button" [disabled]="busy()" (click)="finish(true)">Cancel</button>
+    } @else if (screen === 'connect') {
+      <h1 id="account-title">Connect a client</h1>
+      @if (approval(); as grant) {
+        <p>
+          <strong>{{ grant.client }}</strong> requests access to {{ grant.resource }} for up to
+          seven days.
+        </p>
+        @for (scope of grant.scopes; track scope) {
+          @switch (scope) {
+            @case ('profile:read') {
+              <strong>Read your website status and check available names.</strong>
+            }
+          }
+        }
+        <p>Mail, passwords and administration stay private. You can disconnect in Settings.</p>
+        <!-- The server checks the current browser and the saved request for both decisions. -->
+        @for (allow of [true, false]; track allow) {
+          <form method="post" action="/oauth2/authorize">
+            <input type="hidden" name="_csrf" [value]="grant.csrf" />
+            <input type="hidden" name="client_id" [value]="grant.client" />
+            <input type="hidden" name="state" [value]="grant.state" />
+            @if (allow) {
+              @for (scope of grant.scopes; track scope) {
+                <input type="hidden" name="scope" [value]="scope" />
+              }
+            }
+            <button type="submit">{{ allow ? 'Allow access' : 'Deny access' }}</button>
+          </form>
+        }
+      }
     } @else if (screen === 'settings') {
       <app-settings
         [providers]="providers()"

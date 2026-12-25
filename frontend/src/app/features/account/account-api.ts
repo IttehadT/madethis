@@ -41,6 +41,7 @@ export class AccountApi {
   private endpoint(action: string): string {
     // update: Keep account email changes under auth. Only explicit mailbox actions use me.
     if (action.startsWith('webmail/')) return '/api/v1/me/' + action.slice(8);
+    if (action.startsWith('connections')) return '/api/v1/me/' + action; // update: Session-only MCP controls.
     if (action === 'domain') return '/api/v1/me/domain'; // update: Read or confirm one reviewed change.
     if (action === 'preview') return '/api/v1/me/domain/preview'; // Only a preview is stored in the session.
     if (action === 'dashboard') return '/api/v1/me'; // Private website summary.

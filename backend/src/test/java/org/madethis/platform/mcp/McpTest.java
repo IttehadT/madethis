@@ -10,6 +10,10 @@
 package org.madethis.platform.mcp;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import org.madethis.platform.auth.AccountSessions.Member;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.util.*;
@@ -82,5 +86,126 @@ class McpTest extends PostgresIntegrationTest {
                         {"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25",
                         "capabilities":{},"clientInfo":{"name":"local","version":"1"}}}
                         """)).andExpect(status().isOk()).andExpect(jsonPath("$.result.serverInfo.name").value("Example"));
+    }
+
+    private final String callback="http://127.0.0.1:8765/callback";
+    // RFC 7636's published example is a reproducible PKCE test vector.
+    private final String verifier="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    private final String challenge="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    @Autowired tools.jackson.databind.ObjectMapper json;
+
+    Member browser() {
+        var id=UUID.randomUUID();
+        db.update("INSERT INTO platform.access_grants(id,user_id,kind,method) VALUES (?,?,'BROWSER','password')",id,owner);
+        return new Member(owner,id);
+    }
+
+    MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder req,Member user) {
+        return req.header("Host",site.host).with(authentication(UsernamePasswordAuthenticationToken.authenticated(user,null,List.of())));
+    }
+
+    MockHttpServletRequestBuilder start(Member user,String scope,String callback,String resource) {
+        return as(get("/oauth2/authorize"),user).queryParam("response_type","code").queryParam("client_id","local-lab")
+                .queryParam("redirect_uri",callback).queryParam("scope",scope).queryParam("state","example-browser-state")
+                .queryParam("resource",resource).queryParam("code_challenge",challenge).queryParam("code_challenge_method","S256");
+    }
+
+    String parameter(String location,String name) {
+        var params=org.springframework.web.util.UriComponentsBuilder.fromUriString(location).build().getQueryParams();
+        return java.net.URLDecoder.decode(Objects.requireNonNull(params.getFirst(name)),java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    MockHttpServletRequestBuilder consent(Member user,String state,String scope) {
+        return as(post("/oauth2/authorize"),user).contentType("application/x-www-form-urlencoded")
+                .header("Origin",site.issuer).formField("client_id","local-lab").formField("state",state)
+                .formField("scope",scope.split(" ")).with(csrf());
+    }
+
+    String code(Member user,String scope) throws Exception {
+        String review=mvc.perform(start(user,scope,callback,site.resource)).andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        assertThat(review).startsWith(site.issuer+"/account/connect?");
+        String state=parameter(review,"state");
+        mvc.perform(as(get("/api/v1/me/connections/approval"),user).queryParam("state",state))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.client").value("local-lab"));
+        String redirect=mvc.perform(consent(user,state,scope)).andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        assertThat(redirect).startsWith(callback+"?code=");
+        mvc.perform(consent(user,state,scope)).andExpect(status().isForbidden()); // Successful consent is single use.
+        return parameter(redirect,"code");
+    }
+
+    MockHttpServletRequestBuilder exchange(String value,boolean refresh,String resource) {
+        var request=post("/oauth2/token").header("Host",site.host).contentType("application/x-www-form-urlencoded")
+                .with(httpBasic("local-lab","synthetic-client-fixture")).formField("resource",resource);
+        return refresh ? request.formField("grant_type","refresh_token").formField("refresh_token",value)
+                : request.formField("grant_type","authorization_code").formField("code",value)
+                    .formField("code_verifier",verifier).formField("redirect_uri",callback);
+    }
+
+    tools.jackson.databind.JsonNode tokens(String value,boolean refresh) throws Exception {
+        var response=mvc.perform(exchange(value,refresh,site.resource)).andExpect(status().isOk()).andReturn().getResponse();
+        return json.readTree(response.getContentAsByteArray());
+    }
+
+    @Test
+    void consentPkceRefreshAndDisconnect() throws Exception {
+        var user=browser();
+        mvc.perform(get("/.well-known/oauth-authorization-server").header("Host",site.host))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.issuer").value(site.issuer));
+        mvc.perform(start(user,"profile:read","http://127.0.0.1:8766/callback",site.resource)).andExpect(status().isBadRequest());
+        mvc.perform(start(user,"profile:read",callback,"https://elsewhere.test")).andExpect(status().isBadRequest());
+        mvc.perform(start(user,"admin",callback,site.resource)).andExpect(status().isBadRequest());
+        String issued=code(user,"profile:read");
+        mvc.perform(exchange(issued,false,"https://elsewhere.test")).andExpect(status().isBadRequest());
+        var first=tokens(issued,false);
+        var access=decoder.decode(first.get("access_token").asString());
+        assertThat(access.getSubject()).isEqualTo(owner.toString());
+        var refresh=first.get("refresh_token").asString();
+        var next=tokens(refresh,true);
+        assertThat(next.get("refresh_token").asString()).isNotEqualTo(refresh);
+        mvc.perform(exchange(refresh,true,site.resource)).andExpect(status().isBadRequest());
+        db.update("DELETE FROM platform.access_grants WHERE id=?",UUID.fromString(access.getClaimAsString("grant")));
+        assertThatThrownBy(()->decoder.decode(next.get("access_token").asString())).isInstanceOf(JwtException.class);
+        mvc.perform(exchange(next.get("refresh_token").asString(),true,site.resource)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void consentCannotMoveBetweenBrowsersOrOutliveItsState() throws Exception {
+        var user=browser();
+        String redirect=mvc.perform(start(user,"profile:read",callback,site.resource))
+                .andReturn().getResponse().getRedirectedUrl();
+        String state=parameter(redirect,"state");
+        mvc.perform(consent(browser(),state,"profile:read")).andExpect(status().isForbidden());
+        mvc.perform(consent(user,state,"profile:read").with(req->{req.removeParameter("_csrf");return req;}))
+                .andExpect(status().isForbidden());
+        db.update("UPDATE oauth2_authorization SET pending_until=now() WHERE browser=?",user.grant());
+        mvc.perform(consent(user,state,"profile:read")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void pkceVerifierAndCodeReplayAreCheckedBySpring() throws Exception {
+        var user=browser();
+        String issued=code(user,"profile:read");
+        mvc.perform(exchange(issued,false,site.resource).with(req->{
+            req.setParameter("code_verifier","A".repeat(43));
+            return req;
+        })).andExpect(status().isBadRequest());
+        String singleUse=code(user,"profile:read");
+        tokens(singleUse,false);
+        mvc.perform(exchange(singleUse,false,site.resource)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void denialDoesNotIssueAnAuthorizationCode() throws Exception {
+        var user=browser();
+        var redirect=mvc.perform(start(user,"profile:read",callback,site.resource)).andReturn().getResponse().getRedirectedUrl();
+        String state=parameter(redirect,"state");
+        var declined=mvc.perform(as(post("/oauth2/authorize"),user).header("Origin",site.issuer)
+                .contentType("application/x-www-form-urlencoded").formField("client_id","local-lab")
+                .formField("state",state).with(csrf())).andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        assertThat(parameter(declined,"error")).isEqualTo("access_denied");
+        mvc.perform(consent(user,state,"profile:read")).andExpect(status().isForbidden());
     }
 }
