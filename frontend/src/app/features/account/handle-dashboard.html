@@ -1,0 +1,58 @@
+<!--
+  This section follows the current account's website state.
+  A missing answer first shows progress, then a retry if the read failed.
+  Only an account without a name sees the claim form.
+  The link reflects the installation's domain and the saved canonical name.
+  Being the owner does not automatically publish personal information.
+  Future tools appear only after their services are available.
+  The shared settings styles handle small screens and keyboard focus.
+-->
+<section aria-labelledby="website-title">
+  <h2 id="website-title">Your website</h2>
+  <!-- A failed action is announced without exposing internal details. -->
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  @if (state(); as current) {
+    @if (current.website; as site) {
+      <!-- Keep the mode and publication state separate from the address. -->
+      <div class="row">
+        <a [href]="site.publicUrl" rel="noreferrer">{{ site.publicUrl }}</a>
+        <strong>{{
+          current.status === 'ACTIVE'
+            ? 'Claimed'
+            : current.status === 'CLEANUP'
+              ? 'Cleanup pending'
+              : 'Suspended'
+        }}</strong>
+      </div>
+      @if (current.status === 'ACTIVE') {
+        <p>Hosted · Unpublished. Visitors cannot see your personal details.</p>
+      }
+    } @else {
+      <!-- The browser supplies only a proposed spelling. The server checks all rules again. -->
+      <p>Choose one name carefully. You can’t rename it. Releasing it starts a 30-day wait.</p>
+      <form (submit)="claim($event, name.value)" method="post">
+        <label
+          >Website name
+          <input
+            #name
+            [value]="suggestion"
+            required
+            maxlength="128"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="yourname"
+            [disabled]="busy()"
+          />
+        </label>
+        <button type="submit" [disabled]="busy()">{{ busy() ? 'Claiming…' : 'Claim name' }}</button>
+      </form>
+    }
+  } @else if (error()) {
+    <button type="button" (click)="load()">Retry website</button>
+  } @else {
+    <p aria-live="polite">Checking your website…</p>
+  }
+</section>

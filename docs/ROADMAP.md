@@ -47,7 +47,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **2.1** Write a single normalizer and reserved-name policy for search, claims and aliases. Test case, whitespace, length boundaries, unsupported characters and system names. [Lesson](HANDLES.md#21-one-canonical-spelling).
 - [x] **2.2** Build the public home page around a prominent name search and the derived domain suffix. Add help, throttling and accessible availability feedback without disclosing the owner. Show only working features in previews. [Lesson](HANDLES.md#22-public-search).
 - [x] **2.3** Add transactional claims, account limits and unique database indexes. Run 50 verified accounts against one name. Expect one creation, 49 conflicts and no extra rows. [Lesson](HANDLES.md#23-competing-claims).
-- [ ] **2.4** Build the dashboard with ownership, derived links and the neutral hosted state. Add CV controls only when available. Verify a second account cannot manage the first user's name.
+- [x] **2.4** Build the dashboard with ownership, derived links and the neutral hosted state. Add CV controls only when available. Verify a second account cannot manage the first user's name. [Lesson](HANDLES.md#24-the-owner-dashboard).
 - [ ] **2.5** Route one validated subdomain label locally. Test unpublished and unknown names, forged proxy headers, nested labels and denied dashboard access on public hosts.
 - [ ] **2.6** Build confirmed release, reauthentication, account cooldown and the name hold. Test that pending cleanup blocks reuse. Extend cleanup for DNS and permanent mail retirement in Phases 5 and 6.
 

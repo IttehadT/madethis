@@ -106,7 +106,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                                 "/api/v1/auth/email", "/api/v1/auth/email/confirm", "/api/v1/auth/revoke",
                                 "/api/v1/handles") // update: Only live active accounts can claim a name.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me") // update: Both owner views require a live grant.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
                 .build(); // Return the finished chain. The semicolon ends this multi-line statement.

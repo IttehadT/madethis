@@ -20,6 +20,8 @@
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
+  <!-- update: Only a loaded, signed-in profile may mount the handle controls. -->
+  <app-handle-dashboard />
   <section>
     <h2>Security check</h2>
     @if (user.recent) {

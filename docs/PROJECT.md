@@ -462,7 +462,7 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | POST /api/v1/auth/logout | session and CSRF | Invalidate this session and redirect only to the application root |
 | GET /api/v1/handles/availability?handle=… | public, rate-limited | Valid flag, normalized handle, availability. No owner details |
 | POST /api/v1/handles | verified account | Atomic claim, 201, 409 conflict, quota errors |
-| GET /api/v1/me | session | Account summary and own handle/status |
+| GET /api/v1/me | session | Own website and status, linked account details stay at `/api/v1/auth/me` |
 | GET /api/v1/me/cv | owner | Private draft and version |
 | PUT /api/v1/me/cv | owner | Validated replace/update with expected revision. Returns new revision |
 | POST /api/v1/me/cv/publish | owner, confirmed | Publish expected revision (hosted only) |
@@ -504,6 +504,8 @@ Return 400/422 invalid values as documented. 401 unauthenticated. 403 insufficie
 ### 9.1 Examples for the first integration tests
 
 All examples use fictional test data. The authenticated session supplies the owner. The backend generates addresses from the current deployment configuration. Requests with a body use JSON and a valid session CSRF token unless the endpoint specifies a different credential.
+
+The signed-in account dashboard renders its website section from `GET /api/v1/me`. A search can pass a suggested name through tab storage for convenience. A separate button explicitly claims it. Ownership comes only from the verified session. The canonical HTTPS link describes the configured domain. The local test gateway is HTTP on port 8080.
 
 The claim service charges at most five parsed attempts per verified account per fixed UTC hour, including rejected spellings and collisions. A locked account row serializes this budget. V6 protects the spelling and V7 applies a partial unique index to owned rows. A competing write returns `HANDLE_TAKEN` or `ALREADY_CLAIMED`. See [PostgreSQL INSERT](https://www.postgresql.org/docs/18/sql-insert.html) and [partial indexes](https://www.postgresql.org/docs/18/indexes-partial.html).
 

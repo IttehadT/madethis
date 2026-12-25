@@ -1,5 +1,5 @@
 /*
- * The account screens share a same-origin JSON client.
+ * update: The account and handle screens share a same-origin JSON client.
  * Links arrive as a URL fragment, which stays in the browser.
  * Before Angular starts routing, capture a recognized proof in memory.
  * Replace the history entry so copying the page URL cannot share the proof.
@@ -37,9 +37,16 @@ export class AccountApi {
     return this.csrf;
   }
 
+  /** Resolve fixed feature paths before sending a session proof to this installation. */
+  private endpoint(action: string): string {
+    if (action === 'dashboard') return '/api/v1/me'; // Private website summary.
+    if (action === 'claim') return '/api/v1/handles'; // Claim by authenticated session.
+    return '/api/v1/auth/' + action; // Existing credential actions stay under auth.
+  }
+
   /** Read a private response without requesting a new session. */
   get<T>(action: string): Promise<T> {
-    return firstValueFrom(this.http.get<T>('/api/v1/auth/' + action, { timeout: 6000 }));
+    return firstValueFrom(this.http.get<T>(this.endpoint(action), { timeout: 6000 }));
   }
 
   /** A mutation is submitted once with the CSRF proof belonging to its current session. */
@@ -47,7 +54,7 @@ export class AccountApi {
     const csrf = await this.requestToken(); // A new page always checks its current cookie.
     try {
       return await firstValueFrom(
-        this.http.post<T>('/api/v1/auth/' + action, body, {
+        this.http.post<T>(this.endpoint(action), body, {
           headers: { 'X-CSRF-TOKEN': csrf.token },
           timeout: 10000,
         }),

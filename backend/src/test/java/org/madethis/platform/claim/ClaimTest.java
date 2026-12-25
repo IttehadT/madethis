@@ -124,4 +124,23 @@ class ClaimTest extends PostgresIntegrationTest {
         assertThat(db.queryForObject("SELECT count(*) FROM platform.handles WHERE user_id=?", Integer.class, who.owner()))
                 .isOne(); // The second writer cannot sneak in an additional row.
     }
+
+    private ResultActions dashboard(Member who, UUID proposedOwner) throws Exception {
+        var auth = UsernamePasswordAuthenticationToken.authenticated(who, null, List.of()); // Same principal shape as login.
+        return mvc.perform(get("/api/v1/me").header("Host", HOST).with(authentication(auth))
+                .param("owner", proposedOwner.toString())); // A client-supplied owner must be ignored.
+    }
+
+    @Test // A competing account gets neither private status nor management rights.
+    void dashboardUsesOnlyTheSignedInAccount() throws Exception {
+        var first = member(); // This user will own the name.
+        var second = member(); // This user knows the label but has no rights.
+        claim(first, label).andExpect(status().isCreated());
+        dashboard(first, second.owner()).andExpect(jsonPath("$.website.handle").value(label))
+                .andExpect(jsonPath("$.website.published").value(false)); // Ownership without a snapshot.
+        dashboard(second, first.owner()).andExpect(jsonPath("$.website").isEmpty())
+                .andExpect(jsonPath("$.status").value("UNCLAIMED")); // No cross-account read.
+        claim(second, label).andExpect(status().isConflict()); // No takeover either.
+        dashboard(first, first.owner()).andExpect(jsonPath("$.website.handle").value(label)); // Original row unchanged.
+    }
 }

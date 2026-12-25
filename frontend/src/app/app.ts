@@ -60,9 +60,7 @@ export class App {
         // Subscribing actually sends the request.
         next: (site) => {
           // The next callback receives a successful reply.
-          this.title.setTitle(
-            site.brandName + (this.account ? ' • Account' : ' • Find a name'),
-          ); // Use the configured brand.
+          this.title.setTitle(site.brandName + (this.account ? ' • Account' : ' • Find a name')); // Use the configured brand.
           this.identity.set(site); // The template can now display the page.
         },
         error: () => this.failed.set(true), // Show retry without exposing server details.

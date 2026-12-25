@@ -61,4 +61,9 @@ class ClaimController {
         problem.setProperty("requestId", UUID.randomUUID().toString()); // No sensitive data in this identifier.
         return problem; // Spring writes application/problem+json.
     }
+
+    @GetMapping("/api/v1/me") // The server resolves "me" from the session on every request.
+    ClaimService.Dashboard dashboard(@AuthenticationPrincipal Member member) {
+        return claims.dashboard(member.owner()); // No URL parameter can override this identity.
+    }
 }

@@ -49,6 +49,19 @@ export class AddressPreview {
     this.error.set(''); // Dismiss the previous failure.
   }
 
+  /** Carry a suggestion through sign-in in this tab. The dashboard still requires an explicit claim. */
+  protected remember(): void {
+    const answer = this.answer(); // Read the current reply just once.
+    if (answer?.available && answer.handle) {
+      try {
+        sessionStorage.setItem('suggestedHandle', answer.handle); // No credential or ownership proof.
+      } catch {
+        // Storage may be disabled. The account form also supports entering the name manually.
+        this.error.set('Enter your name again after signing in.');
+      }
+    }
+  }
+
   /** Encode user input as one query value. A GET carries no claim authority. */
   protected search(event: Event): void {
     event.preventDefault(); // Avoid native navigation and address-bar history.

@@ -10,6 +10,7 @@
 import { Component, inject, input, output, signal } from '@angular/core'; // Standalone component and reactive state.
 import { DatePipe } from '@angular/common'; // Display a server timestamp in the browser's local time.
 import { HttpErrorResponse } from '@angular/common/http'; // Recognize expired authorization safely.
+import { HandleDashboard } from './handle-dashboard'; // update: Show the private website above security settings.
 import { AccountApi } from './account-api'; // One CSRF-aware client for the entire account feature.
 
 /** Public session handles allow revocation without exposing a secret cookie. */
@@ -32,7 +33,7 @@ interface Profile {
 
 @Component({
   selector: 'app-settings',
-  imports: [DatePipe],
+  imports: [DatePipe, HandleDashboard],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })

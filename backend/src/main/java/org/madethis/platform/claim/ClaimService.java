@@ -56,7 +56,7 @@ public class ClaimService {
         if (!names.admit(owner)) throw new Rejected("CLAIM_LIMIT"); // Lock the active user and reserve one slot.
         var key = HandlePolicy.normalize(input).orElseThrow(() -> new Rejected("INVALID_HANDLE")); // Recheck every write.
         if (!names.insert(owner, key)) { // A prior search may already be stale.
-            throw new Rejected(names.ownsName(owner) ? "ALREADY_CLAIMED" : "HANDLE_TAKEN");
+            throw new Rejected(names.owned(owner).isPresent() ? "ALREADY_CLAIMED" : "HANDLE_TAKEN");
         }
         return website(key, "HOSTED", "HOSTED"); // The new address has no published snapshot.
     }
@@ -64,5 +64,15 @@ public class ClaimService {
     private Website website(String key, String desired, String applied) {
         String url = "https://" + key + "." + site.baseDomain(); // Never accept a URL from a form.
         return new Website(key, url, desired, applied, false); // Publication requires the later snapshot workflow.
+    }
+
+    /** A signed-in member always gets a dashboard. A null website means no current claim. */
+    public record Dashboard(Website website, String status) {}
+
+    /** Only the authenticated owner can see their own mode and publication state. */
+    public Dashboard dashboard(UUID owner) {
+        return names.owned(owner).map(row -> new Dashboard(
+                website(row.handle(), row.desiredMode(), row.appliedMode()), row.status()))
+                .orElseGet(() -> new Dashboard(null, "UNCLAIMED")); // Create the empty state only when needed.
     }
 }

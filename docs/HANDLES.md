@@ -33,3 +33,13 @@ Inside [claim](../backend/src/main/java/org/madethis/platform/claim/ClaimService
 **Try it.** Which index arbitrates the 50 requests? Which one protects two tabs of one account? Where does the owner ID come from?
 
 **Answers.** The unique handle key, the unique owner index and the authenticated principal, respectively.
+
+## 2.4 The owner dashboard
+
+Open [the dashboard](../frontend/src/app/features/account/handle-dashboard.ts) beside [the browser lab](../frontend/e2e/handles.lab.ts). A signal stores the latest response. At startup `null` means loading. A successful response with `website: null` means this account can choose a name. The template distinguishes those states to prevent a premature claim.
+
+Search, continue to sign-in and verify an account. The browser may fill the form from tab storage. The server ignores any proposed owner. Only the button sends the POST with CSRF proof. A 201 shows the address. A 409 triggers a fresh read so another tab's successful claim becomes visible. The public address comes from the installation. No CV is published.
+
+**Try it.** What happens if browser storage is disabled? Why read again after a conflict? Why is a known handle insufficient to manage it?
+
+**Answers.** Type the name manually. The other tab may already have won. Every private query filters by the authenticated owner.

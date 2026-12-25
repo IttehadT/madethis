@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 2.3 complete locally.** Claims now use the verified account. See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.4, the owner dashboard.
+**Phase 2.4 complete locally.** [Account settings](http://127.0.0.1:4200/account/settings) now includes a website dashboard. See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.5, local hosted routing.
 
 ## Where to look
 
@@ -64,6 +64,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 2.1 | Four HandlePolicyTest cases passed, covering boundaries, padding, case, Unicode and every required reservation. No database required. | Next is 2.2, public search. |
 | 2026-12-25 | 2.2 | 56 backend tests passed with V6. Lint, three Angular tests, the production build and two focused Edge tests passed. The Windows sandbox denied esbuild child processes, so the browser and build ran with process permissions. | Next is 2.3, transactional ownership. |
 | 2026-12-25 | 2.3 | 59 backend checks passed with V7. Four focused ClaimTest cases passed after adding the two-tab race. Fifty verified MockMvc requests against PostgreSQL produced one 201, 49 conflicts and one row. One account racing for two names won once. | Next is 2.4, the owner dashboard. |
+| 2026-12-25 | 2.4 | 61 backend checks passed including owner isolation. Format, lint, three Angular tests and production build passed. Two independent Edge contexts verified signup, prefill, 201/409, persistence after reload and mobile fit. | Next is 2.5, local hosted routing. |
 
 ## Open issues and decisions
 

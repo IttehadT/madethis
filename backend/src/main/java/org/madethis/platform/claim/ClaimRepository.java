@@ -56,9 +56,13 @@ class ClaimRepository {
                 """).param("owner", owner).param("key", key).update() == 1; // Only one writer can insert.
     }
 
-    /** Distinguish the caller's own quota conflict without looking up a competitor's identity. */
-    boolean ownsName(UUID owner) {
-        return db.sql("SELECT EXISTS (SELECT 1 FROM platform.handles WHERE user_id=:owner)")
-                .param("owner", owner).query(Boolean.class).single(); // Partial unique index bounds this lookup.
+    /** Internal query projection. A dedicated public record adds the derived URL at the service boundary. */
+    record Owned(String handle, String desiredMode, String appliedMode, String status) {}
+
+    java.util.Optional<Owned> owned(UUID owner) {
+        // The ownership predicate runs in PostgreSQL before any columns reach the application.
+        return db.sql("""
+                SELECT handle,desired_mode,applied_mode,status FROM platform.handles WHERE user_id=:owner
+                """).param("owner", owner).query(Owned.class).optional(); // Zero or one thanks to V7.
     }
 }

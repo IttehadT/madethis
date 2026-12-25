@@ -2,10 +2,41 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account and handle API",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me": {
+      "get": {
+        "summary": "Read the signed-in account's handle status",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "429": {
+            "description": "Rate or account limit reached"
+          }
+        }
+      }
+    },
     "/api/v1/handles": {
       "post": {
         "summary": "Claim one name for the verified session",
@@ -897,6 +928,34 @@
       }
     },
     "schemas": {
+      "Dashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "website",
+          "status"
+        ],
+        "properties": {
+          "website": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Website"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "UNCLAIMED",
+              "ACTIVE",
+              "SUSPENDED",
+              "CLEANUP"
+            ]
+          }
+        }
+      },
       "Candidate": {
         "type": "object",
         "additionalProperties": false,

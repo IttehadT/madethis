@@ -313,6 +313,35 @@ git commit -m "feat: verify email before choosing a password"
 git status --short --branch
 ```
 
+### Checkpoint 2.4
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src frontend/e2e frontend/playwright.config.ts infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: show private website ownership and claim from the account dashboard"
+git status --short --branch
+```
+
+**Two-browser exercise.** On the native preview in a fresh minute, use a separate terminal with section 2 selected. This creates two disposable local accounts, consumes two local verification attempts and assigns a random test name. The development database keeps the test accounts. The exercise uses the protected native inbox so the gateway suite omits it. Keep the regular identity suite in another minute to respect the shared sign-in budget.
+
+```powershell
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/home e2e playwright.config.ts
+.\node_modules\.bin\prettier.cmd --write src/app/app.html src/app/app.ts
+$env:EDGE_BROWSER = 'true'
+$env:HANDLE_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB
+Set-Location ..
+```
+
+Prettier updates formatting only. The Playwright setting selects [handles.lab.ts](../frontend/e2e/handles.lab.ts). Remove it before running section 4 again. If the exercise fails, check readiness, the browser test output and available local verification budget before retrying. Never paste an inbox link in an issue.
+
 ### Checkpoint 2.3
 
 ```powershell

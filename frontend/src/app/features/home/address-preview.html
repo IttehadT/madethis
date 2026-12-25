@@ -95,5 +95,12 @@
     </div>
   </div>
   <!-- Registration is available even when a visitor hasn't chosen a name yet. -->
-  <a href="/account/signup">Create a free account <span aria-hidden="true">→</span></a>
+  @if (answer()?.available) {
+    <!-- update: Sign-in preserves the suggestion without claiming it automatically. -->
+    <a href="/account/login" (click)="remember()"
+      >Continue to claim <span aria-hidden="true">→</span></a
+    >
+  } @else {
+    <a href="/account/signup">Create a free account <span aria-hidden="true">→</span></a>
+  }
 </section>
