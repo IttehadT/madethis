@@ -43,3 +43,27 @@ test('reject only confirmed inactive routes, propagate a lookup outage',async t 
   await assert.rejects(worker.email(mail,env));
   assert.equal(mail.setReject.mock.callCount(),1);
 });
+
+test('oversize skips app storage, refreshes a stale permit and records ambiguity once',async t => {
+  const mail=envelope();
+  mail.rawSize=2097153;
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async (url,{body,headers}) => {
+    assert.equal(body,null); // Forward the original even when it cannot fit the website inbox.
+    calls.push(headers['X-Forward-State'] || url.split('/').at(-1));
+    if (calls.length===3) return new Response(null,{status:409});
+    return Response.json({revision:3,destination:'verified@example.org',permit:true});
+  });
+  mail.forward=t.mock.fn(async () => {throw new Error('timeout');});
+  await assert.rejects(worker.email(mail,env),/unknown/);
+  assert.deepEqual(calls,['resolve','inbound','FORWARDING','resolve','FORWARDING','UNCERTAIN']);
+  assert.equal(mail.forward.mock.callCount(),1);
+});
+
+test('a duplicate receipt cannot send a second copy',async t => {
+  t.mock.method(globalThis,'fetch',async () => Response.json({permit:false,revision:1}));
+  const mail=envelope();
+  mail.forward=t.mock.fn();
+  await worker.email(mail,env);
+  assert.equal(mail.forward.mock.callCount(),0);
+});

@@ -864,3 +864,23 @@ git status --short --branch
 ```
 
 See [checkpoint 6.4](WEBMAIL.md#64-parse-bounded-mime) for the expected outcome and recovery notes.
+
+### Checkpoint 6.5
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+node --test --test-isolation=none infra/email-worker/worker.test.mjs
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/email-worker
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: coordinate private forwarding and recover missing reports"
+git status --short --branch
+```
+
+See [checkpoint 6.5](WEBMAIL.md#65-forward-once-per-decision) for the expected outcome and recovery notes.

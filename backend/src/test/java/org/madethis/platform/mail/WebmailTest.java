@@ -222,4 +222,43 @@ class WebmailTest extends PostgresIntegrationTest {
         deliver(UUID.randomUUID(),identified+" again");
         assertThat(mailbox.usage(alias).messages()).isEqualTo(4);
     }
+
+    @Test
+    void confirmedAndAmbiguousForwardsAreNeverRepeated() {
+        activate(); // Arrange a verified inbox. Two event IDs may carry the same original.
+        long revision=routing.state(account).revision();
+        for (var result:List.of("FORWARDED","UNCERTAIN")) {
+            var raw="Message-ID: <demo@example.org>\r\n\r\n"+result;
+            UUID first=UUID.randomUUID(), second=UUID.randomUUID();
+            deliver(first,raw);
+            assertThat(inbound.status(first,address,revision,"FORWARDING").permit()).isTrue();
+            if (result.equals("FORWARDED")) inbound.status(first,address,revision,result);
+            else {
+                // Simulate a worker disappearing just after forwarding the original.
+                db.update("UPDATE platform.mail_events SET resolved_until=now()-interval '3 minutes' WHERE id=?",first);
+                inbound.expire();
+            }
+            deliver(second,raw);
+            assertThat(inbound.status(second,address,revision,"FORWARDING"))
+                    .isEqualTo(new Inbound.Result("DUPLICATE",result,false));
+        }
+    }
+
+    @Test
+    void storageFailureAllowsForwardingButDisableRevokesPermission() {
+        activate();
+        db.update("""
+                INSERT INTO platform.mail_messages(alias_id,folder,peer,subject,body,delivery)
+                SELECT ?,'sent','peer@example.org','Demo','queued','QUEUED' FROM generate_series(1,100)
+                """,alias);
+        long revision=routing.state(account).revision();
+        UUID full=UUID.randomUUID(), large=UUID.randomUUID();
+        assertThat(deliver(full,"Subject: hi\r\n\r\ntext").storage()).isEqualTo("FULL");
+        assertThat(inbound.status(full,address,revision,"FORWARDING").permit()).isTrue();
+        inbound.resolve(large,address);
+        assertThat(inbound.receive(large,address,revision,destination,new byte[0],true).storage()).isEqualTo("OVERSIZE");
+        routing.decide(account,new MailRouting.Confirmation(revision,true),false);
+        assertThatThrownBy(() -> inbound.status(large,address,revision,"FORWARDING")).hasMessage("INACTIVE");
+        routes.runOne();
+    }
 }

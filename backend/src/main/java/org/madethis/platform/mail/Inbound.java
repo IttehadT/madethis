@@ -99,16 +99,44 @@ class Inbound {
     @Transactional
     Result status(UUID event,String recipient,long revision,String action) {
         var active=active(recipient);
-        Result previous=read(event,active,revision);
-        if (previous.storage().equals("PENDING")) throw new Problem("STALE_EVENT");
+        Result receipt=read(event,active,revision); // Require a fresh lookup for this exact delivery.
+        if (receipt.storage().equals("PENDING")) throw new Problem("STALE_EVENT");
         boolean start="FORWARDING".equals(action);
         if (!start && !Set.of("FORWARDED","FORWARD_FAILED","UNCERTAIN").contains(action)) throw new Problem("INVALID_STATE");
-        if (!(start ? "WAITING" : "FORWARDING").equals(previous.forwarding())) return previous;
-        db.update("UPDATE platform.mail_events SET forwarding=? WHERE id=?",action,event);
+
+        // update: A second Worker can finish abandoned storage. Only one may start the forward.
+        // The alias lock serializes deliveries. Lock the original against the timeout sweep too.
+        var id=db.queryForObject("SELECT coalesce(original,id) FROM platform.mail_events WHERE id=?",UUID.class,event);
+        var before=db.queryForObject("SELECT forwarding FROM platform.mail_events WHERE id=? FOR UPDATE",String.class,id);
+        if (start ? !Set.of("WAITING","FORWARD_FAILED").contains(before) : !"FORWARDING".equals(before)) {
+            return new Result(receipt.storage(),before,false); // A lost acknowledgement never grants another send.
+        }
+        if (!start && !receipt.forwarding().equals("FORWARDING")) throw new Problem("STALE_EVENT");
+        db.update("UPDATE platform.mail_events SET forwarding=? WHERE id IN (?,?)",action,id,event);
         db.update("""
                 UPDATE platform.mail_messages SET delivery=? WHERE alias_id=? AND id=(
                     SELECT message_id FROM platform.mail_events WHERE id=?)
-                """,action,active.alias(),event);
-        return new Result(previous.storage(),action,start);
+                """,action,active.alias(),id);
+        return new Result(receipt.storage(),action,start);
+    }
+
+    /** Recover lost status reports in small batches. Never infer failure from silence. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000)
+    @Transactional
+    void expire() {
+        db.update("""
+                WITH changed AS (
+                    UPDATE platform.mail_events SET forwarding='UNCERTAIN' WHERE id IN (
+                        SELECT id FROM platform.mail_events WHERE forwarding='FORWARDING'
+                          AND resolved_until < now()-interval '2 minutes' LIMIT 500 FOR UPDATE SKIP LOCKED)
+                    RETURNING message_id
+                ) UPDATE platform.mail_messages SET delivery='UNCERTAIN' WHERE id IN (SELECT message_id FROM changed)
+                """);
+        // The 24-hour event ledger outlives the short comparison window and contains no message body.
+        db.update("""
+                DELETE FROM platform.mail_events WHERE id IN (
+                    SELECT id FROM platform.mail_events WHERE created_at < now()-interval '1 day'
+                    ORDER BY created_at LIMIT 1000 FOR UPDATE SKIP LOCKED)
+                """);
     }
 }

@@ -26,16 +26,30 @@ export default {
           'X-Envelope-To':recipient,'X-Event-Id':event,...extra},
       });
       if (response.status===410 && path==='resolve') return null;
+      if (response.status===409 && path==='forward-status') return {stale:true};
       if (!response.ok) throw new Error('Mail service temporarily unavailable');
       return response.json();
     }
-    const route = await post('resolve'); // Never cache a destination across messages.
+    let route = await post('resolve'); // Never cache a destination across messages.
     if (!route) { message.setReject('Unknown recipient'); return; }
     const binding = {'X-Route-Revision':String(route.revision)};
     const large = message.rawSize > 2097152;
     await post('inbound',{...binding,'X-Envelope-From':message.from || 'unknown@invalid.invalid',
       'X-Oversize':String(large)},large ? null : message.raw);
-    const report = state => post('forward-status',{...binding,'X-Forward-State':state});
+    // A stale permit may be refreshed once. Never replay the raw message or switch destinations.
+    async function report(state) {
+      const headers = {...binding,'X-Forward-State':state};
+      let result = await post('forward-status',headers);
+      if (!result.stale) return result;
+      const refreshed = await post('resolve');
+      if (!refreshed || refreshed.revision!==route.revision || refreshed.destination!==route.destination) {
+        throw new Error('Mail route changed');
+      }
+      route = refreshed;
+      result = await post('forward-status',headers);
+      if (result.stale) throw new Error('Route expired');
+      return result;
+    }
     const start = await report('FORWARDING');
     if (!start.permit) return;
     try {

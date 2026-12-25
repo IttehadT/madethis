@@ -33,3 +33,11 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** What runs scripts? Nothing in this parser. Why exclude transit headers? They change between attempts. What if two messages have the same ID? Compare stable fields within 15 minutes and keep distinct or incomplete content.
 
 **Checked** — Ten focused backend checks passed, including HTML, attachments, UTF-8 and redelivery.
+
+## 6.5 Forward once per decision
+
+[The Worker](../infra/email-worker/worker.mjs) asks [Inbound](../backend/src/main/java/org/madethis/platform/mail/Inbound.java) for permission before forwarding. A full website inbox still allows a verified forward. Spring locks the alias, follows a matching duplicate to the original event and records FORWARDING before returning a permit. Only the original stream is submitted to Cloudflare. One refresh can renew a stale permit on the same route. A missing report ages into UNCERTAIN. Investigate it before any manual resend.
+
+**Review.** Why two statuses? Storage can fail independently. What does a timeout prove? Only that a result is missing. What if resolution fails temporarily? Propagate the outage so the provider can retry. Delivery remains unguaranteed.
+
+**Checked** — Twelve backend and four Worker checks passed locally, including full storage, lost responses, refresh, deactivation and outages.
