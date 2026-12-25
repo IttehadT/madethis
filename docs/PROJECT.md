@@ -252,6 +252,8 @@ At the exact claimed name, allow one primary CNAME to a public FQDN, or one A/AA
 
 Validate the fields and display the resulting name, type, value and effect before the owner confirms. Reserve quota and enqueue the operation together. Display `Pending → Active` or `Failed` with actionable retry. DNS propagation can continue after Cloudflare accepts the record. Do not show external website as accessible until user/provider verification checks succeed or explain that DNS is pending. Include a clear switch back to hosted, preserving the private CV. For hosts that require a verification TXT record, the backend builds the precise relative name from a supported template. Check that the record is under the owned handle, separated from the CNAME owner, and removed on detachment. A target requiring a change to the platform apex is unsupported.
 
+The [DNS lab](DNS.md) explains the current scope. [V9](../backend/src/main/resources/db/migration/V9__external_dns.sql) holds one job per claim with bounded JSON for its target and observed records. The job key and revision identify a change. PostgreSQL locks a fresh inventory row before summing reservations. A replacement keeps the larger record count until reconciliation. Invalid input or preview returns 400, a stale claim returns 409, exhausted capacity returns 429 and disabled or stale inventory returns 503.
+
 #### Switching modes
 
 | Event | Immediate effect | Completion |
@@ -474,7 +476,8 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | POST /api/v1/me/media | owner | Validated image upload, quota |
 | DELETE /api/v1/me/media/{id} | owner | Delete unused owner asset. Block if published reference exists |
 | GET /api/v1/me/domain | owner | Desired/applied modes, managed records and job status |
-| PUT /api/v1/me/domain | owner, confirmed | Set desired hosted/external mode and validated records |
+| POST /api/v1/me/domain/preview | owner | Validate a mode and target, replace this session's five-minute preview and show exact names and effects |
+| PUT /api/v1/me/domain | owner, confirmed | Send the preview ID and explicit confirmation. Return 202 with the queued revision. |
 | POST /api/v1/me/domain/retry | owner | Retry eligible failed operation with same desired revision |
 | GET /api/v1/me/email | owner | Private alias state and verified destination |
 | POST /api/v1/me/email/destination | owner, recent auth | Begin destination verification |

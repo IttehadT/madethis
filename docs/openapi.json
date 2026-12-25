@@ -1,11 +1,127 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Installation, account and handle API",
-    "version": "2.6.0",
+    "title": "Installation, account, handle and DNS API",
+    "version": "5.2.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/domain/preview": {
+      "post": {
+        "summary": "Review the exact DNS change in this browser",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DnsChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Review the exact DNS change in this browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Claim or revision changed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/domain": {
+      "put": {
+        "summary": "Confirm the current five-minute preview",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DnsConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Confirm the current five-minute preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Claim or revision changed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me/handle/release": {
       "post": {
         "summary": "Release the exact hosted name after confirming identity in this browser",
@@ -1006,6 +1122,166 @@
       }
     },
     "schemas": {
+      "DnsChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "EXTERNAL",
+              "HOSTED"
+            ]
+          },
+          "target": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DnsTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "DnsTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          },
+          "ipv4": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          },
+          "ipv6": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          },
+          "verification": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          }
+        },
+        "required": []
+      },
+      "DnsEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME",
+              "TXT"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "value"
+        ]
+      },
+      "DnsPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/DnsEntry"
+            }
+          },
+          "effect": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "simulated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "previewId",
+          "mode",
+          "name",
+          "records",
+          "effect",
+          "expiresAt",
+          "simulated"
+        ]
+      },
+      "DnsConfirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "previewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmed": {
+            "const": true
+          }
+        },
+        "required": [
+          "previewId",
+          "confirmed"
+        ]
+      },
+      "DnsReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "state": {
+            "const": "PENDING"
+          }
+        },
+        "required": [
+          "revision",
+          "state"
+        ]
+      },
       "Release": {
         "type": "object",
         "additionalProperties": false,

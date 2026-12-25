@@ -1,0 +1,57 @@
+/*
+ * This private controller adapts HTTP and browser session data for DnsService.
+ * Spring Security validates the main host, exact origin, CSRF and live grant.
+ * Keep one short-lived preview per browser so two tabs cannot mix their inputs.
+ * Return only the display data. Never serialize the stored member or grant.
+ * Successful confirmation clears the preview and returns an operation revision.
+ * Map predictable failures to safe status codes, even on malformed JSON.
+ */
+package org.madethis.platform.dns;
+
+import java.util.UUID; // Correlate a problem without including its input.
+import jakarta.servlet.http.HttpSession; // Trusted, server-side browser state.
+import org.madethis.platform.auth.AccountSessions.Member; // Session principal.
+import org.springframework.http.*; // HTTP status and structured problem responses.
+import org.springframework.http.converter.HttpMessageNotReadableException; // Invalid JSON.
+import org.springframework.security.core.annotation.AuthenticationPrincipal; // Inject signed-in member.
+import org.springframework.web.bind.annotation.*; // Declare JSON routes.
+
+@RestController
+@RequestMapping("/api/v1/me/domain")
+class DnsController {
+    private static final String KEY = DnsController.class.getName(); // Avoid sharing keys with login.
+    private final DnsService service;
+    DnsController(DnsService service) { this.service = service; }
+
+    @PostMapping("/preview")
+    DnsService.Preview preview(@AuthenticationPrincipal Member member, @RequestBody DnsService.Choice choice,
+                               HttpSession session) {
+        var intent = service.preview(member, choice);
+        session.setAttribute(KEY, intent); // The next preview replaces this one.
+        return intent.preview(); // Never expose server-only authorization data.
+    }
+
+    @PutMapping
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    DnsService.Receipt confirm(@AuthenticationPrincipal Member member, @RequestBody DnsService.Confirmation proof,
+                               HttpSession session) {
+        var intent = (DnsService.Intent) session.getAttribute(KEY); // A missing preview is rejected.
+        var result = service.confirm(member, intent, proof);
+        session.removeAttribute(KEY); // The database revision also prevents concurrent replay.
+        return result;
+    }
+
+    @ExceptionHandler({DnsService.Refusal.class, HttpMessageNotReadableException.class})
+    ProblemDetail problem(Exception failure) {
+        String code = failure instanceof DnsService.Refusal known ? known.code : "INVALID_DNS";
+        var problem = ProblemDetail.forStatus(switch (code) {
+            case "INVALID_DNS", "PREVIEW_REQUIRED" -> HttpStatus.BAD_REQUEST;
+            case "DNS_DISABLED", "DNS_INVENTORY" -> HttpStatus.SERVICE_UNAVAILABLE;
+            case "DNS_CAPACITY" -> HttpStatus.TOO_MANY_REQUESTS;
+            default -> HttpStatus.CONFLICT;
+        });
+        problem.setProperty("code", code); // Stable UI handling across translations.
+        problem.setProperty("requestId", UUID.randomUUID().toString());
+        return problem;
+    }
+}

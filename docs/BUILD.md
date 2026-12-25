@@ -320,6 +320,23 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+### Checkpoint 5.2
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: confirm session-bound DNS previews and reserve records atomically"
+git status --short --branch
+```
+
 ## 9. Phase 1 identity lab
 
 [Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.

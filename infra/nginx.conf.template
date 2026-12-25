@@ -82,6 +82,13 @@ server {
         proxy_pass http://backend:8081;
     }
 
+    # update: Limit DNS preview and confirmation to the application host.
+    # Spring checks each exact method, live owner session, Origin and CSRF token.
+    location ~ ^/api/v1/me/domain(/preview)?$ {
+        limit_except GET PUT POST { deny all; }
+        proxy_pass http://backend:8081;
+    }
+
     # A session is required by Spring for this private dashboard read.
     location = /api/v1/me {
         limit_except GET { deny all; }

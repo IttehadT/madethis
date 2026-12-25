@@ -11,3 +11,13 @@ Only enter the destination your host supplies. ASCII names can include valid Pun
 **Check yourself.** Who chooses the owner label? Why can't an A and a CNAME share the same name? Does syntax prove ownership? The claim fixes the label, an alias replaces other data at that name, and the hosting service must still verify ownership.
 
 **Evidence** — Four policy tests passed for valid records, protected names, special addresses and invalid combinations.
+
+## 5.2 Confirm and reserve
+
+[DnsController](../backend/src/main/java/org/madethis/platform/dns/DnsController.java) keeps one preview in the server session. [DnsService](../backend/src/main/java/org/madethis/platform/dns/DnsService.java) checks its ID, deadline, account, grant and revision. A revision is a version number. If another tab already changed version 1 to 2, a second confirmation of version 1 fails.
+
+[DnsStore](../backend/src/main/java/org/madethis/platform/dns/DnsStore.java) locks the handle and the shared inventory row. With one slot left, Alice commits first. Bob wakes up, reads the new sum and gets DNS_CAPACITY. His hosted page stays available. The integration test also caught a Java detail. Spring can put a proxy around a repository. Calling its methods reaches the initialized object. Reading fields directly on that proxy can see default values.
+
+**Check yourself.** Does preview reserve anything? Why store the choice on the server? What does HTTP 202 mean? Preview reserves nothing, the server retains the reviewed input, and 202 confirms only the durable queue entry.
+
+**Evidence** — Eleven checks passed including V9, CSRF, ownership, replay and simultaneous last-slot requests.

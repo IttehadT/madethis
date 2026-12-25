@@ -58,7 +58,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 **Goal** — The owner can point the same name to another host and return to hosted mode safely. Covers C02, C08, C10 and C17.
 
 - [x] **5.1** Validate supported CNAME, address and scoped verification records. Reject reserved, private, unrelated and protected targets. Never fetch arbitrary targets from the server. [Lesson](DNS.md#51-validate-destinations).
-- [ ] **5.2** Preview the exact records and HTTPS responsibility. On confirmation, switch desired mode, reserve capacity and store the job atomically. Phase 4.2 adds snapshot withdrawal to this transaction.
+- [x] **5.2** Preview the exact records and HTTPS responsibility. On confirmation, switch desired mode, reserve capacity and store the job atomically. Phase 4.2 adds snapshot withdrawal to this transaction. [Lesson](DNS.md#52-confirm-and-reserve).
 - [ ] **5.3** Build the durable PostgreSQL job runner with leases, revision checks, retry limits and recovery after restart. Simulate two workers and an outdated result.
 - [ ] **5.4** Implement fake and server-only Cloudflare adapters. Reconcile exact managed records after timeouts and partial success. Preserve unrelated records and avoid duplicates.
 - [ ] **5.5** Show pending, accepted, propagation and failure states with bounded retry. Test target changes and exhausted quotas while hosted pages remain available.

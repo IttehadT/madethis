@@ -1,0 +1,125 @@
+/*
+ * Run DNS changes through Spring against a disposable PostgreSQL database.
+ * Each example owns its users and claims. Delete only those rows afterwards.
+ * Real browser grants exercise the same owner locks used for account changes.
+ * MockMvc verifies the session preview contract without an HTTP server.
+ * Independent transactions race to take a deliberately tiny last slot.
+ * Later worker examples control time by updating only their own deadlines.
+ * No test requires real DNS, an API key or an external resolver.
+ */
+package org.madethis.platform.dns;
+
+import static org.assertj.core.api.Assertions.*; // Check committed outcomes and exceptions.
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.util.*; // Random test identities and fixture collection.
+import java.util.concurrent.*; // Release two independent database callers together.
+import org.junit.jupiter.api.*; // Setup, checks and cleanup.
+import org.madethis.platform.PostgresIntegrationTest; // Shared isolated database.
+import org.madethis.platform.auth.AccountSessions.Member; // Grant and account identifiers.
+import org.springframework.beans.factory.annotation.Autowired; // Inject the real service beans.
+import org.springframework.jdbc.core.JdbcTemplate; // Verify results independently.
+import org.springframework.mock.web.MockHttpSession; // Persist one browser's preview.
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc; // Exercise the security filters.
+
+class DnsFlowTest extends PostgresIntegrationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired DnsStore store;
+    @Autowired DnsService dns;
+    @Autowired MockMvc mvc;
+    @Autowired tools.jackson.databind.ObjectMapper json; // Use the application's JSON settings.
+    private final List<Member> owners = new ArrayList<>(); // Track only this test's data.
+    private final List<UUID> ids = new ArrayList<>();
+    private static final String PATH = "/api/v1/me/domain";
+    private static final String HOST = "profiles.test:8080";
+    private static final DnsService.Choice EXTERNAL = new DnsService.Choice("EXTERNAL",
+            new DnsPolicy.Target("pages.github.io", null, null, null));
+
+    @BeforeEach
+    void budget() { store.inventory(150); } // Establish a fresh simulated inventory.
+
+    Member member() {
+        UUID owner = UUID.randomUUID();
+        db.update("INSERT INTO platform.users(id,email,status,email_verified_at) VALUES (?,?,'ACTIVE',now())",
+                owner,owner+"@example.test"); // Synthetic verified user.
+        UUID grant = db.queryForObject("""
+                INSERT INTO platform.access_grants(user_id,kind,method) VALUES (?,'BROWSER','password') RETURNING id
+                """, UUID.class,owner);
+        Member member = new Member(owner,grant);
+        owners.add(member);
+        ids.add(db.queryForObject("INSERT INTO platform.handles(user_id,handle) VALUES (?,?) RETURNING id",
+                UUID.class,owner,"dns-"+owner.toString().substring(0,12))); // A new claim starts at revision 1.
+        return member;
+    }
+
+    @AfterEach
+    void remove() {
+        for (UUID id : ids) {
+            db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",id); // Respect foreign key order.
+            db.update("DELETE FROM platform.handles WHERE id=?",id);
+        }
+        for (Member owner : owners) db.update("DELETE FROM platform.users WHERE id=?",owner.owner());
+        store.inventory(150); // Restore the ordinary fixture size.
+    }
+
+    DnsService.Receipt submit(Member owner, DnsService.Intent intent) {
+        return dns.confirm(owner,intent,new DnsService.Confirmation(intent.preview().previewId(),true));
+    }
+
+    @Test
+    void previewIsBoundToGrantAndVersion() {
+        var owner = member();
+        var intent = dns.preview(owner, EXTERNAL);
+        var other = member();
+        assertThatThrownBy(() -> submit(other,intent)).isInstanceOf(DnsService.Refusal.class);
+        assertThatThrownBy(() -> dns.confirm(owner,intent,new DnsService.Confirmation(UUID.randomUUID(),true)))
+                .isInstanceOf(DnsService.Refusal.class); // Guessing a confirmation cannot authorize anything.
+        assertThat(submit(owner,intent).revision()).isEqualTo(2);
+        assertThatThrownBy(() -> submit(owner,intent)).isInstanceOf(DnsService.Refusal.class);
+        assertThat(store.owned(owner.owner(),false).appliedMode()).isEqualTo("HOSTED"); // Still awaiting readback.
+    }
+
+    @Test
+    void securityAndSessionKeepApprovalPrivate() throws Exception {
+        var owner = member();
+        var auth = UsernamePasswordAuthenticationToken.authenticated(owner,null,List.of());
+        var session = new MockHttpSession();
+        String choice = json.writeValueAsString(EXTERNAL);
+        mvc.perform(post(PATH+"/preview").session(session).with(authentication(auth)).header("Host",HOST)
+                .header("Origin","http://"+HOST).contentType("application/json").content(choice))
+                .andExpect(status().isForbidden()); // No CSRF proof.
+        mvc.perform(post(PATH+"/preview").session(session).with(authentication(auth)).with(csrf().asHeader())
+                .header("Host",HOST).header("Origin","http://"+HOST).contentType("application/json")
+                .content(choice.replace("cname","owner"))).andExpect(status().isBadRequest());
+        var response = mvc.perform(post(PATH+"/preview").session(session).with(authentication(auth))
+                .with(csrf().asHeader()).header("Host",HOST).header("Origin","http://"+HOST)
+                .contentType("application/json").content(choice)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.records[0].type").value("CNAME")).andReturn().getResponse();
+        UUID id = UUID.fromString(json.readTree(response.getContentAsString()).path("previewId").asString());
+        mvc.perform(put(PATH).session(session).with(authentication(auth)).with(csrf().asHeader())
+                .header("Host",HOST).header("Origin","http://"+HOST).contentType("application/json")
+                .content(json.writeValueAsString(new DnsService.Confirmation(id,true))))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("PENDING"));
+    }
+
+    @Test
+    void oneSlotHasExactlyOneWinner() throws Exception {
+        store.inventory(1);
+        var intents = List.of(dns.preview(member(),EXTERNAL),dns.preview(member(),EXTERNAL));
+        var start = new CyclicBarrier(2); // Both owners have a valid preview before either commits.
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var answers = new ArrayList<Future<String>>();
+            for (var intent : intents) answers.add(pool.submit(() -> {
+                start.await(5,TimeUnit.SECONDS);
+                try { return submit(intent.member(),intent).state(); }
+                catch (DnsService.Refusal denied) { return denied.code; }
+            }));
+            assertThat(List.of(answers.getFirst().get(10,TimeUnit.SECONDS),answers.getLast().get(10,TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("PENDING","DNS_CAPACITY");
+        }
+        assertThat(owners.stream().map(m -> store.owned(m.owner(),false).desiredMode()).toList())
+                .containsExactlyInAnyOrder("EXTERNAL","HOSTED"); // Losing transaction changed no routing state.
+    }
+}

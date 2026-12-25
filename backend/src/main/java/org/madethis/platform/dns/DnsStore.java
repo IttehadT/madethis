@@ -1,0 +1,95 @@
+/*
+ * One handle has one desired action, one reservation and at most one lease.
+ * A row in dns_inventory is the shared lock for allocating scarce records.
+ * PostgreSQL reads the sum only after taking that lock so concurrent writers
+ * see the previous committed allocation under READ COMMITTED isolation.
+ * Deleting records needs no new capacity and remains possible during an outage.
+ * Both the claim and job change in the transaction opened by DnsService.
+ * No provider call runs while these row locks are held.
+ */
+package org.madethis.platform.dns;
+
+import java.nio.charset.StandardCharsets; // Derive a stable local scope without storing a domain.
+import java.util.UUID; // Application identifiers and inventory scope.
+import org.madethis.platform.config.PublicIdentity; // Validated canonical installation.
+import org.springframework.core.env.Environment; // Server settings only.
+import org.springframework.jdbc.core.simple.JdbcClient; // Named SQL parameters.
+import org.springframework.stereotype.Repository; // Register the persistence component.
+import tools.jackson.databind.ObjectMapper; // Encode typed records in PostgreSQL JSON.
+
+@Repository
+class DnsStore {
+    private final JdbcClient db; // Shared transaction-aware client.
+    private final ObjectMapper json; // Spring's configured JSON codec.
+    private final UUID scope; // A different installation must never inherit another zone's job.
+    private final boolean local; // Local mode can only use the simulation.
+    private final boolean enabled; // Fail closed when production DNS is disabled.
+
+    DnsStore(JdbcClient db, ObjectMapper json, PublicIdentity site, Environment env) {
+        this.db = db;
+        this.json = json;
+        local = "local".equals(env.getRequiredProperty("APP_ENV"));
+        enabled = local || env.getProperty("DNS_ENABLED", Boolean.class, false);
+        String zone = local ? "simulation" : "cloud:" + env.getProperty("CF_ZONE_ID", "");
+        scope = UUID.nameUUIDFromBytes((zone + "/" + site.baseDomain()).getBytes(StandardCharsets.UTF_8));
+    }
+
+    // Spring may wrap a repository in a proxy. Access its initialized target through methods.
+    boolean enabled() { return enabled; }
+    boolean local() { return local; }
+    UUID scope() { return scope; }
+
+    record Claim(UUID id, String handle, long revision, String status, String desiredMode, String appliedMode) {}
+
+    Claim owned(UUID owner, boolean lock) {
+        // Only our constant suffix is concatenated. Every external value is a parameter.
+        return db.sql("""
+                SELECT id,handle,revision,status,desired_mode,applied_mode FROM platform.handles
+                WHERE user_id=:owner
+                """ + (lock ? " FOR UPDATE" : "")).param("owner",owner).query(Claim.class).optional()
+                .orElseThrow(() -> new DnsService.Refusal("NO_HANDLE"));
+    }
+
+    void inventory(int capacity) {
+        // A refresh replaces the entire observation including its freshness deadline.
+        db.sql("""
+                INSERT INTO platform.dns_inventory(scope,capacity) VALUES (:scope,:capacity)
+                ON CONFLICT (singleton) DO UPDATE SET scope=excluded.scope,capacity=excluded.capacity,checked_at=now()
+                """).param("scope",scope).param("capacity",capacity).update();
+    }
+
+    void enqueue(Claim claim, String action, DnsPolicy.Target target, int count) {
+        // Lock the existing job after the claim. Preserve its reservation across replacements.
+        var old = db.sql("""
+                SELECT reserved FROM platform.dns_jobs WHERE handle_id=:id AND scope=:scope FOR UPDATE
+                """).param("id",claim.id()).param("scope",scope).query(Integer.class).optional().orElse(0);
+        int slots = Math.max(old, count); // Reconciliation removes incompatible old entries before adding new ones.
+        if (count > 0) {
+            int cap = db.sql("""
+                    SELECT capacity FROM platform.dns_inventory WHERE singleton AND scope=:scope
+                        AND checked_at>now()-interval '5 minutes' FOR UPDATE
+                    """).param("scope",scope).query(Integer.class).optional()
+                    .orElseThrow(() -> new DnsService.Refusal("DNS_INVENTORY"));
+            int taken = db.sql("SELECT coalesce(sum(reserved),0) FROM platform.dns_jobs")
+                    .query(Integer.class).single(); // Separate statement sees any writer we waited behind.
+            if (taken - old + slots > cap) throw new DnsService.Refusal("DNS_CAPACITY");
+        }
+        // Do not discard an active lease. Its owner must finish or expire before another provider call.
+        int written = db.sql("""
+                INSERT INTO platform.dns_jobs(handle_id,scope,revision,action,target,reserved)
+                VALUES (:id,:scope,:revision,:action,cast(:target AS jsonb),:slots)
+                ON CONFLICT (handle_id) DO UPDATE SET revision=excluded.revision,action=excluded.action,
+                    target=excluded.target,reserved=excluded.reserved,state='PENDING',attempts=0,due=now(),error=NULL
+                WHERE dns_jobs.scope=excluded.scope AND dns_jobs.revision<excluded.revision
+                """).param("id",claim.id()).param("scope",scope).param("revision",claim.revision()+1)
+                .param("action",action).param("target",target == null ? null : json.writeValueAsString(target))
+                .param("slots",slots).update();
+        if (written != 1) throw new DnsService.Refusal("DNS_INVENTORY"); // A different zone needs operator review.
+        int changed = db.sql("""
+                UPDATE platform.handles SET desired_mode=:mode,revision=revision+1
+                WHERE id=:id AND revision=:expected
+                """).param("mode",action.equals("EXTERNAL") ? "EXTERNAL" : "HOSTED")
+                .param("id",claim.id()).param("expected",claim.revision()).update();
+        if (changed != 1) throw new DnsService.Refusal("VERSION_CONFLICT"); // Roll back the entire reservation.
+    }
+}

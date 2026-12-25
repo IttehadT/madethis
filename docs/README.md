@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 5 in progress.** See the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab). Next is 5.2.
+**Phase 5 in progress.** See the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab). Next is 5.3.
 
 ## Where to look
 
@@ -69,6 +69,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 2.6 | 64 backend tests passed with V1–V8, including confirmation, expiry, replay, cleanup, permanent reservation and separate deadlines. Three launcher, three Angular, six native Edge and three gateway tests passed. Three native-only tests skipped behind Nginx. The two-browser exercise verified actual release, withdrawal and the name hold. Format, lint and production build passed. | Pause for owner review before Phase 5.1, external DNS validation. |
 | 2026-12-25 | 0.4, 0.7, 0.9 | [The first job](https://github.com/IttehadT/madethis/actions/runs/51788479975/job/160104058598) stopped in the Docker build. Installing `unzip` in the builder preserved Maven's ZIP checksum. [The run on main at 4ab8f58](https://github.com/IttehadT/madethis/actions/runs/51791513475/job/160113731770) passed Spring with PostgreSQL Testcontainers, Angular, Compose startup, Playwright through Nginx, unknown host 421, private health 404 and cleanup. | Hosted checks cover Phase 1. Phase 2 remains local. See the [build guide](BUILD.md#checking-the-github-run). |
 | 2026-12-25 | 5.1 | [Validate destinations](DNS.md#51-validate-destinations). Four policy tests passed for valid records, protected names, special addresses and invalid combinations. | Next is 5.2. |
+| 2026-12-25 | 5.2 | [Confirm and reserve](DNS.md#52-confirm-and-reserve). Eleven checks passed including V9, CSRF, ownership, replay and simultaneous last-slot requests. | Next is 5.3. |
 
 ## Open issues and decisions
 
