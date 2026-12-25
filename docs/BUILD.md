@@ -392,3 +392,28 @@ git switch feature/identity
 ```
 
 The fast-forward moves local `main` to the completed Phase 1 history while preserving each commit. `origin` names the GitHub destination. `--set-upstream` makes `origin/main` the tracking branch for local `main`. The remote check should show `HEAD` pointing to `refs/heads/main` and the same commit for both refs. If a push fails, read the error before retrying. Reauthenticate with Git Credential Manager if GitHub rejects the saved sign-in.
+
+## 10. Phase 2 handles lab
+
+Read [the lessons](HANDLES.md) alongside the code. Use section 2 from the root. Run the rule test below without PostgreSQL. For integration tests start the dedicated test database and follow section 3. The Git blocks record local history. Do not replay these commits. Inspect new files and the working diff before staging, then review the staged summary and whitespace check. Stop if unrelated changes appear. No push.
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp -Dtest=HandlePolicyTest test
+Set-Location ..
+```
+
+### Checkpoint 2.1
+
+```powershell
+git switch -c feature/handles main
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: normalize handles and protect system names"
+git status --short --branch
+```
