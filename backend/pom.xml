@@ -69,6 +69,16 @@
             <!-- Spring Security provides filters, session handling and CSRF checks. -->
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Use Spring Security's authorization-code and OIDC validation, including PKCE. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-client</artifactId>
+        </dependency>
+        <!-- Spring's JOSE support verifies signed identity tokens. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
         <!-- Spring's Argon2id encoder delegates memory-intensive hashing to this Java library. -->
         <dependency>
             <groupId>org.bouncycastle</groupId>

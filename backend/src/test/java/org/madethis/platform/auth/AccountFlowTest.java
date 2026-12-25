@@ -10,6 +10,7 @@
 package org.madethis.platform.auth; // Test the internal catcher alongside public requests.
 
 import static org.assertj.core.api.Assertions.assertThat; // Compare stored values and HTTP results.
+import static org.mockito.Mockito.*; // Change only the simulated provider's external profile response.
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*; // Build GET and POST requests.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status; // Check status codes.
 
@@ -31,6 +32,7 @@ class AccountFlowTest extends PostgresIntegrationTest {
     @Autowired JdbcTemplate db; // Reads only the isolated fixtures.
     @Autowired LocalMailCatcher inbox; // All messages stay in memory.
     @Autowired ObjectMapper json; // Same JSON parser used by Spring.
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean GitHubIdentity github; // Stub only external data.
     private static final String HOST = "127.0.0.1:4200"; // Native Angular origin.
     private static final String ROOT = "/api/v1/auth/"; // One API prefix for all actions.
     private final String email = UUID.randomUUID() + "@example.test"; // Avoid earlier cooldowns.
@@ -136,6 +138,52 @@ class AccountFlowTest extends PostgresIntegrationTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> policy.admit(peer))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .hasMessageContaining("429"); // Hashing never starts on denial.
+    }
+
+    private LocalAuthorization.Reply start(MockHttpSession browser, String provider, String action) throws Exception {
+        var result = send(browser, "provider/start", Map.of("provider", provider, "action", action), 200);
+        var challenge = json.readValue(result.getResponse().getContentAsString(), LocalAuthorization.Challenge.class);
+        return new LocalAuthorization.Reply(challenge.state(), challenge.code(), false); // Approve the fixture.
+    }
+
+    private void githubProfile(long id, String address) {
+        var privateEmail = new GitHubIdentity.Email(address, true, true); // The public profile contains no email.
+        doReturn(GitHubIdentity.profile(id, java.util.List.of(privateEmail))).when(github).localProfile();
+    }
+
+    @Test
+    void githubUsesStableSubjectAndNeverMergesAnEmailCollision() throws Exception {
+        githubProfile(42L, email); // A verified private address from the separate list.
+        var first = new MockHttpSession();
+        send(first, "provider/finish", start(first, "github", "login"), 204);
+        profile(first, 200);
+        githubProfile(42L, "new-address@example.test"); // A change of email cannot move account ownership.
+        var returning = new MockHttpSession();
+        send(returning, "provider/finish", start(returning, "github", "login"), 204);
+        profile(returning, 200);
+        githubProfile(43L, email); // Another subject presenting the original address must link explicitly.
+        var stranger = new MockHttpSession();
+        send(stranger, "provider/finish", start(stranger, "github", "login"), 409);
+        profile(stranger, 403);
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.auth_identities WHERE subject='43'",
+                Integer.class)).isZero(); // No silent association.
+    }
+
+    @Test
+    void failedProviderResponsesAndCancelledOrForgedCallbacksCreateNoSession() throws Exception {
+        var browser = new MockHttpSession();
+        var cancelled = start(browser, "github", "login");
+        send(browser, "provider/finish", new LocalAuthorization.Reply(cancelled.state(), cancelled.code(), true), 204);
+        send(browser, "provider/finish", cancelled, 400); // Even cancelled intents cannot be replayed.
+        var pending = start(browser, "github", "login");
+        send(browser, "provider/finish", new LocalAuthorization.Reply("wrong", pending.code(), false), 400);
+        doThrow(new org.springframework.web.client.ResourceAccessException("simulated outage")).when(github).localProfile();
+        send(browser, "provider/finish", start(browser, "github", "login"), 503);
+        profile(browser, 403);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> GitHubIdentity.profile(1, java.util.List.of()))
+                .hasMessageContaining("401"); // No usable mailbox.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> GitHubIdentity.profile(1,
+                java.util.List.of(new GitHubIdentity.Email(email, true, false)))).hasMessageContaining("401");
     }
 
     @AfterEach

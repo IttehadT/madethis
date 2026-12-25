@@ -34,7 +34,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **1.3** Build account notifications with a local mail catcher and a separate Resend adapter. Reserve password recovery capacity and test quota exhaustion, throttling and safe logs. [Local evidence](BUILD.md#account-mail-checks) covers real PostgreSQL and simulated delivery. [Live checks](OPERATIONS.md#33-login-and-account-mail-setup) remain pending.
 - [x] **1.4** Build email signup, password hashing, confirmation and resend. A link preview cannot consume the token. Verify expiry, replay and denial of unverified access. [Lesson](IDENTITY.md#14-email-ownership-and-passwords).
 - [x] **1.5** Add login, logout, forgotten password and reset. Verify generic responses, throttling and revocation of existing sessions and any grants after a reset. [Lesson](IDENTITY.md#15-sessions-and-recovery).
-- [ ] **1.6** Integrate GitHub sign-in with a simulated provider. Test private or missing email, verified identity lookup, cancellation and collisions with existing accounts.
+- [x] **1.6** Integrate GitHub sign-in with a simulated provider. Test private or missing email, verified identity lookup, cancellation and collisions with existing accounts. [Lesson](IDENTITY.md#16-github-identity).
 - [ ] **1.7** Integrate Google sign-in with simulated identity tokens. Test invalid callbacks, a mismatched identity and provider downtime. Require explicit account linking.
 - [ ] **1.8** Finish account settings, verified email changes, reauthentication, linking, unlinking and session revocation. Block removal of the final usable sign-in method.
 

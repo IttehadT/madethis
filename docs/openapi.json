@@ -6,6 +6,211 @@
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/auth/providers": {
+      "get": {
+          "summary": "List available local sign-in simulations",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          }
+        }
+    },
+    "/api/v1/auth/provider/start": {
+      "post": {
+          "summary": "Start a local provider authorization bound to the current session",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "state",
+                      "code"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "provider",
+                    "action"
+                  ],
+                  "properties": {
+                    "provider": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
+    "/api/v1/auth/provider/finish": {
+      "post": {
+          "summary": "Submit a one-use local callback or cancellation",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "Success"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "code",
+                    "cancel"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "cancel": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
     "/api/v1/auth/login": {
       "post": {
           "summary": "Authenticate with a verified password and rotate the session",

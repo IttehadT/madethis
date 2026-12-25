@@ -79,7 +79,7 @@ export class AccountApi {
       case 429:
         return 'Too many attempts. Wait a minute and try again.';
       case 503:
-        return 'Email signup is temporarily unavailable. Please try again later.';
+        return 'This service is temporarily unavailable. Please try again later.';
       default:
         return 'We could not complete that request. Please try again.';
     }

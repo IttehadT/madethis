@@ -21,7 +21,21 @@ export class Account {
 
   protected readonly profile = signal<{ email: string } | null>(null); // Private data appears only after authorization.
 
+  protected readonly providers = signal<string[]>([]); // The server advertises only enabled local providers.
+  protected readonly challenge = signal<{
+    state: string;
+    code: string;
+    provider: string;
+    action: string;
+  } | null>(null);
+
   constructor() {
+    if (this.screen === 'login' || this.screen === 'settings') {
+      this.api
+        .get<string[]>('providers')
+        .then((items) => this.providers.set(items))
+        .catch(() => this.error.set('Other sign-in methods are unavailable.'));
+    }
     if (this.screen === 'settings' || this.screen === 'login') {
       this.api
         .get<{ email: string }>('me')
@@ -32,6 +46,40 @@ export class Account {
         .catch((error) => {
           if (this.screen === 'settings') this.error.set(this.api.explain(error));
         });
+    }
+  }
+
+  /** Store the one-use challenge in memory while the visitor reviews the synthetic identity. */
+  protected async begin(provider: string, action: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const result = await this.api.post<{ state: string; code: string }>('provider/start', {
+        provider,
+        action,
+      });
+      this.challenge.set({ ...result, provider, action }); // No subject or email is supplied by the browser.
+    } catch (error) {
+      this.error.set(this.api.explain(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Cancellation also consumes the pending request on the server. */
+  protected async finish(cancel: boolean): Promise<void> {
+    const pending = this.challenge();
+    if (!pending || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.api.post('provider/finish', { state: pending.state, code: pending.code, cancel });
+      if (!cancel) location.replace('/account/settings'); // Only a fixed destination is allowed.
+    } catch (error) {
+      this.error.set(this.api.explain(error));
+    } finally {
+      this.challenge.set(null); // Never retry an old callback.
+      this.busy.set(false);
     }
   }
 

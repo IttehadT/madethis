@@ -9,7 +9,17 @@
 <section class="account" aria-labelledby="account-title">
   <div class="sheet">
     <a class="back" href="/">← Home</a>
-    @if (screen === 'settings') {
+    @if (challenge(); as pending) {
+      <h1 id="account-title">Local sign-in</h1>
+      <p>
+        This simulation uses the shared test identity {{ pending.provider }}&#64;example.test. Use
+        sample data only.
+      </p>
+      <button type="button" [disabled]="busy()" (click)="finish(false)">
+        Continue with test account
+      </button>
+      <button type="button" [disabled]="busy()" (click)="finish(true)">Cancel</button>
+    } @else if (screen === 'settings') {
       <h1 id="account-title">Your account</h1>
       @if (profile(); as member) {
         <p>{{ member.email }}</p>
@@ -44,6 +54,16 @@
       </form>
       <a href="/account/forgot">Forgot your password?</a>
       <a href="/account/signup">Create an account</a>
+      @if (providers().length) {
+        <div class="alternatives">
+          <small>Local provider simulations</small>
+          @for (provider of providers(); track provider) {
+            <button type="button" [disabled]="busy()" (click)="begin(provider, 'login')">
+              Continue with {{ provider === 'github' ? 'GitHub' : 'Google' }}
+            </button>
+          }
+        </div>
+      }
     } @else if (note()) {
       <h1 id="account-title">
         {{

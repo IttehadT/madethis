@@ -77,3 +77,16 @@ button:disabled {
   padding-inline-start: var(--md);
   color: var(--ink);
 }
+
+// Visually separate provider simulations from the private password form.
+.alternatives {
+  display: grid;
+  gap: var(--md);
+  border-top: var(--hairline);
+  padding-top: var(--lg);
+  button {
+    color: var(--ink);
+    background: var(--canvas);
+    border: var(--hairline);
+  }
+}

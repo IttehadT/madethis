@@ -35,8 +35,14 @@ public class AccountSessions {
     private final PasswordPolicy passwords; // Bounded work and input validation.
     private final TransactionTemplate transactions; // Keep hashing outside database locks.
 
+    private final java.util.Optional<LocalAuthorization> providers; // Empty in production.
+    private final boolean signup; // Respect the admission switch on new provider accounts.
+
     AccountSessions(AccountRepository users, AccessRepository access, AccountTokens tokens,
-                    PasswordPolicy passwords, TransactionTemplate transactions) {
+                    PasswordPolicy passwords, TransactionTemplate transactions,
+                    java.util.Optional<LocalAuthorization> providers, org.springframework.core.env.Environment settings) {
+        this.providers = providers;
+        this.signup = settings.getProperty("SIGNUP_ENABLED", Boolean.class, true);
         this.users = users;
         this.access = access;
         this.tokens = tokens;
@@ -82,6 +88,22 @@ public class AccountSessions {
         if (authentication != null && authentication.getPrincipal() instanceof Member member) {
             access.remove(member.owner(), member.grant()); // Both IDs came from the authenticated context.
         }
+    }
+
+    List<String> availableProviders() {
+        return providers.isPresent() ? List.of("github") : List.of(); // Do not advertise disabled sign-in methods.
+    }
+
+    LocalAuthorization.Challenge begin(String provider, String action, Member member, HttpServletRequest request) {
+        passwords.admit(request.getRemoteAddr()); // Bound pending authorizations as well as password work.
+        return providers.orElseThrow(AccountSessions::denied).begin(provider, action, member, request);
+    }
+
+    void finish(LocalAuthorization.Reply reply, Member member, HttpServletRequest request, HttpServletResponse response) {
+        var proof = providers.orElseThrow(AccountSessions::denied).finish(reply, member, request);
+        if (proof == null) return; // The visitor declined the simulated consent prompt.
+        var candidate = transactions.execute(tx -> users.providerAccount(proof, signup));
+        establish(candidate, proof.provider(), request, response); // Same session rotation and grant as password login.
     }
 
     Profile profile(Member member) {

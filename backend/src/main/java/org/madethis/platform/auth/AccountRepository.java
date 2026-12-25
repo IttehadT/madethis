@@ -71,6 +71,31 @@ class AccountRepository {
                 """).param("id", id).query(Login.class).optional().orElseThrow(AccountSessions::denied);
     }
 
+    Optional<UUID> identity(String provider, String subject) {
+        return db.sql("SELECT user_id FROM platform.auth_identities WHERE provider=:provider AND subject=:subject")
+                .param("provider", provider).param("subject", subject).query(UUID.class).optional();
+    }
+
+    void attach(UUID owner, String provider, String subject) {
+        db.sql("INSERT INTO platform.auth_identities(user_id,provider,subject) VALUES(:owner,:provider,:subject)")
+                .param("owner", owner).param("provider", provider).param("subject", subject).update();
+    }
+
+    Login providerAccount(LocalAuthorization.Identity proof, boolean signup) {
+        var known = identity(proof.provider(), proof.subject()); // The provider's immutable ID wins over email.
+        if (known.isPresent()) return lock(known.get()); // Suspended users cannot pass this check.
+        if (!signup) throw AccountSessions.denied();
+        String email = PasswordPolicy.address(proof.email()); // A verified address may still fail local syntax.
+        if (verified(email).isPresent()) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT); // Explicit linking requires an authenticated owner.
+        UUID owner = db.sql("""
+                INSERT INTO platform.users(email,status,email_verified_at)
+                VALUES(:email,'ACTIVE',statement_timestamp()) RETURNING id
+                """).param("email", email).query(UUID.class).single(); // The verified email index decides any race.
+        attach(owner, proof.provider(), proof.subject()); // A subject collision rolls the user insert back too.
+        return lock(owner);
+    }
+
     void reset(UUID id, String encoded) {
         int changed = db.sql("""
                 UPDATE platform.users SET password_hash=:hash,version=version+1,updated_at=statement_timestamp()

@@ -71,3 +71,15 @@ test('email confirmation requires a deliberate submission', async ({ page, reque
     await recovery.close(); // Discard the second browser and its cookies.
   }
 });
+
+// Simulated approvals still exercise real session rotation and persistent identity lookup.
+test('GitHub cancellation and local sign-in', async ({ page }) => {
+  await page.goto('/account/login');
+  await page.getByRole('button', { name: 'Continue with GitHub' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Continue with GitHub' }).click();
+  await page.getByRole('button', { name: 'Continue with test account' }).click();
+  await expect(page.getByText('github@example.test', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('http://127.0.0.1:4200/');
+});

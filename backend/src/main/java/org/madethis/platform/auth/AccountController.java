@@ -63,6 +63,26 @@ class AccountController {
         sessions.login(body.email(), body.password(), request, response); // Rotate only after authentication.
     }
 
+    record Start(String provider, String action) {} // Only a configured provider and supported intent.
+
+    @GetMapping("/providers")
+    java.util.List<String> providers() {
+        return sessions.availableProviders(); // An empty list hides disabled provider choices.
+    }
+
+    @PostMapping("/provider/start")
+    LocalAuthorization.Challenge start(@RequestBody Start body, @AuthenticationPrincipal AccountSessions.Member member,
+                                       HttpServletRequest request) {
+        return sessions.begin(body.provider(), body.action(), member, request);
+    }
+
+    @PostMapping("/provider/finish")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void finish(@RequestBody LocalAuthorization.Reply body, @AuthenticationPrincipal AccountSessions.Member member,
+                HttpServletRequest request, HttpServletResponse response) {
+        sessions.finish(body, member, request, response); // A callback cannot select its own owner or subject.
+    }
+
     @GetMapping("/me")
     AccountSessions.Profile me(@AuthenticationPrincipal AccountSessions.Member member) {
         return sessions.profile(member); // Only the server supplies the owner.

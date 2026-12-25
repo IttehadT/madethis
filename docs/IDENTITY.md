@@ -33,3 +33,17 @@ Follow the [integration tests](../backend/src/test/java/org/madethis/platform/au
 1. Why rotate the cookie ID? An ID known before sign-in must never be able to resume the authenticated session.
 2. Why does a reset work across devices? The server consults the same grant table on the next private request from each device.
 3. Why is recovery available immediately after signup? Each mail purpose has its own address cooldown. Peer and installation limits still apply.
+
+## 1.6 GitHub identity
+
+**Try it.** Select **Continue with GitHub** on the local sign-in screen. First cancel and confirm you remain signed out. Then approve the shared synthetic identity. Sign out and repeat. The same provider subject should return to the same account. Never store private data in a shared demonstration account.
+
+**Trace one callback.** [LocalAuthorization](../backend/src/main/java/org/madethis/platform/auth/LocalAuthorization.java) uses Spring to prepare an authorization request. Think of `state` as a random reference to the browser's current request. PKCE binds a code to a private verifier kept by the client. Our simulator uses a one-use code and a five-minute session-bound request. It exercises the Spring client and checks for PKCE parameters locally. It simulates the issuer, redirect and token service. A real provider's code exchange, PKCE enforcement and consent screen still need live integration and verification in 8.8.
+
+**Read the Java.** [GitHubIdentity](../backend/src/main/java/org/madethis/platform/auth/GitHubIdentity.java) models the [GitHub email list](https://docs.github.com/en/rest/users/emails). `filter(Email::verified)` keeps verified entries. `max` prefers a primary one. If no verified address is present, this flow stops. The database uses the provider and numeric subject together. A changed public username or email cannot move that identity to another owner.
+
+**Check yourself**
+
+1. Can a new subject use an existing verified email to sign in? No. The owner signs in first and explicitly links the new method.
+2. What happens on cancellation? The server removes the pending request without opening a grant.
+3. What does a simulated outage prove? The application refuses login and returns a safe failure. Actual GitHub availability and permissions still require the [operator check](OPERATIONS.md#33-login-and-account-mail-setup).
