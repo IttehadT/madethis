@@ -1,0 +1,25 @@
+# Keep local settings private. Only these reviewed templates and public defaults belong in Git.
+.env
+.env.*
+*.env
+!/.env.example
+!/.env.secrets.example
+!/config/project.env
+
+# Credential material and database exports can contain real user data.
+*.key
+*.pem
+*.p12
+*.pfx
+*.dump
+
+# Generated builds, dependency caches and test reports can be reproduced locally.
+/.local/
+/backend/target/
+node_modules/
+/frontend/.angular/
+/frontend/dist/
+coverage/
+playwright-report/
+test-results/
+*.log

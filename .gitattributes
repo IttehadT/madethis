@@ -1,0 +1,3 @@
+# Keep Linux scripts executable in a checkout shared between Windows and Docker.
+* text=auto eol=lf
+*.cmd text eol=crlf
