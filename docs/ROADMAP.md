@@ -59,7 +59,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 
 - [x] **5.1** Validate supported CNAME, address and scoped verification records. Reject reserved, private, unrelated and protected targets. Never fetch arbitrary targets from the server. [Lesson](DNS.md#51-validate-destinations).
 - [x] **5.2** Preview the exact records and HTTPS responsibility. On confirmation, switch desired mode, reserve capacity and store the job atomically. Phase 4.2 adds snapshot withdrawal to this transaction. [Lesson](DNS.md#52-confirm-and-reserve).
-- [ ] **5.3** Build the durable PostgreSQL job runner with leases, revision checks, retry limits and recovery after restart. Simulate two workers and an outdated result.
+- [x] **5.3** Build the durable PostgreSQL job runner with leases, revision checks, retry limits and recovery after restart. Simulate two workers and an outdated result. [Lesson](DNS.md#53-recover-interrupted-jobs).
 - [ ] **5.4** Implement fake and server-only Cloudflare adapters. Reconcile exact managed records after timeouts and partial success. Preserve unrelated records and avoid duplicates.
 - [ ] **5.5** Show pending, accepted, propagation and failure states with bounded retry. Test target changes and exhausted quotas while hosted pages remain available.
 - [ ] **5.6** Return to hosted mode, release or suspend a name. Require confirmed cleanup before reuse and serve a neutral page on return. Test mailbox independence in 6.2 and draft preservation in 4.5.

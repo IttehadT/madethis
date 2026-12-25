@@ -320,6 +320,23 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+### Checkpoint 5.3
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: lease PostgreSQL DNS jobs and reject stale worker outcomes"
+git status --short --branch
+```
+
 ### Checkpoint 5.2
 
 ```powershell

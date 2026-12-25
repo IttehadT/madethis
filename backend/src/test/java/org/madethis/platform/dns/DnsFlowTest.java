@@ -122,4 +122,63 @@ class DnsFlowTest extends PostgresIntegrationTest {
         assertThat(owners.stream().map(m -> store.owned(m.owner(),false).desiredMode()).toList())
                 .containsExactlyInAnyOrder("EXTERNAL","HOSTED"); // Losing transaction changed no routing state.
     }
+
+    @Autowired DnsQueue queue; // A second queue instance will use the same durable rows.
+
+    private void due() {
+        db.update("UPDATE platform.dns_jobs SET due=now() WHERE handle_id=?",ids.getFirst()); // Skip sleeps in tests.
+    }
+
+    @Test
+    void onlyOneWorkerWinsAndExpiredWorkRecoversAfterRestart() throws Exception {
+        Member owner = member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<Optional<DnsQueue.Work>> call = () -> { barrier.await(5,TimeUnit.SECONDS); return queue.take(); };
+            var first = pool.submit(call); // Separate threads acquire independent PostgreSQL transactions.
+            var second = pool.submit(call);
+            var results = List.of(first.get(10,TimeUnit.SECONDS),second.get(10,TimeUnit.SECONDS));
+            assertThat(results.stream().filter(Optional::isPresent).count()).isOne();
+            var crashed = results.stream().flatMap(Optional::stream).findFirst().orElseThrow();
+            db.update("UPDATE platform.dns_jobs SET lease_until=now() WHERE handle_id=?",crashed.handleId());
+            var recovered = queue.take().orElseThrow(); // A new lease replaces the interrupted attempt.
+            assertThat(recovered.lease()).isNotEqualTo(crashed.lease());
+            assertThat(recovered.attempts()).isEqualTo(2);
+            queue.verified(crashed,List.of(new DnsQueue.Seen("old","CNAME","pages.github.io")));
+            assertThat(store.owned(owner.owner(),false).appliedMode()).isEqualTo("HOSTED");
+            assertThat(queue.current(recovered)).isTrue(); // A late result did not unlock its replacement.
+        }
+    }
+
+    @Test
+    void supersededResultCannotOverwriteNewIntent() {
+        var owner = member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        var old = queue.take().orElseThrow();
+        submit(owner,dns.preview(owner,new DnsService.Choice("HOSTED",null)));
+        assertThat(queue.take()).isEmpty(); // Wait for the previous request to leave the network.
+        queue.verified(old,List.of(new DnsQueue.Seen("stale","CNAME","pages.github.io")));
+        assertThat(store.owned(owner.owner(),false).appliedMode()).isEqualTo("HOSTED");
+        var replacement = queue.take().orElseThrow();
+        assertThat(replacement.revision()).isEqualTo(3);
+        assertThat(replacement.action()).isEqualTo("HOSTED");
+    }
+
+    @Test
+    void honorsRetryAfterAndStopsAtFive() {
+        var owner = member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        for (int i=1; i<=5; i++) {
+            var work = queue.take().orElseThrow();
+            assertThat(work.attempts()).isEqualTo(i);
+            queue.failed(work,"PROVIDER_BUSY",true,60);
+            assertThat(db.queryForObject("SELECT due>now()+interval '55 seconds' FROM platform.dns_jobs WHERE handle_id=?",
+                    Boolean.class,work.handleId())).isTrue(); // Respect the provider's longer wait.
+            due();
+        }
+        assertThat(queue.take()).isEmpty();
+        assertThat(db.queryForObject("SELECT state FROM platform.dns_jobs WHERE handle_id=?",String.class,ids.getFirst()))
+                .isEqualTo("FAILED");
+    }
 }

@@ -21,3 +21,11 @@ Only enter the destination your host supplies. ASCII names can include valid Pun
 **Check yourself.** Does preview reserve anything? Why store the choice on the server? What does HTTP 202 mean? Preview reserves nothing, the server retains the reviewed input, and 202 confirms only the durable queue entry.
 
 **Evidence** — Eleven checks passed including V9, CSRF, ownership, replay and simultaneous last-slot requests.
+
+## 5.3 Recover interrupted jobs
+
+[DnsQueue](../backend/src/main/java/org/madethis/platform/dns/DnsQueue.java) uses `FOR UPDATE SKIP LOCKED`. Two workers can ask for the next row together. One wins the row, commits a random two-minute lease and releases the database lock. The other skips the row. A restart can reclaim an expired lease by replacing the token. Every write checks both the revision (owner choice) and lease (worker attempt).
+
+**Check yourself.** What if a worker crashes? What if an owner changes their mind? What if a provider requests a longer wait? Expired leases are recoverable, superseded results cannot overwrite newer choices, and the larger retry delay wins. Five failed attempts stop automatic retries.
+
+**Evidence** — Ten DNS checks passed, including two workers, expired lease recovery, stale completion and five bounded attempts.
