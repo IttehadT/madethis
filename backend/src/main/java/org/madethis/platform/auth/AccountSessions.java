@@ -137,4 +137,12 @@ public class AccountSessions {
         accountSettings.checked(member); // Same lock order as password changes and grant revocations.
         return access.recent(member); // A normal login alone does not unlock a destructive action.
     }
+
+    /** A caller must already have a transaction. Keep the account lock through the entire write. */
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockMcp(Member member, String scope) {
+        users.lock(member.owner()); // Same lock order as browser writes and revocation.
+        if (!access.touchMcp(member, scope)) throw denied(); // A browser grant cannot satisfy this check.
+    }
 }

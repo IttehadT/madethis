@@ -90,7 +90,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **7.1** Connect the compatible Spring AI server to the main host using authenticated HTTP. Verify discovery metadata, issuer, audience and denial of anonymous tools. [Lesson](MCP.md#71-authenticate-every-request).
 - [x] **7.2** Add client registration policy, authorization code with PKCE, consent, scoped tokens, expiry, rotation and revocation. Test invalid redirects and wrong-resource tokens. [Lesson](MCP.md#72-approve-a-client).
 - [x] **7.3** Expose handle availability and account status. Verify scoped responses omit credentials, private mail and forwarding data. Keep unavailable CV and publishing tools and permissions out of discovery and consent. [Lesson](MCP.md#73-read-website-status).
-- [ ] **7.4** Implement claim through the tested handle service. Test invalid arguments, read-only grants, competing claims and denial of cross-account access.
+- [x] **7.4** Implement claim through the tested handle service. Test invalid arguments, read-only grants, competing claims and denial of cross-account access. [Lesson](MCP.md#74-reserve-a-name).
 - [ ] **7.5** Build short-lived DNS change requests. Bind dashboard confirmation to the user, grant, exact payload and revision. Test rejection, cancellation, expiry and replay. Reuse this path for publishing in 4.5.
 - [ ] **7.6** Finish connection settings, disconnect and client instructions. Verify with a local test client and the official Inspector. Confirm revoked grants stop working and webmail and administration stay inaccessible.
 

@@ -1121,3 +1121,27 @@ git status --short --branch
 ```
 
 See [checkpoint 7.3](MCP.md#73-read-website-status) for the expected outcome and recovery notes.
+
+### Checkpoint 7.4
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=McpTest,FoundationTest,ClaimTest" test
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features/account
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reserve unpublished handles through the shared scoped claim service"
+git status --short --branch
+```
+
+See [checkpoint 7.4](MCP.md#74-reserve-a-name) for the expected outcome and recovery notes.

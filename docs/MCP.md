@@ -29,3 +29,13 @@ Try `get_my_status` with an empty object, then add an `owner` property. The SDK 
 **Review.** Who selects the account? The signed subject. Can availability reserve a name? No, search is only a snapshot. Why omit CV tools? The editor and publishing services arrive in Phases 3 and 4.
 
 **Checked** — 12 backend checks passed, including the exact status fields and rejection of extra arguments.
+
+## 7.4 Reserve a name
+
+In [ClaimService](../backend/src/main/java/org/madethis/platform/claim/ClaimService.java), the browser calls `claim` and the tool calls `claimFromClient`. Each method starts a transaction, locks the same account and checks the appropriate live grant. Both call `reserve`. Read `noRollbackFor = Rejected.class` as “keep the attempt counter when policy rejects the name.” Unexpected database errors still undo the transaction.
+
+In the race test two separate owners try `mcp-race`. A latch starts their calls together. At most one row wins the unique index. The second owner gets `HANDLE_TAKEN` without a winning account ID. On a permission error, review the requested scope and reconnect with explicit consent.
+
+**Review.** Does a claim publish? No. Is a previous search a reservation? No. Can read-only access claim a name? No, the tool and the transactional service both check permission.
+
+**Checked** — 22 backend checks passed, including competing clients, malformed values and owner isolation. Angular lint and build passed.

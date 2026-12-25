@@ -39,6 +39,9 @@
         </p>
         @for (scope of grant.scopes; track scope) {
           @switch (scope) {
+            @case ('handle:claim') {
+              <strong>Check names and reserve one unpublished website address for you.</strong>
+            }
             @case ('profile:read') {
               <strong>Read your website status and check available names.</strong>
             }

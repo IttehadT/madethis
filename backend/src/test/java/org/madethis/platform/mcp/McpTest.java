@@ -40,9 +40,12 @@ class McpTest extends PostgresIntegrationTest {
         db.update("INSERT INTO platform.access_grants(id,user_id,kind,method) VALUES (?,?,'MCP','fixture')",grant,owner);
     }
 
+    private final UUID other=UUID.randomUUID(); // A second account for ownership and contention tests.
+
     @AfterEach
     void cleanup() {
-        db.update("DELETE FROM platform.users WHERE id=?",owner);
+        db.update("DELETE FROM platform.handles WHERE user_id IN (?,?)",owner,other); // Remove only our names.
+        db.update("DELETE FROM platform.users WHERE id IN (?,?)",owner,other); // Grant deletion cascades.
     }
 
     String token(String issuer,String resource,int lifetime) {
@@ -94,7 +97,14 @@ class McpTest extends PostgresIntegrationTest {
     private final String challenge="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     @Autowired tools.jackson.databind.ObjectMapper json;
 
-    Member browser() {
+    Member browser() { return browser(owner); }
+
+    Member secondOwner() {
+        db.update("INSERT INTO platform.users(id,email,status,email_verified_at) VALUES (?,?,'ACTIVE',now())",other,other+"@example.test");
+        return browser(other); // Give each participant an independent session.
+    }
+
+    Member browser(UUID owner) {
         var id=UUID.randomUUID();
         db.update("INSERT INTO platform.access_grants(id,user_id,kind,method) VALUES (?,?,'BROWSER','password')",id,owner);
         return new Member(owner,id);
@@ -234,5 +244,48 @@ class McpTest extends PostgresIntegrationTest {
         assertThat(check.path("handle").asString()).isEqualTo("my-project");
         assertThat(check.toString()).doesNotContain(owner.toString(),"@");
         assertThat(call(bearer,"get_my_status",Map.of("owner",owner)).path("isError").asBoolean()).isTrue(); // SDK checks extra fields first.
+    }
+
+    /** Exercise the same authorization flow for reads, writes and requests. */
+    String connect(Member user,String scope) throws Exception {
+        return tokens(code(user,scope),false).get("access_token").asString();
+    }
+
+    @Test
+    void claimChecksScopeInputAndAuthenticatedOwner() throws Exception {
+        var user=browser();
+        var name=Map.<String,Object>of("handle","mcp-example");
+        var read=connect(user,"profile:read"); // A connected client can still lack write permission.
+        assertThat(call(read,"claim_handle",name).toString()).contains("INSUFFICIENT_SCOPE");
+        var writer=connect(user,"handle:claim");
+        assertThat(call(writer,"get_my_status",Map.of()).toString()).contains("INSUFFICIENT_SCOPE");
+        assertThat(call(writer,"claim_handle",Map.of("owner",other,"handle","mcp-example")).path("isError").asBoolean()).isTrue();
+        assertThat(call(writer,"claim_handle",Map.of("handle",12)).path("isError").asBoolean()).isTrue();
+        assertThat(call(writer,"claim_handle",Map.of("handle","bad.name")).toString()).contains("INVALID_HANDLE");
+        assertThat(call(writer,"check_handle",name).path("structuredContent").path("available").asBoolean()).isTrue();
+        var result=call(writer,"claim_handle",name).path("structuredContent");
+        assertThat(result.path("handle").asString()).isEqualTo("mcp-example");
+        assertThat(result.path("published").asBoolean()).isFalse();
+        assertThat(call(read,"get_my_status",Map.of()).toString()).contains("mcp-example"); // Same account.
+        assertThat(call(connect(secondOwner(),"profile:read"),"get_my_status",Map.of()).toString())
+                .contains("UNCLAIMED").doesNotContain("mcp-example"); // Another account sees no address.
+    }
+
+    @Test
+    void twoClientsCompeteForOneHandle() throws Exception {
+        var first=connect(browser(),"handle:claim");
+        var second=connect(secondOwner(),"handle:claim");
+        var name=Map.<String,Object>of("handle","mcp-race");
+        var start=new java.util.concurrent.CountDownLatch(1); // Release both tasks together.
+        try (var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var tasks=List.of(first,second).stream().map(bearer->pool.submit(()->{
+                start.await(); // Threads share only the candidate name.
+                return call(bearer,"claim_handle",name);
+            })).toList();
+            start.countDown();
+            var results=List.of(tasks.get(0).get(),tasks.get(1).get()); // Propagate task failures.
+            assertThat(results).filteredOn(result->result.has("structuredContent")).hasSize(1);
+            assertThat(results).filteredOn(result->result.toString().contains("HANDLE_TAKEN")).hasSize(1);
+        }
     }
 }

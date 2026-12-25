@@ -94,6 +94,8 @@ class McpTools {
                 var result=action.apply(member,args); // Services own the business rules.
                 return CallToolResult.builder().isError(false).structuredContent(result)
                         .addTextContent(json.writeValueAsString(result)).build();
+            } catch (ClaimService.Rejected rejected) {
+                return failure(rejected.reason()); // For example HANDLE_TAKEN, without identifying the winner.
             } catch (RuntimeException failure) {
                 return failure("UNAVAILABLE"); // Internal errors can contain provider or database details.
             }
@@ -102,7 +104,7 @@ class McpTools {
 
     @Bean
     List<SyncToolSpecification> platformTools() {
-        var check=tool("check_handle","Check one website name without reserving it.",Set.of("profile:read"),true,
+        var check=tool("check_handle","Check one website name without reserving it.",Set.of("profile:read","handle:claim"),true,
                 Map.of("handle",NAME),Map.of("valid",FLAG,"available",FLAG,"handle",TEXT),(member,args)->{
             var result=claims.search((String)args.get("handle"));
             return Map.of("valid",result.valid(),"available",result.available(),"handle",Objects.toString(result.handle(),""));
@@ -116,6 +118,12 @@ class McpTools {
                     "published",website!=null && website.published(),"mode",website==null?"NONE":website.appliedMode(),
                     "dns",website==null?"NONE":dns.connectionState(member));
         });
-        return List.of(check,status);
+        // There is no owner field. The SDK passes only the signed actor and the validated candidate.
+        var claim=tool("claim_handle","Reserve my one website name. This does not publish a website.",
+                Set.of("handle:claim"),false,Map.of("handle",NAME),Map.of("handle",TEXT,"published",FLAG),(member,args)->{
+            var website=claims.claimFromClient(member,(String)args.get("handle")); // String was checked above.
+            return Map.of("handle",website.handle(),"published",website.published()); // Exclude account data.
+        });
+        return List.of(check,status,claim);
     }
 }

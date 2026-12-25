@@ -90,4 +90,18 @@ class AccessRepository {
         db.sql("DELETE FROM platform.access_grants WHERE user_id=:owner")
                 .param("owner", owner).update(); // Includes all browser and future MCP permissions.
     }
+
+    /** Lock the live connection under the same transaction as the requested change. */
+    boolean touchMcp(AccountSessions.Member member, String scope) {
+        // Spring stores approved scopes as comma-separated words. ANY requires one exact match.
+        // UPDATE holds this grant until commit, so a disconnect either wins first or waits.
+        return db.sql("""
+                UPDATE platform.access_grants g SET last_seen=statement_timestamp()
+                FROM platform.users u, oauth2_authorization a
+                WHERE g.id=:grant AND g.kind='MCP' AND g.user_id=:owner AND u.id=g.user_id
+                    AND g.expires_at>statement_timestamp() AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL
+                    AND a.connection=g.id AND :scope=ANY(string_to_array(a.authorized_scopes,','))
+                """).param("grant", member.grant()).param("owner", member.owner())
+                .param("scope", scope).update() == 1; // Zero updated rows means no permission.
+    }
 }

@@ -45,8 +45,11 @@ public class ClaimService {
     public record Website(String handle, String publicUrl, String desiredMode, String appliedMode, boolean published) {}
 
     /** Expected policy outcomes. No exception message contains the supplied name or account details. */
-    static final class Rejected extends RuntimeException {
+    public static final class Rejected extends RuntimeException {
         final String code; // A stable machine-readable reason for the caller.
+
+        /** Expose only the stable policy code to the tool adapter. */
+        public String reason() { return code; }
 
         Rejected(String code) {
             this.code = code; // The controller maps this to a safe HTTP problem.
@@ -60,6 +63,18 @@ public class ClaimService {
     @Transactional(noRollbackFor = Rejected.class) // Commit the budget even on a normal refusal.
     public Website claim(Member member, String input) {
         accounts.lockAndCheck(member); // Recheck revocation after locking this account. A claim needs no second proof.
+        return reserve(member, input); // Browser authentication succeeded.
+    }
+
+    /** A scoped client can reserve an unpublished name with the same attempt budget. */
+    @Transactional(noRollbackFor = Rejected.class)
+    public Website claimFromClient(Member member, String input) {
+        accounts.lockMcp(member, "handle:claim"); // Recheck after waiting for the account lock.
+        return reserve(member, input);
+    }
+
+    /** Both entry points arrive with the account locked and a live grant. */
+    private Website reserve(Member member, String input) {
         UUID owner = member.owner(); // Always from the authenticated principal.
         if (!names.admit(owner)) {
             // A cooldown applies to every candidate, even when the hourly allowance is unused.

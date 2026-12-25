@@ -24,7 +24,7 @@ class McpSite {
     final boolean local;
     final String issuer,resource,host;
     final RSAKey key;
-    static final Set<String> SCOPES=Set.of("profile:read");
+    static final Set<String> SCOPES=Set.of("profile:read","handle:claim");
 
     McpSite(PublicIdentity identity,Environment env) throws Exception {
         local="local".equals(env.getRequiredProperty("APP_ENV"));
