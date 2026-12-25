@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 2.4 complete locally.** [Account settings](http://127.0.0.1:4200/account/settings) now includes a website dashboard. See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.5, local hosted routing.
+**Phase 2.5 complete locally.** The [local gateway exercise](BUILD.md#native-wildcard-check) verifies the public route. See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.6, confirmed release and holds.
 
 ## Where to look
 
@@ -65,6 +65,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 2.2 | 56 backend tests passed with V6. Lint, three Angular tests, the production build and two focused Edge tests passed. The Windows sandbox denied esbuild child processes, so the browser and build ran with process permissions. | Next is 2.3, transactional ownership. |
 | 2026-12-25 | 2.3 | 59 backend checks passed with V7. Four focused ClaimTest cases passed after adding the two-tab race. Fifty verified MockMvc requests against PostgreSQL produced one 201, 49 conflicts and one row. One account racing for two names won once. | Next is 2.4, the owner dashboard. |
 | 2026-12-25 | 2.4 | 61 backend checks passed including owner isolation. Format, lint, three Angular tests and production build passed. Two independent Edge contexts verified signup, prefill, 201/409, persistence after reload and mobile fit. | Next is 2.5, local hosted routing. |
+| 2026-12-25 | 2.5 | 62 backend tests passed. Native Nginx validation, lint and the Edge race with gateway checks passed. Verified unpublished 200 without a cookie, unknown and dashboard 404, nested 421 and spoofed forwarded host 403. No external DNS or TLS used. | Next is 2.6, confirmed release and holds. |
 
 ## Open issues and decisions
 

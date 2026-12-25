@@ -313,6 +313,60 @@ git commit -m "feat: verify email before choosing a password"
 git status --short --branch
 ```
 
+### Checkpoint 2.5
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/e2e/handles.lab.ts infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: isolate unpublished hosted pages from the main application"
+git status --short --branch
+```
+
+### Native wildcard check
+
+On this prepared Windows checkout, start section 2 from the repository root. Run the section 3 backend and section 4 Angular preview and production build first. Use a free port 8080. This renders the tracked template into the ignored native Nginx folder, changes only the listening address, upstream and compiled asset path for this machine, validates the result and starts a hidden loopback gateway. No external DNS changes are involved.
+
+```powershell
+$gateway = Join-Path $root '.local/nginx-test/nginx-1.30.2'
+$domain = (Invoke-RestMethod 'http://127.0.0.1:4200/api/v1/config').baseDomain
+if ($domain -notmatch '^[a-z0-9.-]+\.test$') { throw 'Expected the local test domain' }
+$browser = (Resolve-Path 'frontend/dist/madethis/browser').Path.Replace('\','/')
+$template = [IO.File]::ReadAllText("$root/infra/nginx.conf.template")
+$conf = $template.Replace('${BASE_DOMAIN}',$domain).Replace('listen 8080','listen 127.0.0.1:8080').Replace('backend:8081','127.0.0.1:8081').Replace('/usr/share/nginx/html',('"' + $browser + '"'))
+$wrapper = "pid logs/handles.pid; events {} http { include mime.types;`n$conf`n}"
+[IO.File]::WriteAllText("$gateway/conf/handles.conf",$wrapper,[Text.UTF8Encoding]::new($false))
+Push-Location $gateway
+try {
+  .\nginx.exe -t -c conf/handles.conf
+  if ($LASTEXITCODE) { throw 'Check the generated config' }
+  Start-Process -FilePath "$gateway/nginx.exe" -WorkingDirectory $gateway -ArgumentList '-c','conf/handles.conf' -WindowStyle Hidden
+} finally { Pop-Location }
+```
+
+To include the gateway in the two-browser exercise, run the following after a fresh sign-in window. The browser signs in through 4200. Playwright sends the derived public Host header to 8080. Expect a neutral document, denied dashboard, denied proxy override and no session cookie. A plain HTTPS link on a local test domain needs separate DNS and TLS. Production routing remains unverified.
+
+```powershell
+Set-Location frontend
+$env:EDGE_BROWSER = 'true'
+$env:TEST_HOSTED = 'true'
+$env:HANDLE_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB, Env:TEST_HOSTED
+Set-Location ..
+```
+
+Stop only this gateway after testing. If configuration validation fails, check the generated path and the server's error log before restarting.
+
+```powershell
+Push-Location $gateway
+try { .\nginx.exe -s quit -c conf/handles.conf } finally { Pop-Location }
+```
+
 ### Checkpoint 2.4
 
 ```powershell

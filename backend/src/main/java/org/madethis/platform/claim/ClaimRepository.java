@@ -65,4 +65,14 @@ class ClaimRepository {
                 SELECT handle,desired_mode,applied_mode,status FROM platform.handles WHERE user_id=:owner
                 """).param("owner", owner).query(Owned.class).optional(); // Zero or one thanks to V7.
     }
+
+    /** A public lookup is a single boolean, including the owner's active status in the same query. */
+    boolean hosted(String key) {
+        // Never retrieve a draft, private contact detail or login method here.
+        return db.sql("""
+                SELECT EXISTS (SELECT 1 FROM platform.handles h JOIN platform.users u ON u.id=h.user_id
+                    WHERE h.handle=:key AND h.status='ACTIVE' AND u.status='ACTIVE'
+                    AND h.desired_mode='HOSTED' AND h.applied_mode='HOSTED')
+                """).param("key", key).query(Boolean.class).single(); // Any mismatch is treated as absent.
+    }
 }

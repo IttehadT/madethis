@@ -43,3 +43,13 @@ Search, continue to sign-in and verify an account. The browser may fill the form
 **Try it.** What happens if browser storage is disabled? Why read again after a conflict? Why is a known handle insufficient to manage it?
 
 **Answers.** Type the name manually. The other tab may already have won. Every private query filters by the authenticated owner.
+
+## 2.5 Public host isolation
+
+Read [the gateway](../infra/nginx.conf.template) from the wildcard block to [the Spring guard](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java). [Nginx wildcard matching](https://nginx.org/en/docs/http/server_names.html) can cover several labels. Removing one label and comparing the remaining parent with the configured domain rejects a nested prefix.
+
+For `ira.profiles.test:8080`, only a root read reaches the public handler. Nginx strips cookies and authorization. Spring rejects alternate forwarded hosts, checks the exact suffix and validates `ira`. Its request attribute cannot be set from the query string. The database answers whether an active user has an active hosted claim. A constant HTML response contains no name, email or draft. [Repeat the check](BUILD.md#native-wildcard-check).
+
+**Try it.** What happens to `extra.ira`? Why check the user's state? Can an unpublished website read account settings?
+
+**Answers.** The gateway rejects the nested name. Suspension must immediately hide the page. The public host has no dashboard or API route.

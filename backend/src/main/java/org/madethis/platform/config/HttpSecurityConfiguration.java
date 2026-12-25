@@ -87,6 +87,9 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                 .authorizeHttpRequests(routes -> routes // Rules match in order, from specific to general.
                         .requestMatchers(HttpMethod.GET, "/dev/mail") // Only native tooling may inspect local previews.
                         .access((auth, context) -> new AuthorizationDecision(guard.allowsLocalInbox(context.getRequest())))
+                        // update: A validated public root needs no user. The guard denies every other wildcard route.
+                        .requestMatchers("/").access((auth, context) -> new AuthorizationDecision(
+                                context.getRequest().getAttribute("hostedHandle") instanceof String))
                         // Select only the two private GET probes.
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/readiness")
                         .access((auth, context) -> new AuthorizationDecision( // Only a loopback probe sees health.

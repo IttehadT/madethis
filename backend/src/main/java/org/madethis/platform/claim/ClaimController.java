@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.PostMapping; // A write requires 
 import org.springframework.web.bind.annotation.RequestBody; // Deserialize only the declared fields.
 import org.springframework.web.bind.annotation.ResponseStatus; // Explicit 201 on creation.
 import jakarta.servlet.http.HttpServletRequest; // Inspect repeated query parameters without splitting commas.
+import org.springframework.http.ResponseEntity; // Public pages select a status and a fixed HTML body.
+import org.springframework.web.bind.annotation.RequestAttribute; // Read a server-generated value from the filter.
 import org.springframework.http.HttpStatus; // Standard response codes.
 import org.springframework.web.bind.annotation.GetMapping; // Route read requests.
 import org.springframework.web.bind.annotation.RestController; // Convert return values to JSON.
@@ -65,5 +67,25 @@ class ClaimController {
     @GetMapping("/api/v1/me") // The server resolves "me" from the session on every request.
     ClaimService.Dashboard dashboard(@AuthenticationPrincipal Member member) {
         return claims.dashboard(member.owner()); // No URL parameter can override this identity.
+    }
+
+    /** No interpolation, scripts, account links, cookies or personalized content on an unpublished page. */
+    @GetMapping(value = "/", produces = "text/html")
+    ResponseEntity<String> publicPage(@RequestAttribute("hostedHandle") String key) {
+        boolean hosted = claims.hosted(key); // Look up only the validated label, never a query parameter.
+        var status = hosted ? HttpStatus.OK : HttpStatus.NOT_FOUND; // Unknown and inactive sites look alike.
+        String message = hosted ? "This site has not been published yet." : "Site unavailable.";
+        // A constant document with only a server-chosen message reveals nothing about the owner.
+        return ResponseEntity.status(status)
+                .header("X-Robots-Tag", "noindex, nofollow") // Keep temporary pages out of search results.
+                .header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+                .header("Cache-Control", "no-store") // Recheck ownership on the next visit.
+                .body("""
+                        <!doctype html>
+                        <html lang="en"><head><meta charset="utf-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1">
+                        <title>Website status</title></head>
+                        <body><main><h1>%s</h1></main></body></html>
+                        """.formatted(message)); // Only the two constant strings above can fill this slot.
     }
 }

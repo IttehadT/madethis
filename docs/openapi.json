@@ -2,10 +2,37 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account and handle API",
-    "version": "2.4.0",
-    "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
+    "version": "2.5.0",
+    "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/": {
+      "get": {
+        "summary": "Hosted root on one validated public label only",
+        "description": "The application host serves Angular separately. No session or draft data is used here.",
+        "responses": {
+          "200": {
+            "description": "Neutral unpublished HTML",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rejected authority or forwarded host"
+          },
+          "404": {
+            "description": "Unknown or inactive hosted name"
+          },
+          "421": {
+            "description": "Misdirected gateway request"
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "summary": "Read the signed-in account's handle status",

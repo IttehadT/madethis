@@ -1,5 +1,5 @@
 /*
- * This guard runs once on a request before Spring loads a saved user.
+ * update: This guard runs once on a request before Spring loads a saved user.
  * A sibling profile can be on the same site while having a different origin.
  * Compare the browser's Origin with the exact scheme, host and port we accepted.
  * Reject unexpected forwarding headers before they can influence that decision.
@@ -16,6 +16,7 @@ import java.util.HashMap; // Maps each recent peer address to a request count.
 import java.util.Map; // Describes key and value types independently of the implementation.
 import java.util.Set; // Tests exact membership in the configured list of hosts.
 
+import org.madethis.platform.claim.HandlePolicy; // The same canonical spelling applies to hosts and claims.
 import jakarta.servlet.FilterChain; // Calling doFilter hands the request to the next check.
 import jakarta.servlet.ServletException; // The servlet API uses this checked exception for processing failures.
 import jakarta.servlet.http.HttpServletRequest; // Incoming HTTP method, headers and session.
@@ -29,6 +30,7 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
     private static final int PER_MINUTE = 60; // Applies to session requests and writes, including failed attempts.
     private static final int MAX_PEERS = 2048; // Bound memory even when many different addresses make requests.
 
+    private final String publicSuffix; // Exact domain and port following one public label.
     private final Set<String> hosts; // Each entry is an exact permitted Host header.
     private final String productionOrigin; // Local mode leaves this null because it accepts several loopback hosts.
     private final Clock clock; // A field keeps the constructor argument available to future requests.
@@ -38,6 +40,7 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
 
     /** Build the allowlist once. No user-controlled subdomain is a member. */
     BrowserSessionFilter(String domain, boolean local, Clock clock) { // Java calls this constructor when the chain creates its guard.
+        publicSuffix = "." + domain + (local ? ":8080" : ""); // Only the gateway exposes the local wildcard.
         productionOrigin = local ? null : "https://" + domain; // The browser omits the default HTTPS port.
         this.clock = clock; // Share one time source for expiry and rate limiting.
         hosts = local // The ternary expression chooses the entire set based on local mode.
@@ -58,7 +61,8 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
         }
         boolean read = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()); // || means OR.
         // && requires a read and one of the two parenthesized paths.
-        if (read && (path.equals("/actuator/health") || path.equals("/actuator/health/readiness"))) {
+        if (read && (request.getHeader("Host") == null || "127.0.0.1:8081".equals(singleHeader(request, "Host")))
+                && (path.equals("/actuator/health") || path.equals("/actuator/health/readiness"))) {
             chain.doFilter(request, response); // The separate authorization rule still requires a loopback peer.
             return; // The health request has already gone through the rest of the chain.
         }
@@ -66,11 +70,23 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
         // Check authority before looking up a cookie. Duplicate headers are ambiguous and fail closed.
         String host = singleHeader(request, "Host"); // A String here holds the hostname and any explicit port.
         // Short-circuit OR prevents checking membership when the host is absent.
-        if (host == null || !hosts.contains(host) || request.getHeader("Forwarded") != null
+        if (host == null || request.getHeader("Forwarded") != null
                 // An alternate forwarded authority is ambiguous, even if the main header passed.
                 || request.getHeader("X-Forwarded-Host") != null) {
             response.setStatus(403); // The requested host cannot use the application.
             return; // Do not read an untrusted session on this path.
+        }
+
+        // update: A public host gets exactly one read-only route. Never fall through to session handling.
+        if (!hosts.contains(host)) {
+            String key = read && path.equals("/") ? hostedLabel(host) : null; // No writes, assets or API paths.
+            if (key == null) {
+                response.setStatus(403); // Includes malformed, reserved, nested and foreign hosts.
+                return;
+            }
+            request.setAttribute("hostedHandle", key); // Server-only attribute. A query parameter cannot supply it.
+            chain.doFilter(request, response); // Only the neutral public handler can use this request.
+            return;
         }
 
         // update: A public search costs one search slot even for an invalid label.
@@ -159,5 +175,18 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
         }
         counts.put(peer, used + 1); // Reserve this attempt before another thread can check the same counter.
         return true; // Continue outside the lock.
+    }
+
+    /** Match the whole authority before stripping the configured suffix. Never trim a Host header. */
+    private String hostedLabel(String authority) {
+        // Reject non-ASCII before case folding, just as the handle policy does for a typed name.
+        if (!authority.chars().allMatch(c -> c > 32 && c < 127)) return null;
+        String host = authority.toLowerCase(java.util.Locale.ROOT); // DNS names ignore ASCII case.
+        if (productionOrigin != null && host.endsWith(":443")) {
+            host = host.substring(0, host.length() - 4); // HTTPS may include its explicit default port.
+        }
+        if (!host.endsWith(publicSuffix)) return null; // Require the dot, exact domain and expected port.
+        String label = host.substring(0, host.length() - publicSuffix.length()); // Extract the complete prefix.
+        return HandlePolicy.normalize(label).orElse(null); // Dots inside the prefix cannot pass.
     }
 }

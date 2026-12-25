@@ -50,6 +50,23 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
     await winner.reload(); // Re-read from PostgreSQL.
     await expect(winner.getByText(/Hosted · Unpublished/)).toBeVisible();
     await expect(winner.getByRole('link', { name: new RegExp(name) })).toBeVisible(); // Derived address.
+    // update: Exercise the real local wildcard through Nginx without changing the machine's DNS.
+    if (process.env['TEST_HOSTED'] === 'true') {
+      const href = await winner.getByRole('link', { name: new RegExp(name) }).getAttribute('href');
+      const host = new URL(href!).hostname + ':8080'; // Canonical link supplies the actual configured host.
+      const gateway = 'http://127.0.0.1:8080'; // Only loopback traffic leaves the test process.
+      const read = (path: string, authority = host, extra: Record<string, string> = {}) =>
+        request.get(gateway + path, { headers: { Host: authority, ...extra }, maxRedirects: 0 });
+      const neutral = await read('/'); // Pass the requested Host without any credentials.
+      expect(neutral.status()).toBe(200);
+      expect(await neutral.text()).toContain('not been published');
+      expect(neutral.headers()['set-cookie']).toBeUndefined(); // No parent session leaks onto a wildcard.
+      expect((await read('/api/v1/me')).status()).toBe(404); // The gateway never proxies the API.
+      expect((await read('/account/settings')).status()).toBe(404); // No Angular fallback.
+      expect((await read('/', 'extra.' + host)).status()).toBe(421); // A nested label is misdirected.
+      expect((await read('/', 'unknown-' + host)).status()).toBe(404); // Valid but unclaimed spelling.
+      expect((await read('/', host, { 'X-Forwarded-Host': 'localhost:8080' })).status()).toBe(403);
+    }
     expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

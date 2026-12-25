@@ -143,4 +143,32 @@ class ClaimTest extends PostgresIntegrationTest {
         claim(second, label).andExpect(status().isConflict()); // No takeover either.
         dashboard(first, first.owner()).andExpect(jsonPath("$.website.handle").value(label)); // Original row unchanged.
     }
+
+    @Test // The public root cannot expose a dashboard or an unpublished draft.
+    void wildcardIsRestrictedToOneValidatedPublicLabel() throws Exception {
+        Member owner = member(); // Only the first account owns this test name.
+        String host = label + "." + HOST; // One exact test label on the configured gateway.
+        mvc.perform(get("/").header("Host", host)).andExpect(status().isNotFound()); // Unknown name.
+        claim(owner, label).andExpect(status().isCreated()); // No DNS operation required.
+        var page = mvc.perform(get("/").header("Host",host)).andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Set-Cookie")).andExpect(header().string("Cache-Control","no-store"))
+                .andReturn(); // Inspect the rendered body independently.
+        assertThat(page.getResponse().getContentAsString()).contains("not been published")
+                .doesNotContain(label, owner.owner().toString(), "@example.test"); // No user data.
+        for (String path : List.of("/api/v1/me","/api/v1/auth/csrf","/account/settings","/actuator/health","/mcp")) {
+            mvc.perform(get(path).header("Host",host)).andExpect(status().isForbidden()); // Public roots have no API.
+        }
+        for (String invalid : List.of("nested."+host, "admin."+HOST, "xn--abc."+HOST, host+".evil", label+".profiles.test:443")) {
+            mvc.perform(get("/").header("Host",invalid)).andExpect(status().isForbidden()); // Reject host ambiguity.
+        }
+        for (String header : List.of("Forwarded","X-Forwarded-Host")) {
+            mvc.perform(get("/").header("Host",host).header(header,HOST)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/").header("Host",host)).andExpect(status().isForbidden()); // Read-only.
+        db.update("UPDATE platform.handles SET desired_mode='EXTERNAL' WHERE user_id=?",owner.owner());
+        mvc.perform(get("/").header("Host",host)).andExpect(status().isNotFound()); // Stop serving during a switch.
+        db.update("UPDATE platform.handles SET desired_mode='HOSTED' WHERE user_id=?",owner.owner());
+        db.update("UPDATE platform.users SET status='SUSPENDED' WHERE id=?",owner.owner());
+        mvc.perform(get("/").header("Host",host)).andExpect(status().isNotFound()); // Account status matters too.
+    }
 }

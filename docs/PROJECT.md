@@ -240,6 +240,8 @@ Settings require a live owner grant. Password or linked-provider reauthenticatio
 
 ### 4.2 Hosted mode
 
+The [local gateway](../infra/nginx.conf.template) and [Spring filter](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) validate independently. The wildcard serves only the root. The gateway drops credentials and refuses nested labels. The controller serves neutral, non-cacheable HTML while publishing is unavailable. See the [local exercise](BUILD.md#native-wildcard-check).
+
 Default after successful claim. Configure one wildcard DNS record pointing to the app. No per-user provider mutation. Host routing at Nginx and Spring validates exact apex and exactly one valid label within the configured domain. Resolve by canonical handle. Unknown or suspended requests return 404/410 according to policy, with no private data. A hosted CV is accessible only when `published_revision` exists and owner/claim is active. Serve a neutral unpublished page otherwise. There is no default external redirect, automatic wildcard cookie trust or generic open redirect.
 
 ### 4.3 External mode

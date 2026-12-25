@@ -58,7 +58,7 @@ if (-not (Test-Path -LiteralPath .env.secrets)) {
 }
 ```
 
-**Local domain** — The launcher resolves `BASE_DOMAIN` once using `APP_ENV`. In local mode the final label becomes `test`, for example `madethis.test`. All services consume the same result. Use the loopback addresses below without changing system DNS. Local tests must use a local resolver, explicit hosts entries or Playwright host rules. A hosts file needs each test name listed individually. Keep local HTTP and test identities restricted to local mode.
+**Local domain** — The launcher resolves `BASE_DOMAIN` once using `APP_ENV`. In local mode the final label becomes `test`, for example `madethis.test`. All services consume the same result. Use the loopback addresses below without changing system DNS. Local tests must use a local resolver, explicit hosts entries or Playwright host rules. A hosts file needs each test name listed individually. Keep local HTTP and test identities restricted to local mode. Run the [native wildcard check](BUILD.md#native-wildcard-check) to exercise the generated gateway and hostile-host cases without changing public DNS.
 
 **Brand assets** — Add an approved transparent SVG or PNG to `config/branding/` and set `BRAND_LOGO` to its filename. Leave it blank for a text-only brand. Ship the approved file with the deployment's public settings and include it in backup and restore checks. Use `COLOR_MODE` and `GLASS_MODE` for site display defaults. Changing appearance alone requires no DNS changes.
 

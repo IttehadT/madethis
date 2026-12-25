@@ -75,4 +75,9 @@ public class ClaimService {
                 website(row.handle(), row.desiredMode(), row.appliedMode()), row.status()))
                 .orElseGet(() -> new Dashboard(null, "UNCLAIMED")); // Create the empty state only when needed.
     }
+
+    /** A validated single-label host can show a neutral page only while hosting is active. */
+    boolean hosted(String key) {
+        return names.hosted(key); // One indexed query. No lifetime or ownership information is published.
+    }
 }
