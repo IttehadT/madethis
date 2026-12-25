@@ -261,4 +261,27 @@ class WebmailTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> inbound.status(large,address,revision,"FORWARDING")).hasMessage("INACTIVE");
         routes.runOne();
     }
+
+    @Autowired MailReader reader;
+
+    @Test
+    void pagesReadStateAndExpiryBelongToOneClaim() {
+        activate();
+        reader.sample(account); // Arrange a privately forwarded message.
+        UUID id=reader.list(account,"inbox",0,20).items().getFirst().id();
+        copy("another");
+        assertThat(reader.list(account,"inbox",0,1).more()).isTrue();
+        assertThat(reader.list(account,"inbox",1,1).more()).isFalse();
+        assertThatThrownBy(() -> reader.list(account,"inbox",0,101)).hasMessage("INVALID_PAGE");
+        reader.change(account,id,true,false);
+        assertThat(reader.open(account,id).readAt()).isNotNull();
+        var stranger=member();
+        assertThatThrownBy(() -> reader.change(stranger,id,null,true)).hasMessage("NO_HANDLE");
+        reader.change(account,id,null,true);
+        assertThatThrownBy(() -> reader.open(account,id)).hasMessage("MAIL_NOT_FOUND");
+        db.update("UPDATE platform.mail_messages SET created_at=now()-interval '91 days' WHERE alias_id=?",alias);
+        assertThat(reader.list(account,"inbox",0,20).items()).isEmpty();
+        reader.prune();
+        assertThat(mailbox.usage(alias).pruned()).isOne();
+    }
 }

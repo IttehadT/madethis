@@ -1,0 +1,194 @@
+<!--
+  The dashboard starts with a closed mailbox for privacy.
+  Opening it loads forwarding status and storage limits.
+  Show simulation explicitly before any provider action.
+  Require confirmation before turning forwarding on or off.
+  Use plain text interpolation even for messages originally sent as HTML.
+  Folder buttons work with a keyboard and pagination is bounded by Spring.
+  A second action confirms permanent deletion of the website copy.
+-->
+<section aria-label="Webmail" [attr.aria-busy]="busy()">
+  <div class="row">
+    <h2>Webmail</h2>
+    <button type="button" (click)="reload()" [disabled]="busy()">
+      {{ route() ? 'Refresh mailbox' : 'Open mailbox' }}
+    </button>
+  </div>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  @if (route(); as box) {
+    <div class="identity">
+      <strong>{{ box.address }}</strong><small>{{ box.state }}</small>
+      @if (box.simulated) {
+        <p>Local simulation · No email leaves this computer.</p>
+      }
+      @if (box.destination) {
+        <p>Forward to {{ box.destination }}</p>
+      }
+    </div>
+    <p>
+      We keep up to 100 messages or 5 MiB for 90 days. Older copies are removed first. Attachments
+      and large messages can be omitted. Your external inbox keeps forwarded originals separately.
+    </p>
+    @if (box.mailUsed) {
+      <small
+        >{{ box.usage.messages }} / 100 messages ·
+        {{ box.usage.bytes / 1048576 | number: '1.0-2' }} / 5 MiB · {{ box.usage.pruned }} removed
+        automatically</small
+      >
+    }
+    @if (!box.enabled) {
+      <p>Forwarding is unavailable on this installation.</p>
+    } @else if (!recent()) {
+      <p>Complete the security check below to change forwarding.</p>
+    } @else if (box.state === 'DISABLED') {
+      <form
+        method="post"
+        (submit)="$event.preventDefault(); mutate('destination', destination.value)"
+      >
+        <label
+          >Forwarding address<input
+            #destination
+            type="email"
+            required
+            maxlength="254"
+            autocomplete="off"
+            placeholder="you@example.org"
+        /></label>
+        <button [disabled]="busy()">Verify destination</button>
+      </form>
+    } @else if (box.state !== 'DISABLING') {
+      @if (box.state === 'VERIFYING') {
+        @if (box.simulated && box.invited) {
+          <button type="button" [disabled]="busy()" (click)="mutate('simulate')">
+            Simulate verification
+          </button>
+        } @else {
+          <p>Waiting for verification. Check your forwarding address, then refresh the mailbox.</p>
+        }
+      }
+      @if (box.state === 'FAILED') {
+        <p role="alert">
+          Routing could not be verified. Disable to retry cleanup before setting up again.
+        </p>
+      }
+      @if (box.state === 'READY') {
+        <p>
+          Activating mail permanently reserves this name after release. The address can never pass
+          to another owner.
+        </p>
+        <button type="button" [disabled]="busy()" (click)="mutate('enable')">
+          Confirm activation
+        </button>
+      }
+      @if (confirm() === 'disable') {
+        <p>Stop forwarding and cancel queued mail? Stored copies remain until expiry or release.</p>
+        <div class="row">
+          <button type="button" (click)="confirm.set('')">Keep settings</button>
+          <button type="button" [disabled]="busy()" (click)="mutate('disable')">
+            Confirm disable
+          </button>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="secondary"
+          [disabled]="busy()"
+          (click)="confirm.set('disable')"
+        >
+          Disable forwarding
+        </button>
+      }
+    }
+    @if (box.simulated && box.state === 'ACTIVE') {
+      <button type="button" class="secondary" [disabled]="busy()" (click)="mutate('sample')">
+        Receive sample
+      </button>
+    }
+    @if (box.mailUsed) {
+      <nav aria-label="Mail folders">
+        <button
+          type="button"
+          [disabled]="busy()"
+          [attr.aria-pressed]="folder === 'inbox'"
+          (click)="show('inbox')"
+        >
+          Inbox
+        </button>
+        <button
+          type="button"
+          [disabled]="busy()"
+          [attr.aria-pressed]="folder === 'sent'"
+          (click)="show('sent')"
+        >
+          Sent
+        </button>
+      </nav>
+      @if (message(); as item) {
+        <article>
+          <h3>{{ item.subject }}</h3>
+          <p>{{ item.folder === 'inbox' ? 'From' : 'To' }} {{ item.peer }}</p>
+          @if (item.replyTo) {
+            <p>Reply-To {{ item.replyTo }}</p>
+          }
+          <small>{{ item.createdAt | date: 'medium' }} · {{ item.delivery }}</small>
+          @if (item.omitted) {
+            <p role="status">Some content or attachments were omitted.</p>
+          }
+          <div class="body">{{ item.body }}</div>
+          @if (confirm() === 'delete') {
+            <p>Permanently delete this copy and cancel any queued send?</p>
+            <div class="row">
+              <button type="button" (click)="confirm.set('')">Keep message</button>
+              <button type="button" [disabled]="busy()" (click)="change(item.id, true)">
+                Confirm delete
+              </button>
+            </div>
+          } @else {
+            <div class="row">
+              <button type="button" (click)="show(folder, page)">Back to folder</button>
+              <button class="secondary" type="button" (click)="change(item.id, false)">
+                Mark unread
+              </button>
+              <button class="secondary" type="button" (click)="confirm.set('delete')">
+                Delete message
+              </button>
+            </div>
+          }
+        </article>
+      } @else {
+        <div class="messages">
+          @for (row of list().items; track row.id) {
+            <button type="button" [disabled]="busy()" (click)="open(row)">
+              <small>{{ row.peer }} · {{ row.createdAt | date: 'short' }}</small>
+              <span>{{ row.subject }}</span>
+              <small>{{ row.readAt ? 'Read' : 'Unread' }} · {{ row.delivery }}</small>
+            </button>
+          } @empty {
+            <p>No messages in this folder.</p>
+          }
+        </div>
+        @if (page > 0 || list().more) {
+          <div class="row">
+            <button
+              type="button"
+              [disabled]="busy() || page === 0"
+              (click)="show(folder, page - 1)"
+            >
+              Previous
+            </button>
+            <small>Page {{ page + 1 }}</small>
+            <button
+              type="button"
+              [disabled]="busy() || !list().more"
+              (click)="show(folder, page + 1)"
+            >
+              Next
+            </button>
+          </div>
+        }
+      }
+    }
+  }
+</section>

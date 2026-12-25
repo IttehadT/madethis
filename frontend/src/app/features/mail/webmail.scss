@@ -1,0 +1,61 @@
+/*
+ * Share the account page spacing, focus treatment and input styles.
+ * Keep private mail on an opaque surface for reading contrast.
+ * The blue accent identifies the selected folder.
+ * A message row is one native button with a generous hit target.
+ * Long untrusted words wrap even in a narrow mobile grid.
+ * Preserve line breaks and keep message direction isolated.
+ */
+section,
+article,
+.messages,
+.identity {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.identity,
+article,
+.messages {
+  display: grid;
+  gap: var(--sm);
+  padding: var(--lg);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  background: var(--canvas);
+}
+.identity {
+  border-inline-start: var(--xs) solid var(--blue);
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sm);
+}
+button.secondary,
+button[aria-pressed],
+.messages button {
+  background: var(--canvas);
+  color: var(--ink);
+  border: var(--hairline);
+}
+button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.messages button {
+  display: grid;
+  gap: var(--xs);
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+.messages button:hover {
+  border-color: var(--blue);
+}
+.body {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  line-height: 1.6;
+  padding-block: var(--lg);
+  border-block: var(--hairline);
+}

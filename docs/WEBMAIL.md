@@ -41,3 +41,11 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** Why two statuses? Storage can fail independently. What does a timeout prove? Only that a result is missing. What if resolution fails temporarily? Propagate the outage so the provider can retry. Delivery remains unguaranteed.
 
 **Checked** — Twelve backend and four Worker checks passed locally, including full storage, lost responses, refresh, deactivation and outages.
+
+## 6.6 Read private messages
+
+[Webmail](../frontend/src/app/features/mail/webmail.ts) opens on demand. After claiming, complete the security check, open Webmail, verify a synthetic destination, simulate verification, confirm activation and receive a sample. [MailReader](../backend/src/main/java/org/madethis/platform/mail/MailReader.java) fetches up to 21 summaries to show 20 and decide whether Next is needed. Opening a row reads one body and marks it read via a separate protected PATCH. Deletion requires a second click. Inspect usage and automatic removal counts after refreshing. A local phone-width [browser exercise](../frontend/e2e/webmail.lab.ts) repeats the flow.
+
+**Review.** Who supplies the owner ID? The signed-in session. Why use interpolation? It displays text safely. When do expired copies disappear? Reads exclude them immediately at 90 days, then a background batch deletes them.
+
+**Checked** — Thirteen focused Spring checks, lint and the 390 px Edge mailbox exercise passed.

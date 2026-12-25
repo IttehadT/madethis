@@ -105,8 +105,14 @@ server {
     }
 
     # update: Only authenticated main-host visitors can manage private forwarding.
-    location ~ ^/api/v1/me/email(/destination|/simulate)?$ {
+    location ~ ^/api/v1/me/email(/destination|/simulate|/sample)?$ {
         limit_except GET POST PUT DELETE { deny all; }
+        proxy_pass http://backend:8081;
+    }
+
+    # Only metadata and individual private messages use this route.
+    location ~ ^/api/v1/me/mail(/[0-9a-f-]{36})?$ {
+        limit_except GET PATCH DELETE { deny all; }
         proxy_pass http://backend:8081;
     }
 

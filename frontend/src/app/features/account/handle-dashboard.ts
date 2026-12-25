@@ -7,6 +7,7 @@
  * Reload authoritative state after a collision or an uncertain network outcome.
  * Reuse the account client's CSRF handling and the settings page styles.
  */
+import { Webmail } from '../mail/webmail'; // update: Load private messages on demand.
 import { DomainSettings } from './domain-settings'; // update: Owner-only DNS panel.
 import { DatePipe } from '@angular/common'; // Format the server deadline in the owner's time zone.
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core'; // Angular component metadata and reactive state.
@@ -30,7 +31,7 @@ interface Dashboard {
 }
 
 @Component({
-  imports: [DatePipe, DomainSettings], // Template format for a cooldown deadline.
+  imports: [DatePipe, DomainSettings, Webmail], // Template format for a cooldown deadline.
   selector: 'app-handle-dashboard', // Mounted by the signed-in settings view.
   templateUrl: './handle-dashboard.html', // Native form, status and website link.
   styleUrl: './settings.scss', // Share the same input, button and focus styling.

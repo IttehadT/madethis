@@ -47,7 +47,7 @@ class MailRouting {
     String address(String key) { return key+"@"+site.baseDomain(); }
 
     record State(String address,String state,String destination,long revision,boolean simulated,boolean enabled,
-                 boolean mailUsed,Mailbox.Usage usage) {
+                 boolean invited,boolean mailUsed,Mailbox.Usage usage) {
         @Override public String toString() { return "[private mailbox]"; }
     }
     record Confirmation(long revision,boolean confirmed) {}
@@ -56,12 +56,12 @@ class MailRouting {
         var claim=mailbox.claim(member.owner(),false);
         var usage=mailbox.usage(claim.id());
         return db.query("""
-                SELECT state,destination,revision,scope FROM platform.email_aliases WHERE owner_id=? AND handle_id=?
+                SELECT state,destination,revision,scope,destination_id FROM platform.email_aliases WHERE owner_id=? AND handle_id=?
                 """,rs -> {
-            if (!rs.next()) return new State(address(claim.handle()),"DISABLED",null,0,local,enabled,claim.mailUsed(),usage);
+            if (!rs.next()) return new State(address(claim.handle()),"DISABLED",null,0,local,enabled,false,claim.mailUsed(),usage);
             if (!scope.equals(rs.getObject(4))) throw new Problem("ROUTING_UNAVAILABLE");
             return new State(address(claim.handle()),rs.getString(1),rs.getString(2),rs.getLong(3),
-                    local,enabled,claim.mailUsed(),usage);
+                    local,enabled,rs.getString(5)!=null,claim.mailUsed(),usage);
         },member.owner(),claim.id());
     }
 

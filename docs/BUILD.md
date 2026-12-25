@@ -884,3 +884,30 @@ git status --short --branch
 ```
 
 See [checkpoint 6.5](WEBMAIL.md#65-forward-once-per-decision) for the expected outcome and recovery notes.
+
+### Checkpoint 6.6
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" package
+Set-Location ..
+# Restart the backend with this package as in section 3. Keep the Angular server running.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
+npm.cmd run lint
+$env:MAIL_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:MAIL_LAB
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features frontend/e2e/webmail.lab.ts frontend/playwright.config.ts infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: manage private mail and verified forwarding in the dashboard"
+git status --short --branch
+```
+
+See [checkpoint 6.6](WEBMAIL.md#66-read-private-messages) for the expected outcome and recovery notes.

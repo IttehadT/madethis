@@ -39,6 +39,8 @@ export class AccountApi {
 
   /** Resolve fixed feature paths before sending a session proof to this installation. */
   private endpoint(action: string): string {
+    // update: Keep account email changes under auth. Only explicit mailbox actions use me.
+    if (action.startsWith('webmail/')) return '/api/v1/me/' + action.slice(8);
     if (action === 'domain') return '/api/v1/me/domain'; // update: Read or confirm one reviewed change.
     if (action === 'preview') return '/api/v1/me/domain/preview'; // Only a preview is stored in the session.
     if (action === 'dashboard') return '/api/v1/me'; // Private website summary.
@@ -62,7 +64,11 @@ export class AccountApi {
     return this.write('PUT', 'domain', { previewId, confirmed: true });
   }
 
-  private async write<T>(method: 'POST' | 'PUT', action: string, body: object): Promise<T> {
+  async write<T = void>(
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    action: string,
+    body: object,
+  ): Promise<T> {
     const csrf = await this.requestToken(); // A new page always checks its current cookie.
     try {
       return await firstValueFrom(

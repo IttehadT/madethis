@@ -19,7 +19,42 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/me")
 class MailController {
     private final MailRouting routing;
-    MailController(MailRouting routing) { this.routing=routing; }
+    private final MailReader reader;
+    MailController(MailRouting routing,MailReader reader) {
+        this.routing=routing;
+        this.reader=reader;
+    }
+
+    @PostMapping("/email/sample")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void sample(@AuthenticationPrincipal Member user) { reader.sample(user); }
+
+    @GetMapping("/mail")
+    MailReader.Page list(@AuthenticationPrincipal Member user,@RequestParam(defaultValue="inbox") String folder,
+                         @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return reader.list(user,folder,page,size);
+    }
+
+    @GetMapping("/mail/{id}")
+    Mailbox.Message open(@AuthenticationPrincipal Member user,@PathVariable UUID id) {
+        return reader.open(user,id);
+    }
+
+    // Nullable Boolean distinguishes a missing field from an explicit "mark unread".
+    record Read(Boolean read) {}
+    record Delete(boolean confirmed) {}
+    @PatchMapping("/mail/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void read(@AuthenticationPrincipal Member user,@PathVariable UUID id,@RequestBody Read body) {
+        reader.change(user,id,body.read(),false);
+    }
+
+    @DeleteMapping("/mail/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal Member user,@PathVariable UUID id,@RequestBody Delete body) {
+        if (!body.confirmed()) throw new Mailbox.Problem("CONFIRMATION_REQUIRED");
+        reader.change(user,id,null,true);
+    }
 
     @GetMapping("/email")
     MailRouting.State state(@AuthenticationPrincipal Member member) {
@@ -58,7 +93,7 @@ class MailController {
             case "VERIFICATION_LIMIT","MAIL_CAPACITY","SEND_LIMIT" -> HttpStatus.TOO_MANY_REQUESTS;
             case "REAUTH_REQUIRED" -> HttpStatus.PRECONDITION_REQUIRED;
             case "ROUTING_UNAVAILABLE","SENDING_DISABLED" -> HttpStatus.SERVICE_UNAVAILABLE;
-            case "NO_HANDLE","ROUTE_CONFLICT","MAIL_DISABLED","KEY_CONFLICT","MAIL_FULL" -> HttpStatus.CONFLICT;
+            case "INACTIVE","NO_HANDLE","ROUTE_CONFLICT","MAIL_DISABLED","KEY_CONFLICT","MAIL_FULL" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
         });
         problem.setProperty("code",code);

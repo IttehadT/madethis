@@ -75,7 +75,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **6.3** Build the small Email Worker and restricted resolve, inbound and forwarding-status endpoints. Reject stale credentials, the wrong envelope recipient, expired revisions and duplicate writes. [Lesson](WEBMAIL.md#63-authenticate-the-worker).
 - [x] **6.4** Stream bounded mail into Spring, parse MIME safely and keep only safe text. Test HTML, attachments, oversized bodies, repeated events and distinct messages without identifiers. [Lesson](WEBMAIL.md#64-parse-bounded-mime).
 - [x] **6.5** Forward the original to the verified destination. Track storage and forwarding separately. Simulate full storage, deactivation, ambiguous forwarding and temporary lookup failure. [Lesson](WEBMAIL.md#65-forward-once-per-decision).
-- [ ] **6.6** Build paginated Inbox and Sent, message view, read state, delete and retention notices. Verify automatic pruning, owner checks and quota display.
+- [x] **6.6** Build paginated Inbox and Sent, message view, read state, delete and retention notices. Verify automatic pruning, owner checks and quota display. [Lesson](WEBMAIL.md#66-read-private-messages).
 - [ ] **6.7** Build Compose and Reply with clear recipient confirmation. Derive sender identity on the server. Reject spoofed headers, bulk recipients and unsupported attachments.
 - [ ] **6.8** Queue outbound mail with idempotency, consent, suppression and atomic daily and monthly limits. Verify one deliberate send incurs one charge against the quota.
 - [ ] **6.9** Add the local relay and gated OCI SMTP adapter with TLS. Test rejection, cancellation, transient failure, uncertain acceptance, bounce and complaint handling. Never automatically resend after ambiguous acceptance.
