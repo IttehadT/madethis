@@ -61,3 +61,23 @@ Follow the [integration tests](../backend/src/test/java/org/madethis/platform/au
 1. Is a valid signature enough? No. A signed token issued for another client or another request must be rejected too.
 2. Can a second browser finish the first one's approval? No. Its session lacks the original state.
 3. What remains for 8.8? Real provider registration, HTTPS callbacks, network token exchange, issuer keys, consent and controlled live verification. The fixture key is never trusted in production.
+
+## 1.8 Account settings
+
+**Try it.** Open [Sign in](http://127.0.0.1:4200/account/login) in two separate browser profiles with one test account. Under **Security check**, repeat an existing credential in one browser. That browser can now manage the account for five minutes. Revoke the other browser and refresh it. Keep all examples synthetic. The provider identities are shared test users.
+
+**Practice linking.** Start with a password account, confirm its current password, select **Use the second local test identity** and link an unused provider identity. Read the approval screen carefully. Sign out and sign in through the same provider with the second identity selected. Recheck the same linked method or use the password, then unlink the provider. If a fixture is already attached elsewhere, the application refuses the link. The dual local identities exist solely for this exercise. A real user must control the provider account.
+
+**Practice a mailbox change.** Request a fresh address in [settings](http://127.0.0.1:4200/account/settings) immediately after reauthentication. Your old address remains active until you open the captured link in the original browser and press **Confirm new email**. The proof expires after 30 minutes and a newer request replaces it. Confirming changes the address, invalidates older recovery links and ends other sessions. A reset or revocation of the initiating session cancels pending changes.
+
+**Read the Java and SQL.** [AccountSettings](../backend/src/main/java/org/madethis/platform/auth/AccountSettings.java) reads the owner from the authenticated principal. `checked(member)` locks the owner row and checks the grant again. Two simultaneous unlink requests therefore see the saved result in sequence. If only one login remains, the second removal fails. [V5](../backend/src/main/resources/db/migration/V5__account_settings.sql) uses a two-column foreign key to bind each email change to a grant and its actual owner. [Settings](../frontend/src/app/features/account/settings.ts) updates its display by reading the server again after a successful save.
+
+**Check yourself**
+
+1. Why require a new proof when you are already signed in? An unattended browser alone should not be sufficient to add another login.
+2. Can a different browser for the same user confirm the new address? No. The stored grant must match the initiating browser too.
+3. Why can a user see a grant ID but never a session cookie in the device list? The ID selects a revocation target. Only the cookie and matching live server state can authenticate the request.
+
+## Walkthrough for review
+
+Follow the [build guide](BUILD.md#9-phase-1-identity-lab). Start with an empty private window, keep the local backend running while reading email, and complete the exercises in order. The UI uses the real Spring and PostgreSQL account flows. Provider approvals and mail delivery stay local. To read the HTTP contracts, start with [OpenAPI](openapi.json). Use only the current installation's browser origin. Never paste a private link or credential into chat.

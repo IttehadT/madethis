@@ -34,11 +34,15 @@ import org.springframework.web.util.WebUtils; // Serialize claims on a single se
 @Component
 @ConditionalOnProperty(name = "APP_ENV", havingValue = "local")
 class LocalAuthorization {
-    record Challenge(String state, String code) {} // A simulated provider approval, never a real credential.
-    record Reply(String state, String code, boolean cancel) {} // The browser cannot choose the account or email.
+    record Challenge(String state, String code) {
+        @Override public String toString() { return "[private challenge]"; } // Keep codes out of diagnostic text.
+    }
+    record Reply(String state, String code, boolean cancel) {
+        @Override public String toString() { return "[private callback]"; } // Same protection on the return trip.
+    }
     record Identity(String provider, String subject, String email, String action, AccountSessions.Member member) {}
     private record Pending(ClientRegistration client, OAuth2AuthorizationRequest request, String code, Instant deadline,
-                           String action, AccountSessions.Member member) {} // Bind intent and authenticated owner.
+                           String action, AccountSessions.Member member, boolean alternate) {} // Bind intent and owner.
     private static final String KEY = LocalAuthorization.class.getName(); // One outstanding request per session.
     private final GitHubIdentity github; // Fixed server-owned GitHub fixture.
 
@@ -49,9 +53,11 @@ class LocalAuthorization {
         this.github = github;
     }
 
-    Challenge begin(String provider, String action, AccountSessions.Member member, HttpServletRequest browser) {
+    Challenge begin(String provider, String action, boolean alternate, AccountSessions.Member member, HttpServletRequest browser) {
         if (!"github".equals(provider) && !"google".equals(provider)) throw PasswordPolicy.invalid();
-        if (!"login".equals(action) || member != null) throw AccountSessions.denied(); // No automatic linking.
+        boolean login = "login".equals(action);
+        if (!login && !"reauth".equals(action) && !"link".equals(action)) throw PasswordPolicy.invalid();
+        if (login != (member == null)) throw AccountSessions.denied(); // Settings require the existing owner.
         var client = ClientRegistration.withRegistrationId(provider)
                 .clientId("local-" + provider).clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -62,7 +68,7 @@ class LocalAuthorization {
         resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
         var request = resolver.resolve(browser, provider); // Spring creates an independent state and verifier.
         String code = UUID.randomUUID().toString(); // This synthetic code belongs only to the saved request.
-        var pending = new Pending(client, request, code, Instant.now().plusSeconds(300), action, member);
+        var pending = new Pending(client, request, code, Instant.now().plusSeconds(300), action, member, alternate);
         var session = browser.getSession();
         synchronized (WebUtils.getSessionMutex(session)) {
             session.setAttribute(KEY, pending); // A new intent supersedes an older unanswered one.
@@ -87,8 +93,9 @@ class LocalAuthorization {
         var exchange = new OAuth2AuthorizationExchange(saved.request(), response);
         try {
             AuthenticationProvider provider = "google".equals(saved.client().getRegistrationId())
-                    ? google.provider(token(exchange), (String) saved.request().getAdditionalParameters().get("nonce"))
-                    : new OAuth2LoginAuthenticationProvider(grant -> token(exchange).build(), user -> github.localProfile());
+                    ? google.provider(token(exchange), (String) saved.request().getAdditionalParameters().get("nonce"), saved.alternate())
+                    : new OAuth2LoginAuthenticationProvider(grant -> token(exchange).build(),
+                            user -> saved.alternate() ? github.alternate() : github.localProfile());
             var result = (OAuth2LoginAuthenticationToken) provider.authenticate(
                     new OAuth2LoginAuthenticationToken(saved.client(), exchange)); // Spring checks the exchange.
             var user = result.getPrincipal(); // Consume the identity immediately and discard the access token.

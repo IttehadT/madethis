@@ -44,6 +44,43 @@ class AccessRepository {
                 """).param("id", member.grant()).param("owner", member.owner()).update() == 1;
     }
 
+    record Device(UUID id, String kind, String method, java.time.OffsetDateTime lastSeen, boolean current) {}
+
+    java.util.List<Device> devices(AccountSessions.Member member) {
+        return db.sql("""
+                SELECT id,kind,method,last_seen,id=:grant AS current FROM platform.access_grants
+                WHERE user_id=:owner AND expires_at>statement_timestamp()
+                AND (kind='MCP' OR last_seen>statement_timestamp()-interval '30 minutes')
+                ORDER BY last_seen DESC LIMIT 50
+                """).param("owner",member.owner()).param("grant",member.grant()).query(Device.class).list();
+    }
+
+    boolean recent(AccountSessions.Member member) {
+        return db.sql("""
+                SELECT EXISTS(SELECT 1 FROM platform.access_grants WHERE id=:grant AND user_id=:owner
+                    AND kind='BROWSER' AND expires_at>statement_timestamp()
+                    AND reauthenticated_at>statement_timestamp()-interval '5 minutes')
+                """).param("grant", member.grant()).param("owner", member.owner()).query(Boolean.class).single();
+    }
+
+    void requireRecent(AccountSessions.Member member) {
+        if (!recent(member)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.PRECONDITION_REQUIRED); // Require a fresh credential check.
+    }
+
+    void markRecent(AccountSessions.Member member) {
+        int rows = db.sql("""
+                UPDATE platform.access_grants SET reauthenticated_at=statement_timestamp()
+                WHERE id=:grant AND user_id=:owner AND kind='BROWSER'
+                """).param("grant", member.grant()).param("owner", member.owner()).update();
+        if (rows != 1) throw AccountSessions.denied(); // A revoked session cannot be reactivated.
+    }
+
+    void revokeOthers(AccountSessions.Member member) {
+        db.sql("DELETE FROM platform.access_grants WHERE user_id=:owner AND id<>:grant")
+                .param("owner", member.owner()).param("grant", member.grant()).update(); // Keep this browser only.
+    }
+
     boolean remove(UUID owner, UUID grant) {
         return db.sql("DELETE FROM platform.access_grants WHERE id=:id AND user_id=:owner")
                 .param("id", grant).param("owner", owner).update() == 1; // Reject cross-account removal.

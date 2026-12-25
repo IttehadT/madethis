@@ -36,7 +36,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **1.5** Add login, logout, forgotten password and reset. Verify generic responses, throttling and revocation of existing sessions and any grants after a reset. [Lesson](IDENTITY.md#15-sessions-and-recovery).
 - [x] **1.6** Integrate GitHub sign-in with a simulated provider. Test private or missing email, verified identity lookup, cancellation and collisions with existing accounts. [Lesson](IDENTITY.md#16-github-identity).
 - [x] **1.7** Integrate Google sign-in with simulated identity tokens. Test invalid callbacks, a mismatched identity and provider downtime. Require explicit account linking. [Lesson](IDENTITY.md#17-google-identity-tokens).
-- [ ] **1.8** Finish account settings, verified email changes, reauthentication, linking, unlinking and session revocation. Block removal of the final usable sign-in method.
+- [x] **1.8** Finish account settings, verified email changes, reauthentication, linking, unlinking and session revocation. Block removal of the final usable sign-in method. [Lesson](IDENTITY.md#18-account-settings).
 
 **Demo** — Sign in through all three local paths, recover a password and show that a previously signed-in browser loses access.
 

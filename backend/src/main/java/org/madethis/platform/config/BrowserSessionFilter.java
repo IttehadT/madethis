@@ -74,7 +74,8 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
 
         // Public reads need no session. Every other path shares the bounded request budget.
         // The parentheses keep both public routes subject to the same read-only test.
-        boolean publicRead = read && (path.equals("/api/v1/config") || path.equals(Installation.LOGO_PATH));
+        boolean publicRead = read && (path.equals("/api/v1/config") || path.equals(Installation.LOGO_PATH)
+                || path.equals("/api/v1/auth/providers")); // Static installation choices also read no user data.
         if (!publicRead && !admit(request.getRemoteAddr(), response)) { // !admit means this peer has no remaining budget.
             response.setStatus(429); // Too Many Requests, with a Retry-After header from admit().
             return; // End processing immediately so the rejected attempt cannot allocate a session.

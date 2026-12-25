@@ -83,7 +83,11 @@ class AccountRepository {
 
     Login providerAccount(LocalAuthorization.Identity proof, boolean signup) {
         var known = identity(proof.provider(), proof.subject()); // The provider's immutable ID wins over email.
-        if (known.isPresent()) return lock(known.get()); // Suspended users cannot pass this check.
+        if (known.isPresent()) {
+            var account = lock(known.get()); // Wait for concurrent unlink operations.
+            if (!known.equals(identity(proof.provider(), proof.subject()))) throw AccountSessions.denied();
+            return account; // Recheck the same mapping under the owner lock.
+        }
         if (!signup) throw AccountSessions.denied();
         String email = PasswordPolicy.address(proof.email()); // A verified address may still fail local syntax.
         if (verified(email).isPresent()) throw new org.springframework.web.server.ResponseStatusException(
@@ -94,6 +98,32 @@ class AccountRepository {
                 """).param("email", email).query(UUID.class).single(); // The verified email index decides any race.
         attach(owner, proof.provider(), proof.subject()); // A subject collision rolls the user insert back too.
         return lock(owner);
+    }
+
+    java.util.List<String> methods(UUID owner) {
+        return db.sql("""
+                SELECT DISTINCT provider FROM platform.auth_identities
+                WHERE user_id=:owner AND provider IN ('github','google') ORDER BY provider LIMIT 2
+                """).param("owner", owner).query(String.class).list(); // Only supported providers can count.
+    }
+
+    void detach(UUID owner, String provider) {
+        db.sql("DELETE FROM platform.auth_identities WHERE user_id=:owner AND provider=:provider")
+                .param("owner", owner).param("provider", provider).update(); // The owner is already locked.
+        db.sql("UPDATE platform.users SET version=version+1,updated_at=statement_timestamp() WHERE id=:owner")
+                .param("owner", owner).update(); // Invalidate a concurrent provider credential check.
+    }
+
+    Login active(UUID owner) {
+        return db.sql("SELECT id,email,password_hash,version FROM platform.users WHERE id=:id AND status='ACTIVE'")
+                .param("id", owner).query(Login.class).optional().orElseThrow(AccountSessions::denied);
+    }
+
+    void changeEmail(UUID owner, String target) {
+        db.sql("""
+                UPDATE platform.users SET email=:target,email_verified_at=statement_timestamp(),
+                    updated_at=statement_timestamp(),version=version+1 WHERE id=:owner AND status='ACTIVE'
+                """).param("target", target).param("owner", owner).update(); // The partial unique index decides collisions.
     }
 
     void reset(UUID id, String encoded) {

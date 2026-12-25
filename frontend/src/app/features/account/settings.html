@@ -1,0 +1,154 @@
+<!--
+  The signed-in mailbox identifies the current account at the top.
+  Users prove an existing credential before unlocking sensitive changes.
+  Email remains unchanged until the replacement mailbox confirms its link.
+  Provider buttons open an explicit local approval screen.
+  Device rows expose only their display method, last activity and revocation control.
+  Removing a method or device requires a second deliberate click.
+-->
+@if (profile(); as user) {
+  <div class="summary">
+    <div>
+      <h1 id="account-title">Your account</h1>
+      <p>{{ user.email }}</p>
+    </div>
+    <button type="button" [disabled]="busy()" (click)="save('logout', {})">Sign out</button>
+  </div>
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <section>
+    <h2>Security check</h2>
+    @if (user.recent) {
+      <p>
+        Identity confirmed for this browser. Changes require a check within the last five minutes.
+      </p>
+    } @else {
+      <p>Confirm your identity to change your email, manage sign-in methods or revoke access.</p>
+      @if (user.password) {
+        <form #verify (submit)="submit($event, verify, 'reauth')" method="post">
+          <label
+            >Current password<input
+              type="password"
+              name="password"
+              autocomplete="current-password"
+              required
+              maxlength="256"
+          /></label>
+          <button type="submit" [disabled]="busy()">Confirm identity</button>
+        </form>
+      }
+      @for (method of user.methods; track method) {
+        @if (providers().includes(method)) {
+          <button type="button" [disabled]="busy()" (click)="provider(method, 'reauth')">
+            Confirm with {{ name(method) }}
+          </button>
+        }
+      }
+    }
+    @if (providers().length) {
+      <label class="choice"
+        ><input type="checkbox" [checked]="alternate()" (change)="alternate.set(!alternate())" />Use
+        the second local test identity for provider actions</label
+      >
+    }
+  </section>
+  <section>
+    <h2>Email address</h2>
+    @if (user.recent) {
+      <form #change (submit)="submit($event, change, 'email')" method="post">
+        <label
+          >New email address<input
+            type="email"
+            name="email"
+            autocomplete="email"
+            maxlength="254"
+            required
+        /></label>
+        <button type="submit" [disabled]="busy()">Verify new email</button>
+      </form>
+    } @else {
+      <p>{{ user.email }} · Verified</p>
+    }
+  </section>
+  <section>
+    <h2>Sign-in methods</h2>
+    @if (user.password) {
+      <div class="row"><strong>Password</strong><a href="/account/forgot">Reset password</a></div>
+    }
+    @for (method of providers(); track method) {
+      @let linked = user.methods.includes(method);
+      <div class="row">
+        <div>
+          <strong>{{ name(method) }}</strong>
+          <p>{{ linked ? 'Linked' : 'Available locally' }}</p>
+        </div>
+        @if (user.recent && linked && (user.password || user.methods.length > 1)) {
+          <button
+            type="button"
+            [disabled]="busy()"
+            (click)="pending.set({ action: 'unlink', value: method })"
+          >
+            Unlink {{ name(method) }}
+          </button>
+        } @else if (user.recent && !linked) {
+          <button type="button" [disabled]="busy()" (click)="provider(method, 'link')">
+            Link {{ name(method) }}
+          </button>
+        } @else if (linked && !user.password && user.methods.length === 1) {
+          <small>Only sign-in method</small>
+        }
+      </div>
+      @if (pending()?.action === 'unlink' && pending()?.value === method) {
+        <p>Unlink {{ name(method) }} and sign out other devices?</p>
+        <div class="row">
+          <button type="button" (click)="pending.set(null)">Cancel</button>
+          <button type="button" (click)="confirm()">Confirm unlink</button>
+        </div>
+      }
+    }
+  </section>
+  <section>
+    <h2>Sessions and access</h2>
+    @for (device of user.devices; track device.id) {
+      <div class="row">
+        <div>
+          <strong
+            >{{
+              device.current
+                ? 'This browser'
+                : device.kind === 'BROWSER'
+                  ? 'Other browser'
+                  : 'MCP client'
+            }}
+            · {{ name(device.method) }}</strong
+          >
+          <p>Last active {{ device.lastSeen | date: 'medium' }}</p>
+        </div>
+        @if (!device.current && user.recent) {
+          @if (pending()?.action === 'revoke' && pending()?.value === device.id) {
+            <button type="button" (click)="pending.set(null)">Cancel</button>
+            <button type="button" (click)="confirm()">Confirm revocation</button>
+          } @else {
+            <button
+              type="button"
+              [disabled]="busy()"
+              (click)="pending.set({ action: 'revoke', value: device.id })"
+            >
+              Revoke access
+            </button>
+          }
+        }
+      </div>
+    }
+  </section>
+} @else if (error()) {
+  <h1 id="account-title">Sign in required</h1>
+  <p role="alert">{{ error() }}</p>
+  <a href="/account/login">Sign in</a>
+} @else {
+  <p role="status">Checking your session…</p>
+}

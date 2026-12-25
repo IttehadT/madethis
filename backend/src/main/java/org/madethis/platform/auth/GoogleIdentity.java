@@ -51,15 +51,21 @@ class GoogleIdentity {
     }
 
     String sign(String nonce, String audience, String email, boolean verified, Instant now) {
-        var claims = JwtClaimsSet.builder().issuer(ISSUER).subject("local-google-subject")
+        return sign(nonce, audience, email, verified, now, "local-google-subject");
+    }
+
+    private String sign(String nonce, String audience, String email, boolean verified, Instant now, String subject) {
+        var claims = JwtClaimsSet.builder().issuer(ISSUER).subject(subject)
                 .audience(List.of(audience)).issuedAt(now).expiresAt(now.plusSeconds(120))
                 .claim("nonce", nonce).claim("email", email).claim("email_verified", verified).build();
         return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue(); // Never persist or log this token.
     }
 
-    OidcAuthorizationCodeAuthenticationProvider provider(OAuth2AccessTokenResponse.Builder token, String nonce) {
+    OidcAuthorizationCodeAuthenticationProvider provider(OAuth2AccessTokenResponse.Builder token, String nonce, boolean alternate) {
         var oidc = new OidcAuthorizationCodeAuthenticationProvider(
-                grant -> token.additionalParameters(Map.of("id_token", issue(nonce))).build(), // Local token server.
+                grant -> token.additionalParameters(Map.of("id_token", alternate
+                        ? sign(nonce, "local-google", "google-two@example.test", true, Instant.now(), "local-google-two")
+                        : issue(nonce))).build(), // Only two fixed local identities can be selected.
                 user -> new DefaultOidcUser(List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
                         "OIDC_USER")), user.getIdToken())); // Only a validated ID token reaches this callback.
         oidc.setJwtDecoderFactory(client -> decoder); // Avoid network discovery during local verification.

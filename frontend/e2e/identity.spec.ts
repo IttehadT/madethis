@@ -65,6 +65,20 @@ test('email confirmation requires a deliberate submission', async ({ page, reque
     await recovery.getByLabel('Email address').fill(email);
     await recovery.getByLabel('Password', { exact: true }).fill('replacement test passphrase');
     await recovery.getByRole('button', { name: 'Sign in', exact: true }).click();
+    // Recheck this browser, then prove the replacement mailbox from a narrow screen.
+    await recovery.setViewportSize({ width: 390, height: 844 });
+    await recovery.getByLabel('Current password').fill('replacement test passphrase');
+    await recovery.getByRole('button', { name: 'Confirm identity' }).click();
+    const changed = randomUUID() + '@example.test';
+    await recovery.getByLabel('New email address').fill(changed);
+    await recovery.getByRole('button', { name: 'Verify new email' }).click();
+    await expect(recovery.getByRole('status')).toContainText('confirmation link');
+    await recovery.goto(await link(request, changed, 'change-email'));
+    await recovery.getByRole('button', { name: 'Confirm new email' }).click();
+    await expect(recovery.getByText(changed, { exact: true })).toBeVisible();
+    expect(await recovery.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
     await recovery.getByRole('button', { name: 'Sign out' }).click();
     await expect(recovery).toHaveURL('http://127.0.0.1:4200/');
   } finally {

@@ -28,6 +28,10 @@ class GitHubIdentity {
         return profile(10001L, List.of(new Email("github@example.test", true, true)));
     }
 
+    OAuth2User alternate() {
+        return profile(10002L, List.of(new Email("github-two@example.test", true, true))); // A second test identity.
+    }
+
     static OAuth2User profile(long id, List<Email> emails) {
         if (id <= 0 || emails == null || emails.size() > 100) throw AccountSessions.denied();
         String email = emails.stream().filter(Email::verified) // Never trust a public profile email alone.

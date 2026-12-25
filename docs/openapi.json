@@ -1,684 +1,625 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Installation and browser session API",
-    "version": "1.1.0",
+    "title": "Installation and account API",
+    "version": "1.8.0",
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
-    "/api/v1/auth/providers": {
-      "get": {
-          "summary": "List available local sign-in simulations",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
+    "/api/v1/auth/reauth": {
+      "post": {
+        "summary": "Confirm the existing password for five minutes",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
                   }
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
             }
           }
         }
+      }
     },
-    "/api/v1/auth/provider/start": {
+    "/api/v1/auth/unlink": {
       "post": {
-          "summary": "Start a local provider authorization bound to the current session",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "required": [
-                      "state",
-                      "code"
-                    ],
-                    "properties": {
-                      "state": {
-                        "type": "string"
-                      },
-                      "code": {
-                        "type": "string"
-                      }
-                    }
+        "summary": "Remove a linked sign-in method",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "428": { "$ref": "#/components/responses/RecheckRequired" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "provider"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "github",
+                      "google"
+                    ]
                   }
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
             }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email": {
+      "post": {
+        "summary": "Send a replacement mailbox proof to a new address",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "202": { "description": "Change requested. Use the link in this same browser within 30 minutes." },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "428": { "$ref": "#/components/responses/RecheckRequired" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Address" }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email/confirm": {
+      "post": {
+        "summary": "Prove the pending email in the same browser",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
               "schema": {
-                "type": "string"
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 43,
+                    "maxLength": 43
+                  }
+                }
               }
             }
-          ],
-          "requestBody": {
-            "required": true,
+          }
+        }
+      }
+    },
+    "/api/v1/auth/revoke": {
+      "post": {
+        "summary": "Revoke another grant belonging to this account",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "428": { "$ref": "#/components/responses/RecheckRequired" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant"
+                ],
+                "properties": {
+                  "grant": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/providers": {
+      "get": {
+        "summary": "List available local sign-in simulations",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "provider",
-                    "action"
-                  ],
-                  "properties": {
-                    "provider": {
-                      "type": "string"
-                    },
-                    "action": {
-                      "type": "string"
-                    }
-                  }
+                  "type": "array",
+                  "items": { "type": "string" }
                 }
               }
             }
-          }
-        }
-    },
-    "/api/v1/auth/provider/finish": {
-      "post": {
-          "summary": "Submit a one-use local callback or cancellation",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "204": {
-              "description": "Success"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
+          "403": { "$ref": "#/components/responses/SessionDenied" }
+        }
+      }
+    },
+    "/api/v1/auth/provider/start": {
+      "post": {
+        "summary": "Start a local provider authorization bound to the current session",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": [
                     "state",
-                    "code",
-                    "cancel"
+                    "code"
                   ],
                   "properties": {
-                    "state": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "type": "string"
-                    },
-                    "cancel": {
-                      "type": "boolean"
-                    }
+                    "state": { "type": "string" },
+                    "code": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "428": { "$ref": "#/components/responses/RecheckRequired" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "provider",
+                  "action"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "github",
+                      "google"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "login",
+                      "link",
+                      "reauth"
+                    ]
+                  },
+                  "alternate": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Select the second fixed local fixture."
                   }
                 }
               }
             }
           }
         }
+      }
+    },
+    "/api/v1/auth/provider/finish": {
+      "post": {
+        "summary": "Submit a one-use local callback or cancellation",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "428": { "$ref": "#/components/responses/RecheckRequired" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "code",
+                  "cancel"
+                ],
+                "properties": {
+                  "state": { "type": "string" },
+                  "code": { "type": "string" },
+                  "cancel": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "/api/v1/auth/login": {
       "post": {
-          "summary": "Authenticate with a verified password and rotate the session",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "204": {
-              "description": "Success"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Authenticate with a verified password and rotate the session",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
               "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "email",
-                    "password"
-                  ],
-                  "properties": {
-                    "email": {
-                      "type": "string",
-                      "format": "email",
-                      "maxLength": 254
-                    },
-                    "password": {
-                      "type": "string",
-                      "writeOnly": true
-                    }
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
                   }
                 }
               }
             }
           }
         }
+      }
     },
     "/api/v1/auth/forgot": {
       "post": {
-          "summary": "Request password recovery",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "202": {
-              "description": "Queued for processing"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Request password recovery",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "email"
-                  ],
-                  "properties": {
-                    "email": {
-                      "type": "string",
-                      "format": "email",
-                      "maxLength": 254
-                    }
-                  }
-                }
-              }
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "202": { "description": "Queued for processing" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Address" }
             }
           }
         }
+      }
     },
     "/api/v1/auth/reset": {
       "post": {
-          "summary": "Change the password and revoke every grant",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "204": {
-              "description": "Success"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Change the password and revoke every grant",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "token",
-                    "password"
-                  ],
-                  "properties": {
-                    "token": {
-                      "type": "string",
-                      "minLength": 43,
-                      "maxLength": 43
-                    },
-                    "password": {
-                      "type": "string",
-                      "minLength": 12,
-                      "maxLength": 128,
-                      "writeOnly": true
-                    }
-                  }
-                }
-              }
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordProof" }
             }
           }
         }
+      }
     },
     "/api/v1/auth/me": {
       "get": {
-          "summary": "Get the signed-in account",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Success",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "email": {
-                        "type": "string",
-                        "format": "email",
-                        "maxLength": 254
-                      }
-                    },
-                    "required": [
-                      "email"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Get the signed-in account",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
           }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Profile" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "429": { "$ref": "#/components/responses/SessionLimited" }
         }
+      }
     },
     "/api/v1/auth/register": {
       "post": {
-          "summary": "Request an email-first signup",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "202": {
-              "description": "Queued for processing"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Request an email-first signup",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "email"
-                  ],
-                  "properties": {
-                    "email": {
-                      "type": "string",
-                      "format": "email",
-                      "maxLength": 254
-                    }
-                  }
-                }
-              }
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "202": { "description": "Queued for processing" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Address" }
             }
           }
         }
+      }
     },
     "/api/v1/auth/resend": {
       "post": {
-          "summary": "Request another pending confirmation",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "202": {
-              "description": "Queued for processing"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Request another pending confirmation",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "email"
-                  ],
-                  "properties": {
-                    "email": {
-                      "type": "string",
-                      "format": "email",
-                      "maxLength": 254
-                    }
-                  }
-                }
-              }
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "202": { "description": "Queued for processing" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Address" }
             }
           }
         }
+      }
     },
     "/api/v1/auth/confirm": {
       "post": {
-          "summary": "Verify and set a first password together",
-          "security": [
-            {
-              "productionSession": []
-            },
-            {
-              "developmentSession": []
-            }
-          ],
-          "responses": {
-            "204": {
-              "description": "Success"
-            },
-            "400": {
-              "description": "Invalid input or proof"
-            },
-            "401": {
-              "description": "Authentication required or credentials rejected"
-            },
-            "403": {
-              "$ref": "#/components/responses/SessionDenied"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "429": {
-              "$ref": "#/components/responses/SessionLimited"
-            },
-            "503": {
-              "description": "Temporarily unavailable"
-            }
+        "summary": "Verify and set a first password together",
+        "security": [
+          {
+            "productionSession": []
           },
-          "parameters": [
-            {
-              "in": "header",
-              "name": "X-CSRF-TOKEN",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "token",
-                    "password"
-                  ],
-                  "properties": {
-                    "token": {
-                      "type": "string",
-                      "minLength": 43,
-                      "maxLength": 43
-                    },
-                    "password": {
-                      "type": "string",
-                      "minLength": 12,
-                      "maxLength": 128,
-                      "writeOnly": true
-                    }
-                  }
-                }
-              }
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "204": { "description": "Success" },
+          "400": { "$ref": "#/components/responses/InvalidInput" },
+          "401": { "$ref": "#/components/responses/CredentialsRejected" },
+          "403": { "$ref": "#/components/responses/SessionDenied" },
+          "409": { "$ref": "#/components/responses/AccountConflict" },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": { "$ref": "#/components/responses/SessionLimited" },
+          "503": { "$ref": "#/components/responses/TemporarilyUnavailable" }
+        },
+        "parameters": [
+          { "$ref": "#/components/parameters/RequestProof" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordProof" }
             }
           }
         }
+      }
     },
     "/api/v1/auth/csrf": {
       "get": {
@@ -688,14 +629,24 @@
           "200": {
             "description": "Non-cacheable JSON. A new session sets a host-only HttpOnly cookie.",
             "headers": {
-              "Cache-Control": { "schema": { "type": "string" }, "description": "Includes no-store" }
+              "Cache-Control": {
+                "schema": { "type": "string" },
+                "description": "Includes no-store"
+              }
             },
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["token"],
-                  "properties": { "token": { "type": "string", "minLength": 1 } },
+                  "required": [
+                    "token"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "additionalProperties": false
                 }
               }
@@ -711,15 +662,38 @@
         "operationId": "endBrowserSession",
         "summary": "Invalidate the server session and expire the browser cookie",
         "description": "Requires the session established by the token request. The browser supplies its cookie and exact Origin. No user-controlled redirects.",
-        "security": [{ "productionSession": [] }, { "developmentSession": [] }],
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
         "parameters": [
-          { "in": "header", "name": "Origin", "required": true, "schema": { "type": "string" } },
-          { "in": "header", "name": "X-CSRF-TOKEN", "required": true, "schema": { "type": "string" } }
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-TOKEN",
+            "required": true,
+            "schema": { "type": "string" }
+          }
         ],
         "responses": {
           "303": {
             "description": "Follow with a GET to the application home page.",
-            "headers": { "Location": { "schema": { "const": "/" } } }
+            "headers": {
+              "Location": {
+                "schema": {
+                  "const": "/"
+                }
+              }
+            }
           },
           "403": { "$ref": "#/components/responses/SessionDenied" },
           "429": { "$ref": "#/components/responses/SessionLimited" }
@@ -734,7 +708,9 @@
           "200": {
             "description": "Public values selected at startup",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/PublicIdentity" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PublicIdentity" }
+              }
             }
           },
           "403": { "$ref": "#/components/responses/HostDenied" }
@@ -748,7 +724,10 @@
         "responses": {
           "200": {
             "description": "The selected asset, up to 1 MiB",
-            "content": { "image/png": {}, "image/svg+xml": {} }
+            "content": {
+              "image/png": {},
+              "image/svg+xml": {}
+            }
           },
           "403": { "$ref": "#/components/responses/HostDenied" },
           "404": { "description": "No image configured. Display the brand name as text." }
@@ -758,37 +737,251 @@
   },
   "components": {
     "securitySchemes": {
-      "productionSession": { "type": "apiKey", "in": "cookie", "name": "__Host-session" },
-      "developmentSession": { "type": "apiKey", "in": "cookie", "name": "platform-local" }
+      "productionSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-session"
+      },
+      "developmentSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "platform-local"
+      }
     },
     "responses": {
       "SessionDenied": { "description": "The host, origin, browser context or request proof was rejected." },
       "SessionLimited": {
         "description": "The application or local gateway request budget was exhausted.",
         "headers": {
-          "Retry-After": { "description": "Seconds until the next window when limited by Spring.", "schema": { "type": "integer", "minimum": 1 } }
+          "Retry-After": {
+            "description": "Seconds until the next window when limited by Spring.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       },
-      "HostDenied": { "description": "The backend rejected the host or forwarding headers." }
+      "HostDenied": { "description": "The backend rejected the host or forwarding headers." },
+      "InvalidInput": {
+        "description": "Invalid input or expired proof",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "CredentialsRejected": {
+        "description": "Invalid credentials",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "AccountConflict": {
+        "description": "Conflicting identity, address or revocation",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "TooLarge": { "description": "Body must have a declared length of at most 4096 bytes" },
+      "RecheckRequired": {
+        "description": "Confirm an existing credential within five minutes before making this change",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      },
+      "TemporarilyUnavailable": {
+        "description": "Provider or registration unavailable",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      }
     },
     "schemas": {
       "PublicIdentity": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "baseDomain", "brandName", "logoUrl", "colorMode", "glassMode",
-          "authorName", "authorUrl", "repositoryUrl"
+          "baseDomain",
+          "brandName",
+          "logoUrl",
+          "colorMode",
+          "glassMode",
+          "authorName",
+          "authorUrl",
+          "repositoryUrl"
         ],
         "properties": {
-          "baseDomain": { "type": "string", "maxLength": 253, "description": "Effective DNS name without a scheme or port." },
-          "brandName": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "logoUrl": { "enum": [null, "/api/v1/brand-logo"] },
-          "colorMode": { "enum": ["light", "dark", "system"] },
-          "glassMode": { "enum": ["auto", "solid"] },
-          "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "authorUrl": { "type": "string", "format": "uri" },
-          "repositoryUrl": { "type": "string", "format": "uri" }
+          "baseDomain": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Effective DNS name without a scheme or port."
+          },
+          "brandName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "logoUrl": {
+            "enum": [
+              null,
+              "/api/v1/brand-logo"
+            ]
+          },
+          "colorMode": {
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          "glassMode": {
+            "enum": [
+              "auto",
+              "solid"
+            ]
+          },
+          "authorName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "authorUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "repositoryUrl": {
+            "type": "string",
+            "format": "uri"
+          }
         }
+      },
+      "Device": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BROWSER",
+              "MCP"
+            ]
+          },
+          "method": { "type": "string" },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": { "type": "boolean" }
+        },
+        "required": [
+          "id",
+          "kind",
+          "method",
+          "lastSeen",
+          "current"
+        ],
+        "additionalProperties": false
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": { "type": "boolean" },
+          "recent": { "type": "boolean" },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "github",
+                "google"
+              ]
+            }
+          },
+          "devices": {
+            "type": "array",
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/Device" }
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "recent",
+          "methods",
+          "devices"
+        ],
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "status",
+          "title"
+        ],
+        "properties": {
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "type": { "type": "string" },
+          "instance": { "type": "string" }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          }
+        }
+      },
+      "PasswordProof": {
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 43
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "writeOnly": true
+          }
+        }
+      }
+    },
+    "parameters": {
+      "RequestProof": {
+        "in": "header",
+        "name": "X-CSRF-TOKEN",
+        "required": true,
+        "schema": { "type": "string" }
       }
     }
   }

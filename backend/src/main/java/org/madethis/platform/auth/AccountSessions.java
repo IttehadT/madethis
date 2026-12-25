@@ -27,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException; // Controlled fai
 @Service
 public class AccountSessions {
     public record Member(UUID owner, UUID grant) {} // No email, password, role or raw session cookie.
-    record Profile(String email) {} // Small response for the private settings page.
+    private final AccountSettings accountSettings; // Handles explicit linking and provider reauthentication.
 
     private final AccountRepository users; // Owner data.
     private final AccessRepository access; // Durable revocation.
@@ -40,7 +40,9 @@ public class AccountSessions {
 
     AccountSessions(AccountRepository users, AccessRepository access, AccountTokens tokens,
                     PasswordPolicy passwords, TransactionTemplate transactions,
-                    java.util.Optional<LocalAuthorization> providers, org.springframework.core.env.Environment settings) {
+                    java.util.Optional<LocalAuthorization> providers, org.springframework.core.env.Environment settings,
+                    AccountSettings accountSettings) {
+        this.accountSettings = accountSettings;
         this.providers = providers;
         this.signup = settings.getProperty("SIGNUP_ENABLED", Boolean.class, true);
         this.users = users;
@@ -94,20 +96,23 @@ public class AccountSessions {
         return providers.isPresent() ? List.of("github", "google") : List.of(); // Hide disabled methods.
     }
 
-    LocalAuthorization.Challenge begin(String provider, String action, Member member, HttpServletRequest request) {
+    LocalAuthorization.Challenge begin(String provider, String action, boolean alternate, Member member, HttpServletRequest request) {
         passwords.admit(request.getRemoteAddr()); // Bound pending authorizations as well as password work.
-        return providers.orElseThrow(AccountSessions::denied).begin(provider, action, member, request);
+        if (member != null && !access.touch(member)) member = null; // A stale grant cannot authorize a link.
+        if ("link".equals(action) && member != null) access.requireRecent(member);
+        return providers.orElseThrow(AccountSessions::denied).begin(provider, action, alternate, member, request);
     }
 
     void finish(LocalAuthorization.Reply reply, Member member, HttpServletRequest request, HttpServletResponse response) {
+        if (member != null && !access.touch(member)) member = null; // Reject a grant revoked during approval.
         var proof = providers.orElseThrow(AccountSessions::denied).finish(reply, member, request);
         if (proof == null) return; // The visitor declined the simulated consent prompt.
+        if (!"login".equals(proof.action())) {
+            accountSettings.provider(proof); // Never replace a session during a link or credential recheck.
+            return;
+        }
         var candidate = transactions.execute(tx -> users.providerAccount(proof, signup));
         establish(candidate, proof.provider(), request, response); // Same session rotation and grant as password login.
-    }
-
-    Profile profile(Member member) {
-        return transactions.execute(tx -> new Profile(users.lock(member.owner()).email())); // Never return the hash.
     }
 
     void reset(String proof, String raw, String peer) {

@@ -11,7 +11,14 @@ import { Component, inject, signal } from '@angular/core'; // Local reactive vie
 import { ActivatedRoute } from '@angular/router'; // Read the screen from the account URL.
 import { AccountApi } from './account-api'; // The shared request and CSRF policy.
 
-@Component({ selector: 'app-account', templateUrl: './account.html', styleUrl: './account.scss' })
+import { Settings } from './settings'; // Private settings share the same local approval screen.
+
+@Component({
+  selector: 'app-account',
+  imports: [Settings],
+  templateUrl: './account.html',
+  styleUrl: './account.scss',
+})
 export class Account {
   private readonly api = inject(AccountApi); // Submit only to the application host.
   protected readonly screen = inject(ActivatedRoute).snapshot.paramMap.get('screen'); // A single page per navigation.
@@ -19,7 +26,7 @@ export class Account {
   protected readonly note = signal(''); // Announce successful actions.
   protected readonly error = signal(''); // Keep errors separate from success.
 
-  protected readonly profile = signal<{ email: string } | null>(null); // Private data appears only after authorization.
+  protected readonly alternate = signal(false); // Use the first fixed fixture unless the visitor selects another.
 
   protected readonly providers = signal<string[]>([]); // The server advertises only enabled local providers.
   protected readonly challenge = signal<{
@@ -27,6 +34,7 @@ export class Account {
     code: string;
     provider: string;
     action: string;
+    alternate: boolean;
   } | null>(null);
 
   constructor() {
@@ -36,21 +44,22 @@ export class Account {
         .then((items) => this.providers.set(items))
         .catch(() => this.error.set('Other sign-in methods are unavailable.'));
     }
-    if (this.screen === 'settings' || this.screen === 'login') {
+    if (this.screen === 'login') {
       this.api
         .get<{ email: string }>('me')
-        .then((member) => {
-          if (this.screen === 'login') location.replace('/account/settings');
-          else this.profile.set(member); // An authenticated request selects its own owner.
-        })
-        .catch((error) => {
-          if (this.screen === 'settings') this.error.set(this.api.explain(error));
+        .then(() => location.replace('/account/settings'))
+        .catch(() => {
+          /* An anonymous guest can proceed with sign-in. */
         });
     }
   }
 
   /** Store the one-use challenge in memory while the visitor reviews the synthetic identity. */
-  protected async begin(provider: string, action: string): Promise<void> {
+  protected async begin(
+    provider: string,
+    action: string,
+    alternate = this.alternate(),
+  ): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
@@ -58,8 +67,9 @@ export class Account {
       const result = await this.api.post<{ state: string; code: string }>('provider/start', {
         provider,
         action,
+        alternate,
       });
-      this.challenge.set({ ...result, provider, action }); // No subject or email is supplied by the browser.
+      this.challenge.set({ ...result, provider, action, alternate }); // Only a server-owned fixture can be chosen.
     } catch (error) {
       this.error.set(this.api.explain(error));
     } finally {
@@ -96,8 +106,9 @@ export class Account {
       if (action === 'login') {
         await this.api.post('login', { email, password }); // The server rotates the cookie after success.
         location.replace('/account/settings');
-      } else if (action === 'logout') {
-        await this.api.logout(); // Spring invalidates the server session.
+      } else if (action === 'email/confirm') {
+        await this.api.redeem(action, ''); // The server reads the address from the matching pending request.
+        location.replace('/account/settings');
       } else if (action === 'reset') {
         await this.api.redeem(action, password);
         this.note.set('Sign in again with your new password. All previous sessions have ended.');

@@ -1,7 +1,8 @@
 /*
- * This is the one path for requesting a verification or password recovery message.
+ * This is the one path for signup, mailbox changes and password recovery messages.
  * A caller supplies a committed account ID and the network peer seen by the server.
- * PostgreSQL picks the recipient and reserves capacity before we generate a link.
+ * PostgreSQL supplies the signup or recovery recipient. A verified session may propose
+ * a new mailbox for a separate, browser-bound proof. Every link needs reserved capacity.
  * A transaction makes the reservation and the new token digest succeed together.
  * Once it commits, a working link can leave the process without holding a database lock.
  * The result describes submission only. HTTP handlers must keep account existence private.
@@ -46,8 +47,14 @@ class AccountMailService {
     private record Attempt(String recipient, String peer, Instant time) {}
     private final ArrayDeque<Attempt> recent = new ArrayDeque<>(); // Oldest entry goes first.
 
+    private final AccountRepository users; // Lock the current identity during a mailbox change.
+    private final AccessRepository access; // Check fresh authentication inside the same transaction.
+
     AccountMailService(AccountMailRepository mail, AccountTokens tokens, AccountMailSender sender,
+                       AccountRepository users, AccessRepository access,
                        TransactionTemplate transactions, PublicIdentity identity, Environment settings) {
+        this.users = users;
+        this.access = access;
         this.mail = mail; // Save each dependency in the field of the same name.
         this.tokens = tokens; // The token service joins our transaction.
         this.sender = sender; // Real delivery requires explicit production configuration.
@@ -80,8 +87,33 @@ class AccountMailService {
                 return null; // No capacity means we never create an unusable link.
             }
             String secret = tokens.issue(owner, purpose); // Only the digest goes into the token table.
-            return compose(id, address, purpose, secret); // Keep the message entirely in process.
+            return compose(id, address, purpose, secret, false); // Keep the message entirely in process.
         });
+        return deliver(message);
+    }
+
+    /** A new address receives only a fixed, browser-bound verification request. */
+    @Transactional(propagation = Propagation.NEVER)
+    public void requestChange(AccountSessions.Member member, String input, String peer) {
+        String address = PasswordPolicy.address(input);
+        if (!available()) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+        Message message = transactions.execute(tx -> {
+            users.lock(member.owner()); // Serialize with reset, unlink and revocation.
+            access.requireRecent(member); // The browser must have proved a linked credential recently.
+            if (users.verified(address).isPresent()) throw AccountSettings.conflict();
+            UUID id = UUID.randomUUID();
+            if (!admit(id, Purpose.VERIFY_EMAIL, "VERIFY_EMAIL:" + address.toLowerCase(Locale.ROOT), peer)) {
+                throw PasswordPolicy.busy(); // Address changes cannot consume the recovery reserve.
+            }
+            String proof = tokens.issueChange(member, address); // Bind this target to the original grant.
+            return compose(id, address, Purpose.VERIFY_EMAIL, proof, true);
+        });
+        if (!deliver(message)) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE); // Never claim confirmed delivery.
+    }
+
+    private boolean deliver(Message message) {
         if (message == null) return false; // A skipped request has nothing to deliver.
 
         var receipt = sender.send(message); // The transaction above has committed and released its locks.
@@ -120,12 +152,13 @@ class AccountMailService {
     }
 
     /** Fixed templates put secrets after # so browsers omit them from the initial HTTP request. */
-    private Message compose(UUID id, String address, Purpose purpose, String secret) {
+    private Message compose(UUID id, String address, Purpose purpose, String secret, boolean change) {
         boolean verify = purpose == Purpose.VERIFY_EMAIL; // Both branches are closed, developer-written text.
-        String action = verify ? "Verify your email" : "Reset your password"; // Used for subject and link label.
+        String action = change ? "Confirm your new email" : verify ? "Verify your email" : "Reset your password";
         String subject = action + " for " + brand; // Use only the validated installation name.
-        String link = origin + (verify ? "/#verify-email=" : "/#reset-password=") + secret; // URL-safe token.
-        String note = "This link expires in " + purpose.lifetimeText() // Read the actual token lifetime.
+        String link = origin + (change ? "/#change-email=" : verify ? "/#verify-email=" : "/#reset-password=") + secret;
+        String note = (change ? "Open in the browser that requested the change. " : "")
+                + "This link expires in " + (change ? "30 minutes" : purpose.lifetimeText())
                 + ". If you did not request this, you can ignore this email."; // Explain safe refusal.
         String text = subject + "\n\n" + link + "\n\n" + note; // Plain text clients receive the full URL.
         String html = "<p>" + HtmlUtils.htmlEscape(subject) + "</p><p><a href=\"" + HtmlUtils.htmlEscape(link)

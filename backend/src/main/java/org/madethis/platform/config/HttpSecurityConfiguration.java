@@ -101,6 +101,9 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/provider/start", "/api/v1/auth/provider/finish")
                         .access((auth, context) -> new AuthorizationDecision(local)) // Simulator is strictly local.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/reauth", "/api/v1/auth/unlink",
+                                "/api/v1/auth/email", "/api/v1/auth/email/confirm", "/api/v1/auth/revoke")
+                        .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.

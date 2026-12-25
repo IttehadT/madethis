@@ -3,7 +3,7 @@
  * Links arrive as a URL fragment, which stays in the browser.
  * Before Angular starts routing, capture a recognized proof in memory.
  * Replace the history entry so copying the page URL cannot share the proof.
- * Each mutation obtains the current session's CSRF token immediately before use.
+ * The first mutation fetches a CSRF proof and later writes on this page reuse it.
  * The browser carries the HttpOnly cookie itself. We never read or store it.
  * A failed request stays failed until the visitor chooses to submit again.
  */
@@ -15,7 +15,9 @@ let proof = ''; // In-memory only. Refreshing requires reopening the original li
 
 /** Remove a private fragment before any routing or data loading. */
 export function captureLink(): void {
-  const match = /^#(verify-email|reset-password)=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  const match = /^#(verify-email|reset-password|change-email)=([A-Za-z0-9_-]{43})$/.exec(
+    location.hash,
+  );
   if (!match) return; // Ordinary navigation contains no secret.
   proof = match[2]; // Only the URL-safe token belongs in a later POST.
   history.replaceState(null, '', '/account/' + match[1]); // No automatic confirmation on GET.
@@ -24,6 +26,16 @@ export function captureLink(): void {
 @Injectable({ providedIn: 'root' })
 export class AccountApi {
   private readonly http = inject(HttpClient); // Use the configured same-origin client.
+  private csrf?: Promise<{ token: string }>; // Only this page can share the masked session proof.
+
+  private requestToken(): Promise<{ token: string }> {
+    // Concurrent clicks can share one request. A failed read never poisons the next explicit attempt.
+    this.csrf ??= this.get<{ token: string }>('csrf').catch((error) => {
+      this.csrf = undefined;
+      throw error;
+    });
+    return this.csrf;
+  }
 
   /** Read a private response without requesting a new session. */
   get<T>(action: string): Promise<T> {
@@ -32,18 +44,27 @@ export class AccountApi {
 
   /** A mutation is submitted once with the CSRF proof belonging to its current session. */
   async post<T = void>(action: string, body: object): Promise<T> {
-    const csrf = await this.get<{ token: string }>('csrf'); // An anonymous browser may start a session here.
-    return firstValueFrom(
-      this.http.post<T>('/api/v1/auth/' + action, body, {
-        headers: { 'X-CSRF-TOKEN': csrf.token },
-        timeout: 10000,
-      }),
-    );
+    const csrf = await this.requestToken(); // A new page always checks its current cookie.
+    try {
+      return await firstValueFrom(
+        this.http.post<T>('/api/v1/auth/' + action, body, {
+          headers: { 'X-CSRF-TOKEN': csrf.token },
+          timeout: 10000,
+        }),
+      );
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 403) this.csrf = undefined; // Fresh proof on the next click.
+      throw error; // Never retry a mutation automatically.
+    } finally {
+      if (action === 'login' || action === 'provider/finish' || action === 'reset')
+        this.csrf = undefined;
+    }
   }
 
   /** Logout ends with a 303 redirect and an HTML homepage. Read it as text. */
   async logout(): Promise<void> {
-    const csrf = await this.get<{ token: string }>('csrf');
+    const csrf = await this.requestToken();
+    this.csrf = undefined; // Logout invalidates the underlying session.
     await firstValueFrom(
       this.http.post(
         '/api/v1/auth/logout',
@@ -60,7 +81,10 @@ export class AccountApi {
 
   /** Only an explicit form submission may release the link to the server. */
   async redeem(action: string, password: string): Promise<void> {
-    await this.post(action, { token: proof, password });
+    await this.post(
+      action,
+      action === 'email/confirm' ? { token: proof } : { token: proof, password },
+    );
     proof = ''; // Discard the secret after success.
   }
 
@@ -76,6 +100,8 @@ export class AccountApi {
         return 'Your session has changed. Sign in again.';
       case 409:
         return 'This change is unavailable. Check your account and sign-in methods.';
+      case 428:
+        return 'Confirm your identity again before making this change.';
       case 429:
         return 'Too many attempts. Wait a minute and try again.';
       case 503:

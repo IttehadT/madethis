@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 1 · Google identity tokens verified locally through 1.7.** Next is 1.8 for account settings. See the [identity lessons](IDENTITY.md) and [build guide](BUILD.md). Live provider checks and hosted CI remain open.
+**Phase 1 complete locally and ready for owner review.** Try [sign-in](http://127.0.0.1:4200/account/login), [the five lessons](IDENTITY.md) and the [build guide](BUILD.md). The next task after approval is [2.1, handle normalization](ROADMAP.md#phase-2-handles-and-hosted-routing). Real mail, external provider connections, Docker and hosted CI remain unverified.
 
 ## Where to look
 
@@ -59,6 +59,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 1.5 | 40 backend tests and four browser tests passed, including login rotation, reset, grant revocation, denied unverified access and logout. Lint and Angular production build passed. | Next is 1.6 for simulated GitHub sign-in. |
 | 2026-12-25 | 1.6 | 42 backend tests and five Edge tests passed, plus lint and build. Checked private and missing email, cancellation, replay, provider outage and collision. | Next is 1.7 for simulated Google sign-in. |
 | 2026-12-25 | 1.7 | 44 backend and six browser tests passed plus lint. Verified the signed local token, rejected mismatched browser, nonce, audience, expiry, unverified email, malformed token and outage. | Next is 1.8 for account settings. |
+| 2026-12-25 | 1.8 | 50 backend, three Angular and six native Edge tests passed. All five migrations validated. Resend retired older proofs on confirmation. Format, lint and production build passed. Two-browser link, unlink, revoke and mobile checks passed. Temporary Nginx served deep links, denied anonymous settings and hid the local inbox. Three gateway tests passed and three native-only cases were skipped. | Phase 1 is ready for owner review. Phase 2.1 awaits approval. |
 
 ## Open issues and decisions
 

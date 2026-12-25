@@ -37,11 +37,11 @@ class FoundationTest extends PostgresIntegrationTest { // extends inherits the s
         // PostgreSQL encodes major version 18 in this interval.
         assertThat(jdbc.queryForObject("show server_version_num", Integer.class)).isBetween(180000, 189999);
         assertThat(flyway.migrate().migrationsExecuted).isZero(); // Reapplying a migrated schema must do no work.
-        // The SQL text block counts successful history rows for the first four versions.
+        // The SQL text block counts successful history rows for all five versions.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM flyway_schema_history
-                WHERE version IN ('1', '2', '3', '4') AND success
-                """, Integer.class)).isEqualTo(4); // Each migration must appear exactly once.
+                WHERE version IN ('1', '2', '3', '4', '5') AND success
+                """, Integer.class)).isEqualTo(5); // Each migration must appear exactly once.
 
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk()) // Request readiness from the default loopback peer.
                 .andExpect(jsonPath("$.status").value("UP")); // Check the response body as well as the HTTP status.

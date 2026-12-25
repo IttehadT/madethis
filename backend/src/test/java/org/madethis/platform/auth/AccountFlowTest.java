@@ -220,11 +220,146 @@ class AccountFlowTest extends PostgresIntegrationTest {
         profile(browser, 403); // No invalid result may establish a local login.
     }
 
+    private final String next = UUID.randomUUID() + "@example.test"; // Replacement mailbox owned by this test.
+    private final UUID passwordOwner = UUID.randomUUID(); // Separate from a simulated provider's account.
+    @Autowired PasswordPolicy policy; // Encode all fixtures using the real password encoder.
+
+    private MockHttpSession passwordBrowser() throws Exception {
+        db.update("""
+                INSERT INTO platform.users(id,email,email_verified_at,password_hash,status)
+                VALUES(?,?,now(),?,'ACTIVE') ON CONFLICT(id) DO NOTHING
+                """, passwordOwner, email, policy.encode(password)); // Two browsers share this one owner.
+        var session = new MockHttpSession();
+        send(session, "login", Map.of("email", email, "password", password), 204);
+        return session;
+    }
+
+    private UUID grant(MockHttpSession browser) throws Exception {
+        var result = mvc.perform(get(ROOT + "me").session(browser).header("Host", HOST))
+                .andExpect(status().isOk()).andReturn(); // Access only the caller's devices.
+        var devices = json.readTree(result.getResponse().getContentAsString()).path("devices");
+        for (var device : devices) {
+            if (device.path("current").asBoolean()) return UUID.fromString(device.path("id").asString());
+        }
+        throw new AssertionError("Missing current device");
+    }
+
+    @Test
+    void emailChangeRequiresRecentProofAndTheInitiatingBrowser() throws Exception {
+        var first = passwordBrowser();
+        var other = passwordBrowser(); // Another browser for the same owner.
+        send(first, "email", Map.of("email", next), 428); // Login alone is insufficient.
+        send(first, "reauth", Map.of("password", "incorrect"), 401);
+        send(first, "reauth", Map.of("password", password), 204);
+        send(first, "email", Map.of("email", next), 202);
+        var proof = Map.of("token", link(next, "change-email"));
+        send(other, "email/confirm", proof, 400); // Right account, wrong browser grant.
+        assertThat(db.queryForObject("SELECT email FROM platform.users WHERE id=?", String.class, passwordOwner))
+                .isEqualTo(email); // The old verified email remains authoritative.
+        send(first, "email/confirm", proof, 204);
+        send(first, "email/confirm", proof, 400); // One successful use only.
+        profile(other, 403); // Other grants have been revoked.
+        assertThat(db.queryForObject("SELECT email FROM platform.users WHERE id=?", String.class, passwordOwner))
+                .isEqualTo(next);
+    }
+
+    @Test
+    void revocationIsScopedAndAResetCancelsThePendingChange() throws Exception {
+        var first = passwordBrowser();
+        var other = passwordBrowser();
+        send(first, "reauth", Map.of("password", password), 204);
+        send(first, "revoke", Map.of("grant", grant(first)), 409); // The current device uses logout.
+        send(first, "revoke", Map.of("grant", grant(other)), 204);
+        profile(other, 403);
+        send(first, "email", Map.of("email", next), 202);
+        send(first, "forgot", Map.of("email", email), 202);
+        send(first, "reset", Map.of("token", link(email, "reset-password"), "password", password+"2"), 204);
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.pending_email_changes WHERE user_id=?",
+                Integer.class, passwordOwner)).isZero(); // Foreign-key cascade cancelled the change.
+        profile(first, 403);
+    }
+
+    @Test
+    void linkingNeedsARecentCheckAndProtectsTheFinalMethod() throws Exception {
+        githubProfile(71L, email); // A provider-only user has no password fallback.
+        var browser = new MockHttpSession();
+        send(browser, "provider/finish", start(browser, "github", "login"), 204);
+        send(browser, "provider/start", Map.of("provider","google","action","link"), 428);
+        githubProfile(72L, next);
+        send(browser, "provider/finish", start(browser, "github", "reauth"), 401); // Wrong subject.
+        githubProfile(71L, email);
+        send(browser, "provider/finish", start(browser, "github", "reauth"), 204);
+        send(browser, "unlink", Map.of("provider", "github"), 409); // The last method must remain.
+        send(browser, "provider/finish", start(browser, "google", "link"), 204); // Different verified email is fine.
+        send(browser, "unlink", Map.of("provider", "github"), 204);
+        send(browser, "unlink", Map.of("provider", "google"), 409);
+        var again = new MockHttpSession();
+        send(again, "provider/finish", start(again, "google", "login"), 204);
+        profile(again, 200); // The linked Google subject now signs into the original account.
+    }
+
+    @Test
+    void anotherOwnersGrantAndExpiredReauthenticationAreRejected() throws Exception {
+        var browser = passwordBrowser();
+        githubProfile(88L, next);
+        var stranger = new MockHttpSession();
+        send(stranger, "provider/finish", start(stranger, "github", "login"), 204);
+        send(browser, "reauth", Map.of("password",password), 204);
+        send(browser, "revoke", Map.of("grant",grant(stranger)), 409); // Exact owner predicate prevents removal.
+        send(browser, "provider/finish", start(browser, "github", "link"), 409); // Cannot steal an existing subject.
+        profile(stranger, 200);
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=now()-interval '6 minutes' WHERE user_id=?",
+                passwordOwner);
+        send(browser, "email", Map.of("email", next), 428); // Expired checks cannot unlock new changes.
+    }
+
+    @Autowired AccountTokens accountTokens; // Issue independent recovery proofs for the same owner.
+    @Autowired AccountSessions sessions; // Exercise the real transaction and grant cleanup.
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test
+    void competingRecoveryLinksCannotBothChangeThePassword() throws Exception {
+        var oldBrowser = passwordBrowser(); // Both independent proofs refer to this password account.
+        var start = new java.util.concurrent.CyclicBarrier(2); // Release the workers together.
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var attempts = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int index = 0; index < 2; index++) {
+                String token = tx.execute(t -> accountTokens.issue(passwordOwner, AccountTokens.Purpose.RESET_PASSWORD));
+                attempts.add(pool.submit(() -> {
+                    start.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    try {
+                        sessions.reset(token, password + " replacement", peer);
+                        return true; // Only one transaction may change the password.
+                    } catch (org.springframework.web.server.ResponseStatusException rejected) {
+                        assertThat(rejected.getStatusCode().value()).isEqualTo(400); // Superseded proof.
+                        return false;
+                    }
+                }));
+            }
+            assertThat(java.util.List.of(attempts.getFirst().get(10, java.util.concurrent.TimeUnit.SECONDS),
+                    attempts.getLast().get(10, java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);
+        }
+        profile(oldBrowser, 403); // The winning transaction also revoked the original session.
+    }
+
+    @Test
+    void resendReusesThePendingAccountAndRetiresAnyOlderLink() throws Exception {
+        db.update("INSERT INTO platform.users(id,email) VALUES(?,?)", passwordOwner, email); // An earlier signup.
+        String old = tx.execute(t -> accountTokens.issue(passwordOwner, AccountTokens.Purpose.VERIFY_EMAIL));
+        var browser = new MockHttpSession();
+        send(browser, "resend", Map.of("email", email.toUpperCase(java.util.Locale.ROOT)), 202);
+        String newer = link(email, "verify-email"); // Delivery uses the stored address, preserving its spelling.
+        send(browser, "confirm", Map.of("token", newer, "password", password), 204);
+        send(browser, "confirm", Map.of("token", old, "password", password), 400); // First confirmation retired both.
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.users WHERE email_normalized=? AND id=? AND status='ACTIVE'",
+                Integer.class, email, passwordOwner)).isOne(); // Resend never replaced the original account.
+    }
+
     @AfterEach
     void clean() {
-        db.update("DELETE FROM platform.users WHERE email = ?", email); // Also removes dependent link digests.
+        db.update("DELETE FROM platform.users WHERE email IN (?, ?)", email, next); // Both synthetic addresses.
         for (var message : inbox.messages()) {
-            if (message.to().equals(email)) {
+            if (message.to().equals(email) || message.to().equals(next)) {
                 db.update("DELETE FROM platform.account_mail_attempts WHERE request_id=?", message.requestId());
             }
         }

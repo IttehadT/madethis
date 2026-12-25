@@ -100,7 +100,7 @@ curl.exe -sS -o NUL -w "missing header %{http_code}\n" http://127.0.0.1:8081/dev
 curl.exe -sS -o NUL -w "browser origin %{http_code}\n" -H "Origin: http://127.0.0.1:4200" -H "X-Local-Inbox: preview" http://127.0.0.1:8081/dev/mail
 ```
 
-Once signup calls the service in 1.4, this optional local command displays **sensitive test links**. Use only on a private terminal with synthetic accounts. No browser, cloud email account, Docker engine or key is needed. A restart discards all previews. See [inbox restrictions and troubleshooting](OPERATIONS.md#28-account-mail-checks).
+After you submit the [signup form](http://127.0.0.1:4200/account/signup), this optional command displays **sensitive test links**. Use only on a private terminal with synthetic accounts. No browser, cloud email account, Docker engine or key is needed. A restart discards all previews. See [inbox restrictions and troubleshooting](OPERATIONS.md#28-account-mail-checks).
 
 ```powershell
 Invoke-RestMethod -Uri 'http://127.0.0.1:8081/dev/mail' -Headers @{ 'X-Local-Inbox' = 'preview' }
@@ -235,7 +235,7 @@ For example, two people request verification when 62 verification attempts have 
 
 ## 8. Migrations and configuration
 
-Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql), [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql) and [V3](../backend/src/main/resources/db/migration/V3__account_mail_budget.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. V3 records notification attempts without addresses or message content. Read V2 with the notes below.
+Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql), [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql), [V3](../backend/src/main/resources/db/migration/V3__account_mail_budget.sql), [V4](../backend/src/main/resources/db/migration/V4__account_access.sql) and [V5](../backend/src/main/resources/db/migration/V5__account_settings.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. V3 records notification attempts without addresses or message content. Read V2 with the notes below.
 
 | V2 lines | What the SQL does |
 | --- | --- |
@@ -278,6 +278,25 @@ Set-Location ..
 ```
 
 Prettier writes the listed paths. The HTTP smoke tests require the updated backend running. If Node reports `spawn EPERM`, use a local Windows terminal permitted to start child processes.
+
+The final frontend pass also ran `npm.cmd run format:check` before lint and `npm.cmd run test:ci` before build. Navigate to [Sign in](http://127.0.0.1:4200/account/login) and use [the exercises](IDENTITY.md#walkthrough-for-review) for the additional two-profile check. When testing from a single computer, repeated browser runs may share a 60-request minute and a 12-attempt account limit. Wait for a fresh minute if you see 429. Repeated signup requests also share the ten-message hourly limit. Do not raise limits just to repeat a test.
+
+**Gateway check.** In a separate frontend terminal after starting a loopback-only gateway on port 8080, run the following. The development mail preview must remain hidden. Three Playwright cases use direct native inbox access or native provider fixtures and are deliberately excluded here. A local Windows Nginx check used the built browser directory and loopback upstream in place of the container paths. Docker networking and hosted CI still require verification.
+
+```powershell
+$env:EDGE_BROWSER = 'true'
+$env:TEST_GATEWAY = 'true'
+npm.cmd run e2e
+Remove-Item Env:TEST_GATEWAY
+curl.exe -sS -o NUL -w 'unknown host %{http_code}\n' -H 'Host: unknown.test' http://127.0.0.1:8080/
+curl.exe -sS -o NUL -w 'health %{http_code}\n' http://127.0.0.1:8080/actuator/health
+curl.exe -sS -o NUL -w 'mail %{http_code}\n' -H 'X-Local-Inbox: preview' http://127.0.0.1:8080/dev/mail
+curl.exe -sS -o NUL -w 'deep link %{http_code}\n' http://127.0.0.1:8080/account/login
+curl.exe -sS -o NUL -w 'provider list %{http_code}\n' http://127.0.0.1:8080/api/v1/auth/providers
+curl.exe -sS -o NUL -w 'unauthenticated settings %{http_code}\n' http://127.0.0.1:8080/api/v1/auth/me
+```
+
+Expected results in order are 421, 404, 404, 200, 200 and 403. The local Edge test initially hit the request limit. The client now reuses one masked CSRF proof on a page until authentication changes or a request is denied. The [Angular regression test](../frontend/src/app/features/account/account-api.spec.ts) counts requests and verifies that rejected writes are never replayed.
 
 ### Checkpoint 1.4
 
@@ -336,5 +355,20 @@ git add -- README.md docs backend/pom.xml backend/src frontend/src frontend/e2e 
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: validate signed local OpenID Connect logins"
+git status --short --branch
+```
+
+### Checkpoint 1.8
+
+Local history on `feature/identity`. Review new files and the staged summary before saving this checkpoint. No push.
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git add -- README.md docs backend/pom.xml backend/src frontend/src frontend/e2e infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: protect verified email changes, linked methods and session controls"
 git status --short --branch
 ```

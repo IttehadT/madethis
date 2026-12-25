@@ -7,30 +7,41 @@
   The live regions announce success or failure to assistive technology.
 -->
 <section class="account" aria-labelledby="account-title">
-  <div class="sheet">
+  <div class="sheet" [class.wide]="screen === 'settings' && !challenge()">
     <a class="back" href="/">← Home</a>
     @if (challenge(); as pending) {
-      <h1 id="account-title">Local sign-in</h1>
+      <h1 id="account-title">
+        {{
+          pending.action === 'link'
+            ? 'Link a sign-in method'
+            : pending.action === 'reauth'
+              ? 'Confirm your identity'
+              : 'Local sign-in'
+        }}
+      </h1>
       <p>
-        This simulation uses the shared test identity {{ pending.provider }}&#64;example.test. Use
-        sample data only.
+        This simulation uses the shared test identity {{ pending.provider
+        }}{{ pending.alternate ? '-two' : '' }}&#64;example.test. Use sample data only.
       </p>
+      @if (pending.action === 'link') {
+        <p>This identity will be able to sign in to your current account.</p>
+      }
       <button type="button" [disabled]="busy()" (click)="finish(false)">
         Continue with test account
       </button>
       <button type="button" [disabled]="busy()" (click)="finish(true)">Cancel</button>
     } @else if (screen === 'settings') {
-      <h1 id="account-title">Your account</h1>
-      @if (profile(); as member) {
-        <p>{{ member.email }}</p>
-        <form #logout (submit)="submit($event, logout, 'logout')" method="post">
-          <button type="submit" [disabled]="busy()">Sign out</button>
-        </form>
-      } @else if (error()) {
-        <a href="/account/login">Sign in</a>
-      } @else {
-        <p role="status">Checking your session…</p>
-      }
+      <app-settings
+        [providers]="providers()"
+        (choose)="begin($event.provider, $event.action, $event.alternate)"
+      />
+    } @else if (screen === 'change-email') {
+      <h1 id="account-title">Confirm your new email</h1>
+      <p>Continue in the browser that requested this change. Your other sessions will end.</p>
+      <form #confirm (submit)="submit($event, confirm, 'email/confirm')" method="post">
+        <button type="submit" [disabled]="busy()">Confirm new email</button>
+      </form>
+      <a href="/account/settings">Back to settings</a>
     } @else if (screen === 'login') {
       <h1 id="account-title">Sign in</h1>
       <form #login (submit)="submit($event, login, 'login')" method="post">
@@ -57,6 +68,10 @@
       @if (providers().length) {
         <div class="alternatives">
           <small>Local provider simulations</small>
+          <label class="choice"
+            ><input type="checkbox" (change)="alternate.set(!alternate())" /> Use second test
+            identity</label
+          >
           @for (provider of providers(); track provider) {
             <button type="button" [disabled]="busy()" (click)="begin(provider, 'login')">
               Continue with {{ provider === 'github' ? 'GitHub' : 'Google' }}

@@ -25,6 +25,26 @@ class AuthTokenRepository { // This class is accessible to the auth package.
         this.jdbc = jdbc; // Store the client for later statements.
     }
 
+    void change(AccountSessions.Member member, String email, byte[] hash) {
+        // Replacing a pending change atomically invalidates the previous address and proof.
+        jdbc.sql("""
+                INSERT INTO platform.pending_email_changes(user_id,grant_id,email,token_hash)
+                VALUES(:owner,:grant,:email,:hash)
+                ON CONFLICT(user_id) DO UPDATE SET grant_id=excluded.grant_id,email=excluded.email,
+                    token_hash=excluded.token_hash,created_at=excluded.created_at,expires_at=excluded.expires_at
+                """).param("owner", member.owner()).param("grant", member.grant())
+                .param("email", email).param("hash", hash).update();
+    }
+
+    Optional<String> redeemChange(AccountSessions.Member member, byte[] hash) {
+        // DELETE RETURNING gives exactly one winner and rolls back if the email is already owned.
+        return jdbc.sql("""
+                DELETE FROM platform.pending_email_changes WHERE user_id=:owner AND grant_id=:grant
+                AND token_hash=:hash AND expires_at>statement_timestamp() RETURNING email
+                """).param("owner", member.owner()).param("grant", member.grant()).param("hash", hash)
+                .query(String.class).optional();
+    }
+
     /** Use the same statement timestamp as the created_at default, even in a long transaction. */
     // void means callers expect success or an exception.
     void insert(UUID owner, AccountTokens.Purpose purpose, byte[] digest, Duration lifetime) {
@@ -49,14 +69,20 @@ class AuthTokenRepository { // This class is accessible to the auth package.
      */
     // An invalid or already used link returns an empty Optional.
     Optional<UUID> consume(byte[] digest, AccountTokens.Purpose purpose) {
+        // Lock the owner first. Two different links for one account must serialize before either
+        // can delete the other proof, or both transactions could wait for each other's token lock.
         // UPDATE selects the table. SET marks the instant of redemption.
         // WHERE matches the digest and purpose. Both AND conditions must remain true.
         // IS NULL means unused. A deadline equal to now has already expired.
         // RETURNING exposes the stored owner only for a row we actually changed.
         return jdbc.sql("""
+                WITH owner_lock AS MATERIALIZED (
+                    SELECT u.id FROM platform.users u JOIN platform.auth_tokens t ON t.user_id=u.id
+                    WHERE t.token_hash=:hash AND t.purpose=:purpose FOR UPDATE OF u
+                )
                 UPDATE platform.auth_tokens
                    SET consumed_at = statement_timestamp()
-                 WHERE token_hash = :hash AND purpose = :purpose
+                 WHERE token_hash = :hash AND purpose = :purpose AND user_id IN (SELECT id FROM owner_lock)
                    AND consumed_at IS NULL AND expires_at > statement_timestamp()
                 RETURNING user_id
                 """)

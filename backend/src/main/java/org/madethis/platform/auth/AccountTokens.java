@@ -61,13 +61,30 @@ class AccountTokens { // Package access keeps token handling internal to auth.
      * Only its digest reaches the database. Never log the secret or persist the link.
      */
     public String issue(UUID owner, Purpose purpose) { // Returns text. The two parameters identify who and why.
+        String secret = generate(); // Share the same strong random generator with email changes.
+        repository.insert(owner, purpose, digest(secret), purpose.lifetime);
+        return secret; // The sender receives the only raw copy returned by this method.
+    }
+
+    /** Bind a different address to both the account and the initiating browser. */
+    public String issueChange(AccountSessions.Member member, String email) {
+        String secret = generate();
+        repository.change(member, email, digest(secret)); // A separate table isolates the purpose.
+        return secret;
+    }
+
+    /** Return only the stored target. The browser never chooses it during redemption. */
+    public String consumeChange(AccountSessions.Member member, String proof) {
+        if (proof == null || proof.length() != 43) throw PasswordPolicy.invalid();
+        return repository.redeemChange(member, digest(proof)).orElseThrow(PasswordPolicy::invalid);
+    }
+
+    private String generate() {
         byte[] bytes = new byte[32]; // Allocate space for 32 bytes. The array initially contains zeros.
         random.nextBytes(bytes); // Fill the same array with random data.
         // Encode bytes for a URL without trailing equals signs.
         String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        // digest(...) runs first. Only that result goes to storage.
-        repository.insert(owner, purpose, digest(secret), purpose.lifetime);
-        return secret; // Give the notification caller the only plaintext copy returned by this method.
+        return secret; // The caller hashes this value before any database write.
     }
 
     /**

@@ -6,6 +6,17 @@
  * Fluid padding leaves room on smaller screens and for zoomed text.
  * Focus styles are inherited from the global accessibility rules.
  */
+.sheet.wide {
+  width: min(100%, 42rem);
+}
+.choice {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  font-size: 0.9rem;
+}
+.choice input {
+  width: auto;
+}
 .account {
   margin: 0 var(--lg) var(--xxl);
   padding: clamp(var(--xl), 8vh, 6rem) var(--lg);
