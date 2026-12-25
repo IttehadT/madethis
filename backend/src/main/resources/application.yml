@@ -1,0 +1,36 @@
+# Bind to loopback for host development. Only the private Compose network needs a wider bind.
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  port: 8081
+  forward-headers-strategy: none
+  tomcat:
+    connection-timeout: 5s
+    threads:
+      max: 32
+    max-connections: 128
+
+spring:
+  application:
+    name: platform
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+      data-source-properties:
+        connectTimeout: 3
+        socketTimeout: 10
+  flyway:
+    clean-disabled: true
+    validate-on-migrate: true
+
+# The database indicator opens a pooled connection. Readiness must fail if the database is down.
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health:
+    show-details: never
+    probes.enabled: true
+    group.readiness.include: readinessState,db
