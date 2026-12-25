@@ -238,7 +238,7 @@ Settings require a live owner grant. Password or linked-provider reauthenticatio
 - On release, revoke publication, stop mail and schedule cleanup of managed DNS and mail resources. A name that has never had an active mailbox can return to the pool only after confirmed cleanup and a 30-day hold. Never release a dormant account’s name based on inactivity.
 - **Permanently retire a released name that ever had an active mailbox.** Future correspondence or recovery links could otherwise reach a different person. Warn the owner before release or account deletion. Keep only the canonical name and retirement reason after cleanup. Do not keep personal addresses or message content in the retirement record. Temporary deactivation of forwarding by the current owner preserves ownership.
 
-**Release and suspension.** The owner confirms the canonical spelling and completes a password or linked-provider check in this browser within five minutes. `POST /api/v1/me/handle/release` accepts `{"handle":"samira-01","confirmed":true}`. A purely hosted release returns 204. A pending or applied DNS job requires verified removal and returns 202. During cleanup the claim stays attached and cannot serve a public page. A failed cleanup permits a fresh confirmed retry. A stale identity check returns 428, invalid confirmation returns 400 and conflicting state returns 409. On completion the same transaction starts independent 720-hour timers for the account and spelling. [The DNS lab](DNS.md) covers a lost response and the neutral hosted return. Mail activation adds permanent retirement in Phase 6.
+**Release and suspension.** The owner confirms the canonical spelling and completes a password or linked-provider check in this browser within five minutes. `POST /api/v1/me/handle/release` accepts `{"handle":"samira-01","confirmed":true}`. A purely hosted claim without a mailbox returns 204. A DNS job or attached mailbox requires cleanup and returns 202. During cleanup the claim stays attached and cannot serve a public page. A failed cleanup permits a fresh confirmed retry. A stale identity check returns 428, invalid confirmation returns 400 and conflicting state returns 409. On completion PostgreSQL starts a 720-hour cooldown for the account. Unused mail names enter a 720-hour hold. A confirmed or potentially successful rule creation permanently retires the name because its response could have been lost. [The DNS lab](DNS.md) covers a lost response and the neutral hosted return. [The mail lab](WEBMAIL.md) covers retirement and private copy deletion.
 
 Suspension requires a recent admin grant, confirmation and a supported reason. It hides the page immediately, keeps the name reserved and queues removal of any managed records. [V11](../backend/src/main/resources/db/migration/V11__handle_suspension_log.sql) retains minimal decisions for 90 days with daily pruning. Controlled restoration follows in Phase 8.
 
@@ -414,7 +414,10 @@ Use Flyway migrations with PostgreSQL constraints. Every mutable aggregate inclu
 | media | id, user_id, opaque key, MIME type, byte count, dimensions, created_at, status, owner FK, quota |
 | managed_dns_records | handle_id, record type/relative label, desired target, desired_revision, zone identity and provider id/observed values, status, unique managed record key |
 | email_aliases | handle_id unique, destination (private), destination provider ID, rule ID, desired/observed state, verification timestamp, revision, quota |
-| mail_messages | id, owner_id, alias_id, direction (IN/OUT), sender/recipient, subject and bounded private plain text, received/created_at, read_at, delivery/forwarding status, message ID/fingerprint, byte count, retention expiry, owner FK and unique inbound/idempotency key |
+| mail_messages | id, alias_id, folder, peer, reply_to, reference_id, subject, private text, omitted, created_at, read_at, delivery and generated UTF-8 bytes. The alias binds the owner and claim. |
+| mail_events | Worker UUID, alias, revision, deadline, separate storage and forwarding outcomes, temporary fingerprint and optional private copy ID |
+| outbound_mail, mail_attempts, mail_budget | 31-day reservation ledger with a request key per owner, separate provider attempts and a shared lock. Body lives only in the private copy. |
+| mail_feedback | Operator-imported verified outcomes by receipt ID. No browser or MCP write path. |
 | mail_suppressions | scoped recipient hash or safe normalized address, reason, expiry. Provider complaints/bounces and local blocks |
 | provider_jobs | type, resource ID, revision/idempotency key, desired action, state, attempts, next_attempt_at, lease expiry, sanitized error, unique operation key, due index |
 | usage_counters | counter key, time window/period, reserved count/bytes, unique key+window, atomic quota updates |
@@ -485,6 +488,8 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | POST /api/v1/me/email/destination | owner, recent auth | Begin destination verification |
 | PUT /api/v1/me/email | owner, confirmed | Activate/change verified forwarding destination |
 | DELETE /api/v1/me/email | owner, confirmed | Disable routing/send, enqueue safe removal |
+| POST /api/v1/me/email/simulate | local owner with recent auth | Confirm the local invitation |
+| POST /api/v1/me/email/sample | local owner | Receive a fixed synthetic example |
 | GET /api/v1/me/mail?folder=inbox | owner | Paginated own metadata. Use `folder=sent` for outgoing mail. |
 | GET /api/v1/me/mail/{id} | owner | Own safe text body, metadata and delivery/forwarding status |
 | PATCH /api/v1/me/mail/{id} | owner | Set read status |

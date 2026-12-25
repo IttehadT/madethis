@@ -36,6 +36,12 @@ class RouteWorker {
     @Scheduled(fixedDelay=60000)
     void refresh() {
         if (!routing.enabled()) return;
+        // update: Reclaim abandoned verification slots through the same verified removal path.
+        db.update("""
+                UPDATE platform.email_aliases SET state='DISABLING',operation='REMOVE',revision=revision+1,
+                    attempts=0,due=now() WHERE scope=? AND state IN ('VERIFYING','READY')
+                    AND started_at<now()-interval '24 hours'
+                """,routing.scope());
         int limit=0;
         try {
             var inventory=provider.list();
@@ -142,6 +148,12 @@ class RouteWorker {
         if (dest==null || !dest.verified()) throw new Problem("ROUTE_CONFLICT");
         if (rule==null) {
             if (inventory.rules().size()>=175) throw new Problem("ROUTE_CONFLICT");
+            // update: If creation succeeds but its reply is lost, this name may have received mail.
+            // Reserve it permanently before the external call. A later cleanup cannot erase that fact.
+            if (db.update("""
+                    UPDATE platform.handles SET mail_used=true WHERE id=? AND status='ACTIVE'
+                      AND EXISTS(SELECT 1 FROM platform.email_aliases WHERE handle_id=? AND revision=? AND lease=?)
+                    """,j.id(),j.id(),j.revision(),j.lease())!=1) throw new Problem("ROUTE_CONFLICT");
             provider.create(j.name(),marker);
         }
         var check=provider.list();

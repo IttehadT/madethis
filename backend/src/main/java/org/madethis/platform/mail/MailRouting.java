@@ -20,25 +20,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static org.madethis.platform.mail.Mailbox.Problem;
 
-@Service
+@Service // Spring constructs one service and wraps its transactional methods.
 class MailRouting {
     private final JdbcTemplate db;
     private final Mailbox mailbox;
     private final AccountSessions sessions;
     private final PublicIdentity site;
     private final RoutingProvider provider;
+    private final MailLifecycle lifecycle;
     private final UserMailSender sender;
     private final boolean local,enabled;
-    private final UUID scope;
+    private final UUID scope; // An installation identifier keeps test data out of a live zone.
 
     MailRouting(JdbcTemplate db,Mailbox mailbox,AccountSessions sessions,PublicIdentity site,
-                RoutingProvider provider,UserMailSender sender,Environment env) {
+                RoutingProvider provider,UserMailSender sender,MailLifecycle lifecycle,Environment env) {
         this.db=db;
         this.mailbox=mailbox;
         this.sessions=sessions;
         this.site=site;
         this.provider=provider;
         this.sender=sender;
+        this.lifecycle=lifecycle;
         local="local".equals(env.getProperty("APP_ENV"));
         enabled=local || "true".equals(env.getProperty("EMAIL_ROUTING_ENABLED"));
         String region = local ? "local" : env.getProperty("CF_ACCOUNT_ID")+"/"+env.getProperty("CF_ZONE_ID");
@@ -78,6 +80,8 @@ class MailRouting {
         var claim=checked(member);
         if (!enabled) throw new Problem("ROUTING_UNAVAILABLE");
         String to=MailAddress.external(raw,site.baseDomain());
+        // PostgreSQL's FOR UPDATE waits behind another reservation on this installation.
+        // A missing or stale inventory yields -1, so an outage cannot grant a slot.
         var cap=db.query("""
                 SELECT capacity FROM platform.routing_capacity WHERE scope=? AND inspected_at>now()-interval '5 minutes'
                 FOR UPDATE
@@ -85,12 +89,15 @@ class MailRouting {
         if (cap<0) throw new Problem("ROUTING_UNAVAILABLE");
         if (db.queryForObject("SELECT count(*) FROM platform.email_aliases WHERE state<>'DISABLED'",Integer.class)>=cap)
             throw new Problem("MAIL_CAPACITY");
+        // Keep invitations on their own daily allowance. Even abandoned attempts cost a slot.
         db.update("DELETE FROM platform.mail_verifications WHERE requested_at<now()-interval '24 hours'");
         if (db.queryForObject("SELECT count(*) FROM platform.mail_verifications WHERE owner_id=?",Integer.class,member.owner())>=3
                 || db.queryForObject("SELECT count(*) FROM platform.mail_verifications",Integer.class)>=100)
             throw new Problem("VERIFICATION_LIMIT");
         if (Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM platform.email_aliases WHERE lower(destination)=?)",
                 Boolean.class,to))) throw new Problem("ROUTE_CONFLICT");
+        // ON CONFLICT can reuse only this owner's disabled row. Increment its revision to
+        // invalidate old activation buttons, provider tasks and Worker resolutions.
         int writes=db.update("""
                 INSERT INTO platform.email_aliases(handle_id,owner_id,destination,scope,operation)
                 VALUES (?,?,?,?,'VERIFY') ON CONFLICT (handle_id) DO UPDATE
@@ -102,6 +109,7 @@ class MailRouting {
         db.update("INSERT INTO platform.mail_verifications(owner_id) VALUES (?)",member.owner());
     }
 
+    /** A matching revision and a verified destination are both necessary to activate. */
     @Transactional
     void decide(Member member,Confirmation input,boolean activate) {
         var claim=checked(member);
@@ -113,6 +121,7 @@ class MailRouting {
                 """,activate ? "ACTIVATING":"DISABLING",activate ? "ACTIVATE":"REMOVE",
                 claim.id(),scope,input.revision(),activate);
         if (count!=1) throw new Problem("ROUTE_CONFLICT");
+        if (!activate) lifecycle.cancel(claim.id()); // update: Re-enabling cannot revive old sends.
     }
 
     @Transactional
@@ -124,7 +133,7 @@ class MailRouting {
                 AND state='VERIFYING' AND destination_id IS NOT NULL FOR UPDATE
                 """,String.class,claim.id(),scope);
         if (ids.isEmpty()) throw new Problem("ROUTE_CONFLICT");
-        provider.simulate(ids.getFirst()); // Local SQL only. Live verification must happen at the provider.
+        provider.simulate(ids.getFirst()); // Use the stored provider ID. The browser cannot nominate another inbox. // Local SQL only. Live verification must happen at the provider.
         db.update("UPDATE platform.email_aliases SET due=now() WHERE handle_id=?",claim.id());
     }
 }

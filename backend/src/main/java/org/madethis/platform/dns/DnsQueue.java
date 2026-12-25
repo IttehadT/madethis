@@ -98,7 +98,8 @@ class DnsQueue {
         if (!external) {
             db.sql("DELETE FROM platform.dns_jobs WHERE handle_id=:id")
                     .param("id",work.handleId()).update(); // Return capacity only after verified absence.
-            if (work.action().equals("RELEASE") && (owner==null || !claims.finishRelease(owner,work.handle(),true)))
+            // update: MailLifecycle owns the last step when a mailbox remains attached.
+            if (work.action().equals("RELEASE") && !store.hasMailbox(work.handleId()) && (owner==null || !claims.finishRelease(owner,work.handle(),true)))
                 throw new IllegalStateException("Release state changed"); // Roll back deletion and keep quarantine.
             return;
         }

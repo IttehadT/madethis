@@ -73,3 +73,15 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** Does ACCEPTED mean delivered? No, the provider took responsibility. What does a complaint do? It suppresses the destination and pauses the sender. What if the app restarts during submission? Expired SUBMITTING work becomes UNCERTAIN.
 
 **Checked** — Nineteen backend checks, lint and a mobile Edge reply through the local relay passed. Real SMTP and provider feedback remain unverified.
+
+## 6.10 Retire a mail name
+
+[MailLifecycle](../backend/src/main/java/org/madethis/platform/mail/MailLifecycle.java) joins the existing release transaction. Imagine an owner turning off mail and releasing a previously activated name. The alias revision changes, queued sends are cancelled and a new Worker resolution fails immediately. Existing in-flight deliveries may finish. DNS and mail cleanup can finish in either order. Once both are clear the mailbox and private copies are deleted. [ClaimRepository](../backend/src/main/java/org/madethis/platform/claim/ClaimRepository.java) keeps the spelling as RETIRED, without the previous user or a deadline. The account can claim a different name after 720 hours. A name with only an expired, unactivated invitation receives a temporary hold. We conservatively record mail use before rule creation because a successful response can be lost.
+
+**Read the Java.** `@Transactional` lets Spring commit a group of database writes together. `Propagation.MANDATORY` requires an existing transaction. `FOR UPDATE` locks the selected row while deciding. `SKIP LOCKED` lets a worker skip a busy job. Throwing a runtime exception rolls back deletion and detachment together. The [release test](../backend/src/test/java/org/madethis/platform/mail/WebmailTest.java) checks the second account's actual 409 response and HANDLE_TAKEN code after advancing the cooldown. The first assertion looked for this code in an exception message. The HTTP test verifies what the user actually receives.
+
+**Troubleshooting.** A 429 can leave cleanup pending on screen even after it completes. Wait for Retry-After and refresh status. Never automatically repeat a release or send. The lab now paces the gateway login and separates request windows. Quoting the mailbox regex protects its braces during Nginx parsing. Enabling UTF-8 in the inbound Jakarta Mail session preserves Unicode subjects before truncation. Run the [operator checks](OPERATIONS.md#webmail-operator-checks) separately before using real providers.
+
+**Review.** Why wait for both cleanups? An old record or mailbox could still receive traffic. Does suspension detach the owner? No. Which deadline expires for a former mail name? Only the owner's cooldown.
+
+**Checked** — 108 backend checks with V1–V16, seven Node tests, three Angular tests, format, lint and production build passed. Six native browser tests and three gateway tests passed with three native-only gateway skips. The mobile mailbox lab passed through Angular and Nginx. No live delivery or remote publication.

@@ -1,11 +1,952 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Installation, account, handle and DNS API",
-    "version": "5.6.0",
+    "title": "Installation, account, handle, DNS and webmail API",
+    "version": "6.10.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/email": {
+      "get": {
+        "summary": "Read private forwarding and storage settings",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read private forwarding and storage settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      },
+      "put": {
+        "summary": "Confirm a verified destination",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Confirm a verified destination"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disable forwarding and cancel queued mail",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Disable forwarding and cancel queued mail"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/email/destination": {
+      "post": {
+        "summary": "Request verification with recent identity proof",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailDestination"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Request verification with recent identity proof"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/email/simulate": {
+      "post": {
+        "summary": "Confirm local invitation in the simulator",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Confirm local invitation in the simulator"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/email/sample": {
+      "post": {
+        "summary": "Receive a fixed local example",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Receive a fixed local example"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/mail": {
+      "get": {
+        "summary": "List private summaries",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inbox",
+                "sent"
+              ],
+              "default": "inbox"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List private summaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/mail/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Open one owned message",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open one owned message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update read status",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailRead"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Update read status"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Permanently delete the website copy",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailDelete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Permanently delete the website copy"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/mail/preview": {
+      "post": {
+        "summary": "Review one recipient and the server sender",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Review one recipient and the server sender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/mail/send": {
+      "post": {
+        "summary": "Reserve a confirmed one-to-one send",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Reserve a confirmed one-to-one send",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "description": "State or request key conflict"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Fresh identity check required"
+          },
+          "429": {
+            "description": "Limit reached"
+          },
+          "503": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/internal/mail/resolve": {
+      "post": {
+        "summary": "Resolve an exact envelope for 90 seconds",
+        "security": [
+          {
+            "mailWorker": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Event-Id",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Envelope-To",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Mail-Time",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "Unix milliseconds within 60 seconds"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resolve an exact envelope for 90 seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerRoute"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Worker credential or envelope rejected"
+          },
+          "409": {
+            "description": "Stale event"
+          },
+          "410": {
+            "description": "Inactive route"
+          },
+          "413": {
+            "description": "Mail too large"
+          }
+        }
+      }
+    },
+    "/internal/mail/inbound": {
+      "post": {
+        "summary": "Store bounded text or report a skipped copy",
+        "security": [
+          {
+            "mailWorker": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Event-Id",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Envelope-To",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Mail-Time",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "Unix milliseconds within 60 seconds"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Route-Revision",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "required": true
+          },
+          {
+            "name": "X-Envelope-From",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Oversize",
+            "in": "header",
+            "schema": {
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store bounded text or report a skipped copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Worker credential or envelope rejected"
+          },
+          "409": {
+            "description": "Stale event"
+          },
+          "410": {
+            "description": "Inactive route"
+          },
+          "413": {
+            "description": "Mail too large"
+          }
+        },
+        "requestBody": {
+          "description": "Raw MIME up to 2 MiB. Omit when X-Oversize is true.",
+          "content": {
+            "message/rfc822": {},
+            "application/octet-stream": {}
+          }
+        }
+      }
+    },
+    "/internal/mail/forward-status": {
+      "post": {
+        "summary": "Request one permit or report forwarding outcome",
+        "security": [
+          {
+            "mailWorker": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Event-Id",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Envelope-To",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Mail-Time",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "Unix milliseconds within 60 seconds"
+            },
+            "required": true
+          },
+          {
+            "name": "X-Route-Revision",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "required": true
+          },
+          {
+            "name": "X-Forward-State",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FORWARDING",
+                "FORWARDED",
+                "FORWARD_FAILED",
+                "UNCERTAIN"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request one permit or report forwarding outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Worker credential or envelope rejected"
+          },
+          "409": {
+            "description": "Stale event"
+          },
+          "410": {
+            "description": "Inactive route"
+          },
+          "413": {
+            "description": "Mail too large"
+          }
+        }
+      }
+    },
     "/api/v1/admin/handles/{id}/suspend": {
       "post": {
         "summary": "Suspend a claim as a recently verified administrator",
@@ -1171,6 +2112,7 @@
   },
   "components": {
     "securitySchemes": {
+      "mailWorker": { "type": "apiKey", "in": "header", "name": "X-Mail-Key" },
       "productionSession": {
         "type": "apiKey",
         "in": "cookie",
@@ -1240,6 +2182,383 @@
       }
     },
     "schemas": {
+      "MailSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sending": {
+            "type": "boolean"
+          },
+          "invited": {
+            "type": "boolean"
+          },
+          "mailUsed": {
+            "type": "boolean"
+          },
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "messages": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pruned": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "messages",
+              "bytes",
+              "pruned"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "state",
+          "destination",
+          "revision",
+          "simulated",
+          "enabled",
+          "sending",
+          "invited",
+          "mailUsed",
+          "usage"
+        ]
+      },
+      "MailConfirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "revision",
+          "confirmed"
+        ]
+      },
+      "MailDestination": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination"
+        ]
+      },
+      "MailRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "peer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "delivery": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "peer",
+          "subject",
+          "createdAt",
+          "readAt",
+          "delivery"
+        ]
+      },
+      "MailPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/MailRow"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ]
+      },
+      "PrivateMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "peer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "delivery": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "replyTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "omitted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "peer",
+          "subject",
+          "createdAt",
+          "readAt",
+          "delivery",
+          "folder",
+          "replyTo",
+          "body",
+          "omitted"
+        ]
+      },
+      "MailRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "read": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read"
+        ]
+      },
+      "MailDelete": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "confirmed"
+        ]
+      },
+      "MailDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "At most 65536 UTF-8 bytes of plain text"
+          },
+          "replyToMessage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ]
+      },
+      "MailReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "to",
+          "from",
+          "revision"
+        ]
+      },
+      "MailSend": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/MailDraft"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "draft",
+          "revision",
+          "confirmed",
+          "consent"
+        ]
+      },
+      "MailReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "WorkerRoute": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "destination",
+          "revision"
+        ]
+      },
+      "WorkerResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "storage": {
+            "type": "string"
+          },
+          "forwarding": {
+            "type": "string"
+          },
+          "permit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "storage",
+          "forwarding",
+          "permit"
+        ]
+      },
       "Suspension": {
         "type": "object",
         "additionalProperties": false,

@@ -56,7 +56,9 @@ class DnsStore {
     View view(UUID owner) {
         // Read the job and claim together. Never accept an owner or record ID from a query parameter.
         return db.sql("""
-                SELECT h.handle,h.revision,coalesce(j.action,'HOSTED') AS action,coalesce(j.state,'HOSTED') AS state,
+                SELECT h.handle,h.revision,coalesce(j.action,'HOSTED') AS action,CASE WHEN h.status='CLEANUP'
+                    AND EXISTS(SELECT 1 FROM platform.email_aliases a WHERE a.handle_id=h.id AND a.state='FAILED')
+                    THEN 'FAILED' ELSE coalesce(j.state,'HOSTED') END AS state,
                     j.target::text,coalesce(j.observed,'[]'::jsonb)::text AS observed,coalesce(j.attempts,0) AS attempts,
                     j.error FROM platform.handles h LEFT JOIN platform.dns_jobs j ON j.handle_id=h.id
                 WHERE h.user_id=:owner AND (j.scope IS NULL OR j.scope=:scope)
@@ -92,6 +94,11 @@ class DnsStore {
                 """).param("scope",scope).param("capacity",capacity).update();
     }
 
+    boolean hasMailbox(UUID id) {
+        return db.sql("SELECT EXISTS(SELECT 1 FROM platform.email_aliases WHERE handle_id=:id)")
+                .param("id",id).query(Boolean.class).single();
+    }
+
     boolean hasJob(UUID id) {
         return db.sql("SELECT EXISTS(SELECT 1 FROM platform.dns_jobs WHERE handle_id=:id)")
                 .param("id",id).query(Boolean.class).single(); // Caller already locked this claim.
@@ -102,7 +109,8 @@ class DnsStore {
         boolean suspend = action.equals("SUSPEND");
         boolean pending = hasJob(claim.id());
         if (pending) enqueue(claim,action,null,0); // Retain reservations and supersede earlier intent.
-        else if (!suspend || !claim.appliedMode().equals("HOSTED") || !claim.desiredMode().equals("HOSTED"))
+        // update: A hosted mailbox may still need provider cleanup after its last DNS job.
+        else if ((!suspend && !hasMailbox(claim.id())) || !claim.appliedMode().equals("HOSTED") || !claim.desiredMode().equals("HOSTED"))
             throw new DnsService.Refusal("RELEASE_UNAVAILABLE");
         db.sql("UPDATE platform.handles SET status=:status,revision=revision+:increment WHERE id=:id")
                 .param("status",suspend ? "SUSPENDED" : "CLEANUP").param("increment",pending ? 0 : 1)
@@ -128,6 +136,7 @@ class DnsStore {
     boolean failedCleanup(UUID id, String action) {
         return db.sql("""
                 SELECT EXISTS(SELECT 1 FROM platform.dns_jobs WHERE handle_id=:id AND action=:action AND state='FAILED')
+                    OR EXISTS(SELECT 1 FROM platform.email_aliases WHERE handle_id=:id AND state='FAILED')
                 """).param("id",id).param("action",action).query(Boolean.class).single();
     }
 

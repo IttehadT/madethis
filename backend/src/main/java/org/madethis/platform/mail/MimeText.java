@@ -22,7 +22,14 @@ final class MimeText {
     private boolean omitted;
     private int parts;
     private static final int MAX=65536;
-    private static final Session SESSION=Session.getInstance(new Properties()); // No transport credentials.
+    private static final Session SESSION=parserSession();
+
+    private static Session parserSession() {
+        // fix: Read raw UTF-8 headers as well as encoded words before trimming by Unicode code point.
+        var options=new Properties();
+        options.setProperty("mail.mime.allowutf8","true");
+        return Session.getInstance(options); // No transport credentials in the inbound parser.
+    }
 
     static Mailbox.Text parse(String sender,byte[] raw) {
         if (raw.length>2097152) throw new Mailbox.Problem("MAIL_TOO_LARGE");
@@ -32,8 +39,9 @@ final class MimeText {
         try {
             var mail=new MimeMessage(SESSION,new ByteArrayInputStream(raw));
             String subject=Objects.toString(mail.getSubject(),"(No subject)").replaceAll("[\\p{Cntrl}]"," ").strip();
-            if (subject.length()>200) {
-                subject=subject.substring(0,199)+"…";
+            if (subject.codePointCount(0,subject.length())>200) {
+                // fix: A supplementary character uses two Java chars. Cut only at a full character.
+                subject=subject.substring(0,subject.offsetByCodePoints(0,199))+"…";
                 reader.omitted=true;
             }
             String reply=null;
@@ -86,13 +94,14 @@ final class MimeText {
         byte[] bytes=value.getBytes(StandardCharsets.UTF_8);
         if (bytes.length<=MAX) return value;
         omitted=true;
-        int end=MAX;
+        int end=MAX; // First excluded byte. Walk backward across UTF-8 continuation bytes.
         while ((bytes[end]&0xc0)==0x80) end--; // Do not split a multibyte character.
         return new String(bytes,0,end,StandardCharsets.UTF_8);
     }
 
     static String fingerprint(Mailbox.Text value) {
-        if (value.referenceId()==null || value.omitted()) return null; // Preserve distinct messages when uncertain.
+        // fix: Two unparseable senders might be different people. Preserve uncertain deliveries.
+        if (value.referenceId()==null || value.omitted() || value.peer().equals("Unknown sender")) return null; // Preserve distinct messages when uncertain.
         try {
             String fields=String.join("\u0000",value.peer(),Objects.toString(value.replyTo(),""),value.referenceId(),
                     value.subject(),value.body());

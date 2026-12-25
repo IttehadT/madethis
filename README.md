@@ -1,6 +1,8 @@
 # madethis
 
-[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). Webmail, CV editing, PDF export, publishing and authenticated MCP tools remain planned.
+[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). CV editing, PDF export, publishing and authenticated MCP tools remain planned.
+
+**Try private webmail locally.** Claim a name and complete the security check in [account settings](http://127.0.0.1:4200/account/settings). Open the mailbox, verify a synthetic address, simulate verification, activate and receive a sample. Reply to the selected address and refresh Sent. The local relay only simulates acceptance. An activated email name retires permanently on release. Read the [webmail lab](docs/WEBMAIL.md), [commands](docs/BUILD.md#12-phase-6-webmail-lab) and [live provider gates](docs/OPERATIONS.md#webmail-operator-checks).
 
 **External DNS works in local simulation.** [Website settings](http://127.0.0.1:4200/account/settings) let the owner review and confirm a destination, watch provider progress and return to unpublished hosting. See the [DNS lab](docs/DNS.md) for scope and recovery. Live DNS changes are disabled.
 

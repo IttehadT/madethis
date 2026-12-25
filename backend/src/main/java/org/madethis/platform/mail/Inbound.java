@@ -36,9 +36,10 @@ class Inbound {
     }
 
     private Active active(String recipient) {
-        String key=recipient.split("@",2)[0];
+        String key=recipient.split("@",2)[0]; // Only the part before the first @ can be a handle.
         if (!routing.enabled() || HandlePolicy.normalize(key).filter(key::equals).isEmpty()
                 || !routing.address(key).equals(recipient)) throw new Problem("INACTIVE");
+        // The alias lock also serializes two Workers processing the same recipient.
         var rows=db.query("""
                 SELECT a.handle_id,a.revision,a.destination FROM platform.email_aliases a
                 JOIN platform.handles h ON a.handle_id=h.id JOIN platform.users u ON u.id=a.owner_id
@@ -50,6 +51,7 @@ class Inbound {
         return rows.getFirst();
     }
 
+    /** A retry renews the original short binding without following a destination change. */
     @Transactional
     Route resolve(UUID event,String recipient) {
         var active=active(recipient);
@@ -72,6 +74,7 @@ class Inbound {
         return rows.getFirst();
     }
 
+    /** Once storage is decided, retrying this event returns the same outcome without another insert. */
     @Transactional
     Result receive(UUID event,String recipient,long revision,String sender,byte[] raw,boolean oversize) {
         var active=active(recipient);
@@ -90,12 +93,14 @@ class Inbound {
                 return new Result("DUPLICATE","WAITING",false);
             }
         }
+        // Optional.empty() represents a skipped copy. Forwarding still has its own decision.
         var copy=oversize ? Optional.<UUID>empty() : mailbox.save(active.alias(),"inbox",text);
         String outcome=oversize ? "OVERSIZE" : copy.isPresent() ? "STORED" : "FULL";
         db.update("UPDATE platform.mail_events SET storage=?,message_id=?,fingerprint=? WHERE id=?",outcome,copy.orElse(null),fingerprint,event);
         return new Result(outcome,"WAITING",false);
     }
 
+    /** A true permit is valid for a single immediate call to message.forward. */
     @Transactional
     Result status(UUID event,String recipient,long revision,String action) {
         var active=active(recipient);

@@ -53,7 +53,7 @@ class Mailbox {
                 FROM platform.mail_messages m JOIN platform.email_aliases a ON a.handle_id=m.alias_id
                 JOIN platform.handles h ON h.id=a.handle_id JOIN platform.users u ON u.id=h.user_id
                 WHERE m.id=:id AND a.owner_id=:owner AND h.status='ACTIVE' AND u.status='ACTIVE'
-                  AND m.created_at>now()-interval '90 days'
+                  AND u.email_verified_at IS NOT NULL AND m.created_at>now()-interval '90 days'
                 """).param("id",id).param("owner",owner).query(Message.class).optional()
                 .orElseThrow(() -> new Problem("MAIL_NOT_FOUND"));
     }

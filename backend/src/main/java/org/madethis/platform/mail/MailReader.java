@@ -40,12 +40,16 @@ class MailReader {
     Page list(Member user,String folder,int page,int size) {
         if (!Set.of("inbox","sent").contains(folder) || page<0 || page>99 || size<1 || size>100)
             throw new Mailbox.Problem("INVALID_PAGE");
-        var claim=mailbox.claim(user.owner(),false);
+        var claim=mailbox.claim(user.owner(),false); // Reject a suspended or unverified owner.
+        // Recheck the claim in the list query too. Release could have committed between statements.
         var rows=db.sql("""
                 SELECT id,peer,subject,created_at,read_at,delivery FROM platform.mail_messages
                 WHERE alias_id=:id AND folder=:folder AND created_at>now()-interval '90 days'
+                  AND EXISTS(SELECT 1 FROM platform.handles h JOIN platform.users u ON u.id=h.user_id
+                    WHERE h.id=:id AND h.user_id=:owner AND h.status='ACTIVE' AND u.status='ACTIVE'
+                      AND u.email_verified_at IS NOT NULL)
                 ORDER BY created_at DESC,id DESC LIMIT :take OFFSET :skip
-                """).param("id",claim.id()).param("folder",folder).param("take",size+1)
+                """).param("id",claim.id()).param("owner",user.owner()).param("folder",folder).param("take",size+1)
                 .param("skip",page*size).query(Row.class).list();
         boolean more=rows.size()>size; // A 21st row means another page exists.
         return new Page(more ? rows.subList(0,size) : rows,more);

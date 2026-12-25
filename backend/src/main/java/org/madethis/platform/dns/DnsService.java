@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional; // Roll back al
 
 @Service
 public class DnsService {
+    private final org.madethis.platform.mail.MailLifecycle mail; // update: Website and mail share the registry.
     private final DnsStore store;
     private final AccountSessions sessions;
     private final PublicIdentity site;
@@ -27,7 +28,8 @@ public class DnsService {
     private final org.madethis.platform.claim.ClaimRepository claims;
 
     DnsService(DnsStore store, AccountSessions sessions, PublicIdentity site,
-               org.madethis.platform.claim.ClaimRepository claims) {
+               org.madethis.platform.claim.ClaimRepository claims, org.madethis.platform.mail.MailLifecycle mail) {
+        this.mail=mail;
         this.claims = claims;
         this.store = store;
         this.sessions = sessions;
@@ -90,7 +92,7 @@ public class DnsService {
         return new Intent(member, claim.id(), claim.revision(), choice, preview);
     }
 
-    /** update: Purely hosted claims finish immediately. A provider job always requires a verified withdrawal. */
+    /** update: Only claims without provider work or a mailbox can detach immediately. */
     @Transactional
     Receipt release(Member member, String expected, boolean confirmed) {
         if (!sessions.lockAndCheck(member)) throw new Refusal("REAUTH_REQUIRED");
@@ -100,6 +102,7 @@ public class DnsService {
         boolean retry = claim.status().equals("CLEANUP") && store.failedCleanup(claim.id(),"RELEASE");
         if (!claim.handle().equals(expected) || (!claim.status().equals("ACTIVE") && !retry))
             throw new Refusal("RELEASE_UNAVAILABLE");
+        mail.withdraw(claim.id()); // Deny new delivery before detaching any ownership.
         if (claims.finishRelease(member.owner(),expected,false)) return null; // No provider record or job.
         store.withdraw(claim,"RELEASE");
         return new Receipt(claim.revision()+1,"PENDING"); // Ownership stays attached until verified absence.
@@ -114,8 +117,9 @@ public class DnsService {
         if (!input.confirmed() || input.reason()==null || !List.of("ABUSE","PHISHING","SPAM").contains(input.reason()))
             throw new Refusal("CONFIRMATION_REQUIRED");
         var claim = store.moderation(actor.owner(),id,input.reason()); // Check role before looking up the target.
+        boolean withdrawing=mail.withdraw(id);
         store.withdraw(claim,"SUSPEND");
-        return store.hasJob(id) ? new Receipt(claim.revision()+1,"PENDING") : null;
+        return withdrawing || store.hasJob(id) ? new Receipt(claim.revision()+1,"PENDING") : null;
     }
 
     /** One owner transaction covers the active grant, handle, scarce capacity and job. */

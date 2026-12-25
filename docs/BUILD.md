@@ -8,6 +8,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | Rebuild or run tests | [Tools](#2-select-local-tools), [Java and PostgreSQL](#3-database-and-backend), [Angular](#4-angular-and-browser-checks) |
 | Search, claim and release a name | [Phase 2 lab](#10-phase-2-handles-lab) and [wildcard routing](#native-wildcard-check) |
 | Set up external hosting in simulation | [Phase 5 DNS lab](#11-phase-5-dns-lab) and [recovery lessons](DNS.md) |
+| Try the private Inbox and local relay | [Webmail commands](#12-phase-6-webmail-lab) and [walkthrough](WEBMAIL.md) |
 | Test account email without a provider | [Account mail checks](#account-mail-checks) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
 | Review changes and commits | [Git practice](#6-git-practice) |
@@ -783,6 +784,8 @@ Set-Location ..
 
 ## 12. Phase 6 webmail lab
 
+Open the [local dashboard](http://127.0.0.1:4200/account/settings) after signing in with a verified test account. Claim a name, confirm your identity and open Webmail. Use a unique address at `example.org`, simulate verification and confirm activation. Request a sample, select Reply, choose the team address, type a short message, review, confirm consent and send. Refresh Sent after the local relay tick. Only use a disposable name when practicing release. A previously activated mail name can never be reclaimed. The account waits 30 days before another claim.
+
 Read [the lessons](WEBMAIL.md). From the root, use sections 2 and 3 and the disposable PostgreSQL instance. Check each result for zero failures and review the working diff and untracked files before staging. The Git commands record local history. Stop for unrelated changes and never replay existing commits. These steps do not push or enable providers.
 
 ### Checkpoint 6.1
@@ -916,9 +919,8 @@ See [checkpoint 6.6](WEBMAIL.md#66-read-private-messages) for the expected outco
 
 ```powershell
 Set-Location backend
-.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" package
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
 Set-Location ..
-# Restart the local backend with the new package. Keep the Angular server running.
 Set-Location frontend
 .\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
 npm.cmd run lint
@@ -965,8 +967,9 @@ See [checkpoint 6.8](WEBMAIL.md#68-reserve-a-send) for the expected outcome and 
 
 ```powershell
 Set-Location backend
-.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" package
 Set-Location ..
+# Restart the local backend with the new package. Keep the Angular server running.
 Set-Location frontend
 .\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
 npm.cmd run lint
@@ -986,3 +989,67 @@ git status --short --branch
 ```
 
 See [checkpoint 6.9](WEBMAIL.md#69-reconcile-relay-outcomes) for the expected outcome and recovery notes.
+
+### Checkpoint 6.10
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+# Restart Spring with this JAR as in section 3. Leave Angular running on 4200.
+node --test --test-isolation=none infra/scripts/local.test.mjs infra/email-worker/worker.test.mjs
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/mail e2e/webmail.lab.ts playwright.config.ts
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run test:ci
+npm.cmd run build
+$env:EDGE_BROWSER = 'true'
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+npm.cmd run e2e
+# Give the signup and mail exercise its own rate window.
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+$env:MAIL_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:MAIL_LAB
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features frontend/e2e/webmail.lab.ts infra/nginx.conf.template README.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: revoke mail on withdrawal and permanently retire activated names"
+git status --short --branch
+```
+
+See [checkpoint 6.10](WEBMAIL.md#610-retire-a-mail-name) for the expected outcome and recovery notes.
+
+### Gateway and recovery
+
+Use only a local installation with synthetic data. Start the [native gateway](#native-wildcard-check) using its first code block. Skip its separate handles exercise for this check. Start from the root with section 2 tools. The Playwright test reads synthetic verification links directly through the loopback helper, independently of Nginx. Stop that gateway using the final block of the same section.
+
+```powershell
+Set-Location frontend
+$env:TEST_GATEWAY = 'true'
+$env:EDGE_BROWSER = 'true'
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+npm.cmd run e2e
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+$env:MAIL_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:TEST_GATEWAY, Env:MAIL_LAB
+Set-Location ..
+```
+
+Expect three gateway checks and three intentional native-only skips in the standard suite. The additional webmail exercise passes through the gateway with browser cookies and CSRF. If session setup fails, check for HTTP 429 without printing cookies. Wait for the server's indicated delay before another run. The full suite and mailbox signup share request and verification budgets. Leave limits in place.
+
+```powershell
+curl.exe -sS -D - -o NUL http://127.0.0.1:4200/api/v1/auth/csrf | Select-String 'HTTP/|Retry-After'
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,CloudflareRoutingTest,FoundationTest,DnsFlowTest" test
+Set-Location ..
+```
+
+The focused tests simulate provider outages and pending cleanup. The [operator guide](OPERATIONS.md#webmail-operator-checks) lists credentials and trials still required. No SMTP submission, DNS change or deployment is part of this lab.

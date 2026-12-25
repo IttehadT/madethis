@@ -7,12 +7,32 @@
  * A small viewport catches accidental layout overflow on a phone.
  * Run separately from other signup labs to respect the account mail budget.
  */
+import { setTimeout as delay } from 'node:timers/promises'; // Pace the full lab across quota windows.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { link } from './local-inbox';
 
 test('verify forwarding and manage a private mailbox', async ({ page, request }) => {
-  test.setTimeout(80000);
+  test.setTimeout(155000);
+  // fix: A complete signup, mailbox tour and release can exceed the private request budget.
+  // Pause before starting another operation, never replay a mutation that already reached Spring.
+  let windowStart = Math.floor(Date.now() / 60000);
+  let used = 0;
+  let nextAuth = 0; // The gateway permits one sustained auth request per second.
+  await page.route('**/api/v1/**', async (route) => {
+    const now = Math.floor(Date.now() / 60000);
+    if (now !== windowStart) {
+      used = 0;
+      windowStart = now;
+    }
+    used++;
+    if (process.env['TEST_GATEWAY'] === 'true' && route.request().url().includes('/api/v1/auth/')) {
+      const slot = Math.max(nextAuth, Date.now());
+      nextAuth = slot + 1050;
+      await delay(Math.max(0, slot - Date.now()));
+    }
+    await route.continue();
+  });
   const name = 'mail-' + randomUUID().slice(0, 8);
   const passphrase = 'a disposable local passphrase';
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,7 +96,19 @@ test('verify forwarding and manage a private mailbox', async ({ page, request })
   await button('Confirm delete').click();
   await expect(page.getByText('No messages in this folder.')).toBeVisible();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
+  if (used >= 40) await delay(60500 - (Date.now() % 60000));
   await button('Disable forwarding').click();
   await button('Confirm disable').click();
   await expect(button('Verify destination')).toBeVisible({ timeout: 15000 });
+
+  // Even disabled mail leaves a permanent reservation after release.
+  await button('Release name').click();
+  await expect(page.getByText(/Mail names are permanently retired/)).toBeVisible();
+  await page.getByLabel('Type ' + name + ' to confirm').fill(name);
+  await button('Confirm release').click();
+  await expect(page.getByText(/Name released/)).toBeVisible({ timeout: 15000 });
+  await page.goto('/');
+  await page.getByRole('textbox').fill(name);
+  await button('Search').click();
+  await expect(page.locator('#hint')).toContainText('is unavailable');
 });

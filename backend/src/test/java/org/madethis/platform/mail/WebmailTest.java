@@ -55,6 +55,7 @@ class WebmailTest extends PostgresIntegrationTest {
         db.update("DELETE FROM platform.mail_suppressions WHERE recipient_hash=?",Outbox.hash(destination));
         db.update("DELETE FROM platform.outbound_mail WHERE alias_id=?",alias);
         db.update("DELETE FROM platform.local_routes WHERE address IN (?,?)",address,destination);
+        db.update("DELETE FROM platform.handle_suspensions WHERE handle_id=?",alias);
         db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",alias);
         db.update("DELETE FROM platform.email_aliases WHERE handle_id=?",alias);
         db.update("DELETE FROM platform.handles WHERE id=?",alias);
@@ -416,5 +417,114 @@ class WebmailTest extends PostgresIntegrationTest {
         delivery.process(letter->UserMailSender.Outcome.REJECTED);
         assertThat(reader.open(account,refused).delivery()).isEqualTo("REJECTED");
         assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Again"))).hasMessage("SEND_BLOCKED");
+    }
+
+    @Autowired MailLifecycle lifecycle;
+    @Autowired org.madethis.platform.claim.ClaimService claims;
+
+    private void withdraw(Member actor,boolean suspend) throws Exception {
+        String host="profiles.test:8080";
+        String endpoint=suspend ? "/api/v1/admin/handles/"+alias+"/suspend" : "/api/v1/me/handle/release";
+        var auth=org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(actor,null,List.of());
+        mvc.perform(post(endpoint).with(authentication(auth)).with(csrf().asHeader()).header("Host",host)
+                .header("Origin","http://"+host).contentType("application/json")
+                .content(suspend ? "{\"confirmed\":true,\"reason\":\"SPAM\"}" :
+                        "{\"confirmed\":true,\"handle\":\""+handle+"\"}")).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void releaseWaitsForVerifiedCleanupAndRetiresMailEvenBeyondTheHold() throws Exception {
+        activate();
+        var id=outbox.queue(account,UUID.randomUUID(),request("Must stop")).id();
+        withdraw(account,false);
+        assertThat(db.queryForObject("SELECT state FROM platform.outbound_mail WHERE id=?",String.class,id)).isEqualTo("CANCELLED");
+        assertThatThrownBy(()->inbound.resolve(UUID.randomUUID(),address)).hasMessage("INACTIVE");
+        assertThatThrownBy(()->reader.open(account,id)).hasMessage("MAIL_NOT_FOUND");
+        lifecycle.finishOne();
+        assertThat(claims.dashboard(account.owner()).status()).isEqualTo("CLEANUP");
+        db.update("UPDATE platform.email_aliases SET operation=NULL,state='FAILED' WHERE handle_id=?",alias);
+        withdraw(account,false); // A retry still needs the exact handle and fresh owner proof.
+        routes.runOne();
+        lifecycle.finishOne();
+        assertThat(provider.list().rules()).isEmpty();
+        assertThat(claims.dashboard(account.owner()).claimAfter()).isNotNull();
+        assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,alias)).isEqualTo("RETIRED");
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.mail_messages WHERE alias_id=?",Integer.class,alias)).isZero();
+        // Advance both possible clocks. Only temporary holds have a deadline.
+        db.update("UPDATE platform.users SET claim_after=now()-interval '1 day' WHERE id=?",account.owner());
+        db.update("UPDATE platform.handles SET hold_until=now()-interval '1 day' WHERE id=? AND status='HELD'",alias);
+        var next=member();
+        assertThat(claims.search(handle).available()).isFalse();
+        // fix: ClaimService keeps its error code in a field. Assert the public HTTP contract.
+        var auth=org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(next,null,List.of());
+        mvc.perform(post("/api/v1/handles").with(authentication(auth)).with(csrf().asHeader())
+                .header("Host","profiles.test:8080").header("Origin","http://profiles.test:8080")
+                .contentType("application/json").content("{\"handle\":\""+handle+"\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("HANDLE_TAKEN"));
+    }
+
+    @Test
+    void suspensionRetainsOwnershipButRevokesRouteAndQueue() throws Exception {
+        activate();
+        var id=outbox.queue(account,UUID.randomUUID(),request("Stop")).id();
+        var admin=member();
+        db.update("INSERT INTO platform.user_roles(user_id,role) VALUES (?,'ADMIN')",admin.owner());
+        withdraw(admin,true);
+        assertThatThrownBy(()->inbound.resolve(UUID.randomUUID(),address)).hasMessage("INACTIVE");
+        assertThat(db.queryForObject("SELECT state FROM platform.outbound_mail WHERE id=?",String.class,id)).isEqualTo("CANCELLED");
+        routes.runOne();
+        lifecycle.finishOne();
+        assertThat(claims.dashboard(account.owner()).status()).isEqualTo("SUSPENDED");
+        assertThat(provider.list().rules()).isEmpty();
+    }
+
+    @Test
+    void abandonedVerificationExpiresWithoutRetiringAnUnusedName() throws Exception {
+        routes.refresh();
+        routing.begin(account,destination);
+        routes.runOne();
+        db.update("UPDATE platform.email_aliases SET started_at=now()-interval '25 hours' WHERE handle_id=?",alias);
+        routes.refresh();
+        routes.runOne();
+        assertThat(routing.state(account).state()).isEqualTo("DISABLED");
+        withdraw(account,false);
+        lifecycle.finishOne();
+        assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,alias)).isEqualTo("HELD");
+    }
+
+    @Test
+    void globalLimitsCountOtherSendersAndRetryAttemptsSeparately() {
+        activate();
+        // Arrange unrelated senders without filling this user's mailbox.
+        db.update("""
+                INSERT INTO platform.outbound_mail(id,owner_id,alias_id,revision,request_key,payload_hash,recipient_hash,created_at,state)
+                SELECT gen_random_uuid(),gen_random_uuid(),?,2,gen_random_uuid(),'test','test',now(),'CANCELLED'
+                FROM generate_series(1,80)
+                """,alias);
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Global day"))).hasMessage("SEND_LIMIT");
+        db.update("UPDATE platform.outbound_mail SET created_at=now()-interval '2 days' WHERE alias_id=?",alias);
+        db.update("""
+                INSERT INTO platform.outbound_mail(id,owner_id,alias_id,revision,request_key,payload_hash,recipient_hash,created_at,state)
+                SELECT gen_random_uuid(),gen_random_uuid(),?,2,gen_random_uuid(),'test','test',now()-interval '3 days','CANCELLED'
+                FROM generate_series(1,2320)
+                """,alias);
+        assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Global month"))).hasMessage("SEND_LIMIT");
+        db.update("DELETE FROM platform.outbound_mail WHERE alias_id=?",alias);
+        var id=outbox.queue(account,UUID.randomUUID(),request("Wait for quota")).id();
+        db.update("INSERT INTO platform.mail_attempts SELECT ?,now() FROM generate_series(1,80)",id);
+        delivery.process(letter->{throw new AssertionError("No provider allowance");});
+        assertThat(reader.open(account,id).delivery()).isEqualTo("QUEUED");
+    }
+
+    @Test
+    void uncertainSenderAndLongUnicodeSubjectPreserveDistinctDeliveries() {
+        String raw="Message-ID: <a@example.org>\r\nSubject: short\r\n\r\nHi";
+        var missing=MimeText.parse("unknown",raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(MimeText.fingerprint(missing)).isNull();
+        var subject="a".repeat(198)+"😀"+"tail";
+        var mime=raw.replace("short",subject);
+        var message=MimeText.parse(destination,mime.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(message.subject()).endsWith("😀…");
+        assertThat(message.omitted()).isTrue();
     }
 }

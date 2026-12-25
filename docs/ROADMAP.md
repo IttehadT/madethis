@@ -79,7 +79,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **6.7** Build Compose and Reply with clear recipient confirmation. Derive sender identity on the server. Reject spoofed headers, bulk recipients and unsupported attachments. [Lesson](WEBMAIL.md#67-review-a-recipient).
 - [x] **6.8** Queue outbound mail with idempotency, consent, suppression and atomic daily and monthly limits. Verify one deliberate send incurs one charge against the quota. [Lesson](WEBMAIL.md#68-reserve-a-send).
 - [x] **6.9** Add the local relay and gated OCI SMTP adapter with TLS. Test rejection, cancellation, transient failure, uncertain acceptance, bounce and complaint handling. Never automatically resend after ambiguous acceptance. [Lesson](WEBMAIL.md#69-reconcile-relay-outcomes).
-- [ ] **6.10** Disable aliases and cancel pending sends immediately on suspension or release. Reconcile provider cleanup, permanently retire previously activated mail names on release and test attempted reuse beyond the normal hold period.
+- [x] **6.10** Disable aliases and cancel pending sends immediately on suspension or release. Reconcile provider cleanup, permanently retire previously activated mail names on release and test attempted reuse beyond the normal hold period. [Lesson](WEBMAIL.md#610-retire-a-mail-name).
 
 **Demo** — Receive and forward a synthetic message, reply through the test relay, check another account cannot read it, then release the name and verify permanent retirement.
 

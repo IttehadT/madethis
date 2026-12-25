@@ -16,11 +16,19 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 
 /**
  * Spring scans this package and its children for controllers and configuration.
- * The service has no login yet, so it must never create or print a default password.
+ * update: Account sessions handle login. Spring must never create or print a fallback password.
  */
 // An annotation supplies instructions to Spring. .class means the type itself.
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class PlatformApplication { // public lets the JVM access this class outside its package. The braces hold its members.
+    // update: DNS and mail share Spring's timers. Disabling DNS alone must leave mail cleanup running.
+    // A static nested class can be constructed without an instance of PlatformApplication.
+    @org.springframework.context.annotation.Configuration(proxyBeanMethods=false)
+    @org.springframework.scheduling.annotation.EnableScheduling
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+            name="PLATFORM_SCHEDULE",havingValue="true",matchIfMissing=true)
+    static class BackgroundWork {} // The integration tests call the same jobs directly instead of waiting.
+
     // static means no object is needed. void returns no value. String[] holds command arguments.
     public static void main(String[] args) {
         // Call run on the SpringApplication class with our starting type and arguments.

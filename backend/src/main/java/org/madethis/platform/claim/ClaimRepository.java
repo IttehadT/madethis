@@ -85,7 +85,7 @@ public class ClaimRepository {
     }
 
     /**
-     * update: Begin both deadlines only after confirmed cleanup or a purely hosted release.
+     * update: Start the account cooldown after cleanup. A former mail name never expires.
      * An outstanding job always blocks detachment, including a partially applied external change.
      */
     public boolean finishRelease(UUID owner, String key, boolean cleanup) {
@@ -93,14 +93,16 @@ public class ClaimRepository {
         // The identity lock is already held. The owner and expected name must still match at write time.
         return db.sql("""
                 WITH released AS (
-                    UPDATE platform.handles SET user_id=NULL, status='HELD', revision=revision+1,
-                        hold_until=statement_timestamp()+interval '720 hours'
+                    UPDATE platform.handles SET user_id=NULL, revision=revision+1,
+                        status=CASE WHEN mail_used THEN 'RETIRED' ELSE 'HELD' END,
+                        hold_until=CASE WHEN NOT mail_used THEN statement_timestamp()+interval '720 hours' END
                     WHERE user_id=:owner AND handle=:key AND status=:expected
                         AND NOT EXISTS (SELECT 1 FROM platform.dns_jobs j WHERE j.handle_id=handles.id)
+                        AND NOT EXISTS (SELECT 1 FROM platform.email_aliases a WHERE a.handle_id=handles.id)
                         AND desired_mode='HOSTED' AND applied_mode='HOSTED'
-                    RETURNING hold_until
+                    RETURNING statement_timestamp()+interval '720 hours' AS claim_after
                 )
-                UPDATE platform.users SET claim_after=released.hold_until FROM released WHERE id=:owner
+                UPDATE platform.users SET claim_after=released.claim_after FROM released WHERE id=:owner
                 """).param("owner", owner).param("key", key)
                 .param("expected",cleanup ? "CLEANUP" : "ACTIVE").update() == 1; // Require the correct transition.
     }

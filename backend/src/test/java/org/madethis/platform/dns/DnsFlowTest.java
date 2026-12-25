@@ -60,6 +60,7 @@ class DnsFlowTest extends PostgresIntegrationTest {
             db.update("DELETE FROM platform.simulated_dns WHERE marker=?",DnsWorker.MARK+id); // Independent provider rows.
             db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",id); // Respect foreign key order.
             db.update("DELETE FROM platform.handle_suspensions WHERE handle_id=?",id); // Scope audit cleanup to this test.
+            db.update("DELETE FROM platform.email_aliases WHERE handle_id=?",id);
             db.update("DELETE FROM platform.handles WHERE id=?",id);
         }
         for (Member owner : owners) db.update("DELETE FROM platform.users WHERE id=?",owner.owner());
@@ -403,5 +404,25 @@ class DnsFlowTest extends PostgresIntegrationTest {
             db.update("DELETE FROM platform.simulated_dns WHERE marker='system' AND name=? AND scope=?",
                     origin.name(),store.scope());
         }
+    }
+
+    @Test
+    void completingDnsAloneCannotReleaseAMailIdentity() {
+        var owner=member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        worker.runOne(); // Arrange an externally routed site and a retained mailbox.
+        var claim=store.owned(owner.owner(),false);
+        db.update("UPDATE platform.handles SET mail_used=true WHERE id=?",claim.id());
+        db.update("""
+                INSERT INTO platform.email_aliases(handle_id,owner_id,scope,state)
+                VALUES (?,?,gen_random_uuid(),'DISABLED')
+                """,claim.id(),owner.owner());
+        recent(owner);
+        dns.release(owner,claim.handle(),true);
+        worker.runOne();
+        assertThat(simulator.list()).isEmpty(); // DNS work has committed independently.
+        assertThat(store.hasJob(claim.id())).isFalse();
+        assertThat(store.owned(owner.owner(),false).status()).isEqualTo("CLEANUP");
+        assertThat(claims.search(claim.handle()).available()).isFalse();
     }
 }

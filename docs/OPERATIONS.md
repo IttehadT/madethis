@@ -256,7 +256,7 @@ Create least-privilege API tokens scoped to zone with required DNS and routing p
 
 #### External DNS operator checks
 
-Local mode always uses [the simulator](../backend/src/main/java/org/madethis/platform/dns/LocalDnsProvider.java) with an independent [V10 table](../backend/src/main/resources/db/migration/V10__local_dns_simulator.sql). The two-second worker starts with Spring. It refreshes inventory every minute, verifies accepted changes again after ten seconds and checks stable records every fifteen minutes. A test harness can set `DNS_SCHEDULE=false` to advance the queue by hand. Leave the timer on in a normal installation.
+Local mode always uses [the simulator](../backend/src/main/java/org/madethis/platform/dns/LocalDnsProvider.java) with an independent [V10 table](../backend/src/main/resources/db/migration/V10__local_dns_simulator.sql). The two-second worker starts with Spring. It refreshes inventory every minute, verifies accepted changes again after ten seconds and checks stable records every fifteen minutes. A test harness sets `PLATFORM_SCHEDULE=false` to drive DNS and mail jobs manually. `DNS_SCHEDULE=false` affects DNS alone. Leave both timers on in a normal installation.
 
 **Production remains disabled pending the owner's live checks in Phase 8.** Keep registration closed throughout the canary.
 

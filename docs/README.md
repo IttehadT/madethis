@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 6 in progress.** Next is 6.10. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
+**Phase 6 complete locally.** Pause for owner review before Phase 7.1. See the [webmail lessons](WEBMAIL.md) and [commands](BUILD.md#12-phase-6-webmail-lab). No live email integration.
 
 ## Where to look
 
@@ -26,7 +26,7 @@ Follow the rows in order. The task IDs stay stable even when the sequence change
 | [1 · Identity](ROADMAP.md#phase-1-identity) | Sign in, recover access and manage sessions | [Authentication](PROJECT.md#3-identity-authentication-and-privacy) |
 | [2 · Handles](ROADMAP.md#phase-2-handles-and-hosted-routing) | Claim one name even under simultaneous requests | [Handle rules](PROJECT.md#41-handle-rules) |
 | [5 · DNS](ROADMAP.md#phase-5-external-dns) | Connect an external site and switch back | [External mode](PROJECT.md#43-external-mode) |
-| [6 · Webmail](ROADMAP.md#phase-6-webmail) | Receive, forward and reply from the owned alias | [Email](PROJECT.md#7-email) |
+| [6 · Webmail](ROADMAP.md#phase-6-webmail) | Receive, forward and reply from the owned alias | [Email](PROJECT.md#7-email) and [ten webmail lessons](WEBMAIL.md) |
 | [7 · MCP](ROADMAP.md#phase-7-authenticated-mcp) | Authorize a client, claim a handle and confirm a DNS request | [MCP server](PROJECT.md#10-mcp-server) |
 | [8.1–8.5 · Operations](ROADMAP.md#phase-8-operational-preparation) | Moderate abuse, export an account and restore a backup | [Operational requirements](PROJECT.md#11-capacity-privacy-moderation-and-observability) |
 | [3 · CV editor](ROADMAP.md#phase-3-private-cv-editor) | Edit privately, connect CV tools, switch themes and print a PDF | [CV model and form](PROJECT.md#5-cv-data-form-and-public-rendering) |
@@ -83,6 +83,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 6.7 | [Review a recipient](WEBMAIL.md#67-review-a-recipient). Fourteen focused backend checks passed. Lint and Angular build passed after fixing the event name. | Next is 6.8. |
 | 2026-12-25 | 6.8 | [Reserve a send](WEBMAIL.md#68-reserve-a-send). Sixteen focused backend checks, lint and build passed. Concurrent retries charged once. Consent, deletion, suppression and monthly limits were exercised. | Next is 6.9. |
 | 2026-12-25 | 6.9 | [Reconcile relay outcomes](WEBMAIL.md#69-reconcile-relay-outcomes). Nineteen backend checks, lint and a mobile Edge reply through the local relay passed. Real SMTP and provider feedback remain unverified. | Next is 6.10. |
+| 2026-12-26 | 6.10 | [Retire a mail name](WEBMAIL.md#610-retire-a-mail-name). 108 backend checks with V1–V16, seven Node tests, three Angular tests, format, lint and production build passed. Six native browser tests and three gateway tests passed with three native-only gateway skips. The mobile mailbox lab passed through Angular and Nginx. No live delivery or remote publication. | Owner review. |
 
 ## Open issues and decisions
 
@@ -91,7 +92,8 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 0.4 | The outage and recovery exercise used native PostgreSQL. The GitHub job starts a healthy stack and tears it down. | Restart the [Compose database](OPERATIONS.md#23-local-compose) with its volume intact. Verify retained data and private readiness returning 503 during an outage and 200 after recovery. |
 | 8.7 | [The public GitHub repository](https://github.com/IttehadT/madethis) has a passing workflow on `main`. | Verify repository protections and reporting settings before release. |
 | 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
-| 5.6, 6.10, 8.8 | DNS checks used a local provider and mocked Cloudflare responses. | Verify the [live canary](OPERATIONS.md#external-dns-operator-checks) with the owner in 8.8. Add permanent retirement after mailbox activation in 6.10. |
+| 5.6, 6.10, 8.8 | DNS checks used a local provider and mocked Cloudflare responses. | Verify the [live canary](OPERATIONS.md#external-dns-operator-checks) with the owner in 8.8. |
+| 6, 8.8 | Real mail routing, encrypted storage, external forwarding, SMTP approval and feedback remain unverified. | Follow [owner checks](OPERATIONS.md#webmail-operator-checks). Keep live flags off. [Oracle](https://docs.oracle.com/en-us/iaas/Content/Email/Concepts/overview.htm) cautions about personal correspondence. Check permission and free limits first. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

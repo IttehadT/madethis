@@ -15,7 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-@RestController
+@RestController // Spring serializes return values directly into the private HTTP response.
 @RequestMapping("/api/v1/me")
 class MailController {
     private final MailRouting routing;
@@ -29,6 +29,7 @@ class MailController {
         this.outbox=outbox;
     }
 
+    // The principal comes from Spring Security. A client can name a retry key, never the owner.
     @PostMapping("/mail/send")
     @ResponseStatus(HttpStatus.ACCEPTED)
     Outbox.Receipt send(@AuthenticationPrincipal Member user,@RequestHeader("Idempotency-Key") UUID key,
@@ -45,6 +46,7 @@ class MailController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void sample(@AuthenticationPrincipal Member user) { reader.sample(user); }
 
+    // Query parameters are optional. Spring converts them to integers before calling our service.
     @GetMapping("/mail")
     MailReader.Page list(@AuthenticationPrincipal Member user,@RequestParam(defaultValue="inbox") String folder,
                          @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
@@ -101,6 +103,7 @@ class MailController {
         routing.decide(member,input,false);
     }
 
+    // A ProblemDetail is a structured HTTP error. Keep the internal exception out of the response.
     @ExceptionHandler({Mailbox.Problem.class,HttpMessageNotReadableException.class})
     ProblemDetail rejected(Exception error) {
         String code=error instanceof Mailbox.Problem issue ? issue.code : "INVALID_INPUT";

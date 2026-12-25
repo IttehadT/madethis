@@ -9,12 +9,10 @@
 package org.madethis.platform.dns;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty; // Disable timers during tests.
-import org.springframework.scheduling.annotation.EnableScheduling; // Register Spring's timer support.
 import org.springframework.scheduling.annotation.Scheduled; // Declare delays in milliseconds.
 import org.springframework.stereotype.Component;
 
 @Component
-@EnableScheduling
 @ConditionalOnProperty(name="DNS_SCHEDULE",havingValue="true",matchIfMissing=true)
 class DnsSchedule {
     private final DnsWorker worker;

@@ -96,7 +96,7 @@ export class Webmail {
     if (pending && remaining > 0 && !this.life.destroyed) {
       this.timer = setTimeout(() => void this.run(() => this.refresh(remaining - 1)), 2000);
     }
-    if (route.mailUsed) await this.browse(this.folder, this.page);
+    if (route.mailUsed && !pending) await this.browse(this.folder, this.page);
   }
 
   reload(): void {
@@ -161,7 +161,9 @@ export class Webmail {
       if (remove) await this.api.write('DELETE', path, { confirmed: true });
       else await this.api.write('PATCH', path, { read: false });
       this.confirm.set('');
-      await this.refresh();
+      // Read state cannot change usage. Only deletion needs a fresh quota summary.
+      if (remove) await this.refresh();
+      else await this.browse(this.folder, this.page);
     });
   }
 

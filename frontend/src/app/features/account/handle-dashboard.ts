@@ -82,6 +82,19 @@ export class HandleDashboard {
       }
     } catch (failure) {
       this.error.set(this.api.explain(failure)); // Never display raw exception text.
+      // fix: If a cleanup read hits the session limit, retry only the GET after the server's delay.
+      if (
+        failure instanceof HttpErrorResponse &&
+        failure.status === 429 &&
+        remaining &&
+        this.state()?.status === 'CLEANUP' &&
+        !this.life.destroyed
+      ) {
+        const seconds = Number(failure.headers.get('Retry-After'));
+        if (seconds >= 1 && seconds <= 60) {
+          this.cleanupTimer = setTimeout(() => void this.load(remaining - 1), seconds * 1000 + 250);
+        }
+      }
     }
   }
 
