@@ -77,10 +77,22 @@ class Inbound {
         var active=active(recipient);
         var previous=read(event,active,revision);
         if (!previous.storage().equals("PENDING")) return previous;
-        var text=new Mailbox.Text(MailAddress.one(sender),null,null,"Message received","",true);
+        // update: A short match window covers redelivery without trusting provider transit headers.
+        var text=oversize ? null : MimeText.parse(sender,raw);
+        String fingerprint=text==null ? null : MimeText.fingerprint(text);
+        if (fingerprint!=null) {
+            var original=db.queryForList("""
+                    SELECT id FROM platform.mail_events WHERE alias_id=? AND revision=? AND fingerprint=?
+                      AND created_at>now()-interval '15 minutes' ORDER BY created_at DESC LIMIT 1
+                    """,UUID.class,active.alias(),revision,fingerprint);
+            if (!original.isEmpty()) {
+                db.update("UPDATE platform.mail_events SET storage='DUPLICATE',original=? WHERE id=?",original.getFirst(),event);
+                return new Result("DUPLICATE","WAITING",false);
+            }
+        }
         var copy=oversize ? Optional.<UUID>empty() : mailbox.save(active.alias(),"inbox",text);
         String outcome=oversize ? "OVERSIZE" : copy.isPresent() ? "STORED" : "FULL";
-        db.update("UPDATE platform.mail_events SET storage=?,message_id=? WHERE id=?",outcome,copy.orElse(null),event);
+        db.update("UPDATE platform.mail_events SET storage=?,message_id=?,fingerprint=? WHERE id=?",outcome,copy.orElse(null),fingerprint,event);
         return new Result(outcome,"WAITING",false);
     }
 

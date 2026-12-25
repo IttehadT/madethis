@@ -25,3 +25,11 @@ The [Email Worker](../infra/email-worker/worker.mjs) reads the SMTP envelope. A 
 **Review.** Why a separate credential? Why an event ID? Why a revision? Browser cookies cannot act as a Worker, the ID lets the database recognize retries, and the revision rejects decisions from an earlier routing configuration.
 
 **Checked** — Eight Spring and two Worker checks passed including denial of anonymous, browser, expired and mismatched events, as well as replay-safe storage.
+
+## 6.4 Parse bounded MIME
+
+[MimeText](../backend/src/main/java/org/madethis/platform/mail/MimeText.java) walks a message’s parts. Imagine a letter, a formatted version of it and a PDF. We prefer the plain letter, extract text from HTML when needed and mark omitted files. A Java byte array holds at most 2 MiB of raw input. The stored UTF-8 text limit is 64 KiB. Trimming backs up to the start of the last incomplete character. The server discards raw bytes. A failed parse leaves an omission notice.
+
+**Review.** What runs scripts? Nothing in this parser. Why exclude transit headers? They change between attempts. What if two messages have the same ID? Compare stable fields within 15 minutes and keep distinct or incomplete content.
+
+**Checked** — Ten focused backend checks passed, including HTML, attachments, UTF-8 and redelivery.

@@ -174,4 +174,52 @@ class WebmailTest extends PostgresIntegrationTest {
         db.update("UPDATE platform.mail_events SET resolved_until=now() WHERE id=?",event);
         assertThatThrownBy(() -> inbound.status(event,address,revision,"FORWARDED")).hasMessage("STALE_EVENT");
     }
+
+    private Inbound.Result deliver(UUID event,String raw) {
+        var route=inbound.resolve(event,address);
+        return inbound.receive(event,address,route.revision(),"sender@example.org",
+                raw.getBytes(java.nio.charset.StandardCharsets.UTF_8),false);
+    }
+
+    @Test
+    void htmlBecomesPlainTextAndAttachmentsNeverReachStorage() {
+        var raw="""
+                Subject: Project
+                Reply-To: Reviewer <reply@example.org>
+                Content-Type: multipart/mixed; boundary=parts
+
+                --parts
+                Content-Type: text/html; charset=UTF-8
+
+                <b>Hello</b><script>secret()</script><img src="https://invalid.invalid/pixel">
+                --parts
+                Content-Type: text/plain
+                Content-Disposition: attachment; filename="unsafe.txt"
+
+                attachment body
+                --parts--
+                """;
+        var item=MimeText.parse(destination,raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(item.body()).isEqualTo("Hello");
+        assertThat(item.replyTo()).isEqualTo("reply@example.org");
+        assertThat(item.omitted()).isTrue();
+        var longText=MimeText.parse(destination,("Content-Type: text/plain; charset=UTF-8\r\n\r\n"+"€".repeat(25000))
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThat(longText.body().getBytes(java.nio.charset.StandardCharsets.UTF_8).length).isLessThanOrEqualTo(65536);
+        assertThat(longText.body()).doesNotContain("�");
+        assertThatThrownBy(() -> MimeText.parse(destination,new byte[2097153])).hasMessage("MAIL_TOO_LARGE");
+    }
+
+    @Test
+    void redeliveryMatchesStableContentWhileMissingAndReusedIdsPreserveDistinctMail() {
+        activate();
+        String raw="Subject: demo\r\n\r\nhello";
+        deliver(UUID.randomUUID(),raw);
+        deliver(UUID.randomUUID(),raw);
+        String identified="Message-ID: <id@example.org>\r\n"+raw;
+        deliver(UUID.randomUUID(),identified);
+        assertThat(deliver(UUID.randomUUID(),"Received: changed\r\n"+identified).storage()).isEqualTo("DUPLICATE");
+        deliver(UUID.randomUUID(),identified+" again");
+        assertThat(mailbox.usage(alias).messages()).isEqualTo(4);
+    }
 }

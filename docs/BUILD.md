@@ -845,3 +845,22 @@ git status --short --branch
 ```
 
 See [checkpoint 6.3](WEBMAIL.md#63-authenticate-the-worker) for the expected outcome and recovery notes.
+
+### Checkpoint 6.4
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: extract safe bounded text from incoming MIME"
+git status --short --branch
+```
+
+See [checkpoint 6.4](WEBMAIL.md#64-parse-bounded-mime) for the expected outcome and recovery notes.
