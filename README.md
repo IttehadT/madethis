@@ -22,7 +22,7 @@ The goal is a free, open-source service. Hosted pages share one wildcard DNS rec
 
 Use the [PowerShell setup](docs/OPERATIONS.md#22-public-metadata-and-secret-configuration) to create `.env.local` and `.env.secrets` from the examples. Keep the testing password local. Edit [config/project.env](config/project.env) to change the public identity. Leaving `BRAND_LOGO` blank displays the configured brand as text. The launcher derives a `.test` domain and rejects conflicting settings.
 
-For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, the [Compose path](docs/OPERATIONS.md#23-local-compose) is `node infra/scripts/local.mjs up`. Its configuration passed validation. The first full container start and Testcontainers run are pending.
+For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, start the [Compose stack](docs/OPERATIONS.md#23-local-compose) with `node infra/scripts/local.mjs up`. [GitHub Actions verified](docs/BUILD.md#checking-the-github-run) Testcontainers and the full stack through Phase 1. Phase 2 has been tested locally.
 
 ## Technology
 

@@ -1,6 +1,6 @@
 # Deployment, operations and recovery
 
-The [native local preview](#24-native-development-and-tests) is available. The [Compose path](#23-local-compose) has passed configuration validation and awaits a container runtime test. Production provisioning, release and recovery remain plans. No external resources have been provisioned. See [the work record](README.md#work-record), [the specification](PROJECT.md), [repository instructions](../AGENTS.md) and [contributor guide](../README.md).
+The [native local preview](#24-native-development-and-tests) is available. GitHub Actions verified the [Compose path](#23-local-compose) on Ubuntu through Phase 1. Production provisioning, release and recovery remain plans. No production resources have been provisioned. See [the work record](README.md#work-record), [the specification](PROJECT.md), [repository instructions](../AGENTS.md) and [contributor guide](../README.md).
 
 ## 1. Free-tier deployment contract
 
@@ -91,7 +91,7 @@ Variable names may be refined during implementation but should remain short and 
 
 ### 2.3 Local Compose
 
-Run these commands at the repository root with Node 24.15+ in the 24.x line and a Docker engine with Compose v2. This installation is for synthetic local data. The standalone Compose CLI validated the file. Container builds and the one-command boot still need verification on a machine with an engine.
+Run these commands at the repository root with Node 24.15+ in the 24.x line and a Docker engine with Compose v2. This installation is for synthetic local data. The [verified workflow](BUILD.md#checking-the-github-run) starts the stack from a clean checkout and checks it through Nginx. A separate restart and outage exercise is still open for the containerized database.
 
 ```powershell
 node infra/scripts/local.mjs check

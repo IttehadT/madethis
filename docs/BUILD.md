@@ -263,6 +263,14 @@ Strict JSON rejects inline comments. Use these notes beside those files. Generat
 
 Open **Actions → Foundation → verify** for the pushed commit. Start with the first failed step. A failed job can still have passing application tests. The [first run](https://github.com/IttehadT/madethis/actions/runs/51788479975/job/160104058598) passed Spring and Angular, then stopped while building the backend container. The [Maven Wrapper](../backend/mvnw) selects a tarball when `unzip` is missing. Its bytes differ from the ZIP pinned in [the wrapper settings](../backend/.mvn/wrapper/maven-wrapper.properties).
 
+The [fix in the build stage](../infra/backend.Dockerfile) installed `unzip`. The [run for 4ab8f58](https://github.com/IttehadT/madethis/actions/runs/51791513475/job/160113731770) passed on GitHub's temporary Ubuntu 24.04 machine. The [workflow](../.github/workflows/ci.yml) used the example settings, started real PostgreSQL with Testcontainers, built Angular and started Compose. Playwright exercised the site through Nginx. The final checks confirmed HTTP 421 for an unknown host and 404 for public access to the private health route. Cleanup succeeded. This run covered the code through Phase 1. There was no production deployment.
+
+**Review the failure**
+
+1. Why could Spring pass before the container failed? The runner and the Docker builder have separate tools. Both run the wrapper.
+2. Why did two downloads of the same Maven version differ? ZIP and tar.gz store different bytes. The checksum identifies the exact archive.
+3. Which step proves the browser reached the assembled stack? Look for **Exercise the complete local deployment through Nginx**. Cleanup runs even after a failure.
+
 On a Docker-enabled machine, run this reproduction from the repository root. It needs network access for packages and build dependencies. The temporary build stage checks the Maven download and packages the JAR without starting any service.
 
 ```powershell
@@ -285,6 +293,31 @@ git -C .local/ci-maven-zip switch main
 git -C .local/ci-maven-zip merge --ff-only fix/maven-wrapper-zip
 git -C .local/ci-maven-zip push origin main
 git -C .local/ci-maven-zip ls-remote origin refs/heads/main
+```
+
+**Local follow-up.** From the repository root on `feature/handles`, we checked that the temporary checkout contained only the published revision and no local files, then removed that checkout. The merge took the verified fix into the feature branch. `--no-commit` stopped for review of the staged changes. The final comparison checks that the local Dockerfile matches the one GitHub built. These commands made no remote changes.
+
+```powershell
+git worktree list
+git -C .local/ci-maven-zip status --short --branch --ignored
+git worktree remove .local/ci-maven-zip
+git merge --no-ff --no-commit main
+git diff --cached --check
+git diff --cached
+git commit -m "Merge verified CI build fix from main into feature/handles"
+git diff --exit-code main -- infra/backend.Dockerfile
+```
+
+The verification record stays on the feature branch. Stage only the reviewed guides and check that the working tree is clean after committing.
+
+```powershell
+git diff --check
+git diff -- README.md docs/BUILD.md docs/OPERATIONS.md docs/README.md docs/ROADMAP.md
+git add -- README.md docs/BUILD.md docs/OPERATIONS.md docs/README.md docs/ROADMAP.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "docs: record passing GitHub checks and remaining container exercise"
+git status --short --branch
 ```
 
 ## 9. Phase 1 identity lab
@@ -310,7 +343,7 @@ Prettier writes the listed paths. The HTTP smoke tests require the updated backe
 
 The final frontend pass also ran `npm.cmd run format:check` before lint and `npm.cmd run test:ci` before build. Navigate to [Sign in](http://127.0.0.1:4200/account/login) and use [the exercises](IDENTITY.md#walkthrough-for-review) for the additional two-profile check. When testing from a single computer, repeated browser runs may share a 60-request minute and a 12-attempt account limit. Wait for a fresh minute if you see 429. Repeated signup requests also share the ten-message hourly limit. Do not raise limits just to repeat a test.
 
-**Gateway check.** In a separate frontend terminal after starting a loopback-only gateway on port 8080, run the following. The development mail preview must remain hidden. Three Playwright cases use direct native inbox access or native provider fixtures and are deliberately excluded here. A local Windows Nginx check used the built browser directory and loopback upstream in place of the container paths. Docker networking and hosted CI still require verification.
+**Gateway check.** In a separate frontend terminal after starting a loopback-only gateway on port 8080, run the following. The development mail preview must remain hidden. Three Playwright cases use direct native inbox access or native provider fixtures and are deliberately excluded here. A local Windows Nginx check used the built browser directory and loopback upstream in place of the container paths. [GitHub Actions](#checking-the-github-run) also exercised the Phase 1 gateway in Compose.
 
 ```powershell
 $env:EDGE_BROWSER = 'true'
