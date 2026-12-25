@@ -639,3 +639,25 @@ curl.exe -sS -o NUL -w 'release without proof %{http_code}' -X POST http://127.0
 ```
 
 Expect `UP` and 403. The gateway checks here do not verify deployed DNS or TLS.
+
+## 11. Phase 5 DNS lab
+
+Read [the DNS lessons](DNS.md). Start in the root with sections 2 and 3. Focused runs use the offline Maven cache and the local test database. Expect zero errors. Check the reports in backend/target/surefire-reports before continuing if a test fails. The Git commands record local history. Review the working diff and new files, stage only the listed paths, inspect the staged diff and stop on unrelated work. No remote changes.
+
+### Checkpoint 5.1
+
+```powershell
+git switch -c feature/external-dns
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: validate scoped external DNS destinations"
+git status --short --branch
+```
