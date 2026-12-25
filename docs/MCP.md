@@ -19,3 +19,13 @@ Use the [build guide](BUILD.md#13-phase-7-mcp-lab). Local data is synthetic. Ext
 **Review.** What is PKCE for? Binding the code to the initiating client. Can another tab change the requested permissions in a URL? The form reads the server's saved choices. Does approval reveal the browser cookie? No, the client receives a short-lived code.
 
 **Checked** — Eleven backend checks, Angular lint and production build passed.
+
+## 7.3 Read website status
+
+[McpTools](../backend/src/main/java/org/madethis/platform/mcp/McpTools.java) translates the signed subject into a Java `Member`. A record groups related values. The tool receives that member separately from the arguments. In `(member,args) -> ...`, the arrow defines a function that runs only when the client calls the tool. `Map.of` chooses each field the client may see. The test compares the entire set of keys, so a future accidental email field will break the test.
+
+Try `get_my_status` with an empty object, then add an `owner` property. The SDK rejects the second call during JSON schema validation. Check `isError` before reading structured content. The precise SDK message may change.
+
+**Review.** Who selects the account? The signed subject. Can availability reserve a name? No, search is only a snapshot. Why omit CV tools? The editor and publishing services arrive in Phases 3 and 4.
+
+**Checked** — 12 backend checks passed, including the exact status fields and rejection of extra arguments.

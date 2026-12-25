@@ -1,0 +1,121 @@
+/*
+ * Spring AI supplies JSON-RPC and the stateless request lifecycle.
+ * Extract a verified actor at the HTTP boundary before changing threads.
+ * A tool receives only account, connection and permission information.
+ * Reject extra fields even if an MCP client skips schema validation.
+ * Recheck the stored grant and active account for every invocation.
+ * Project domain results into small allowlisted response objects.
+ * Neither transport exceptions nor private data belong in a tool response.
+ */
+package org.madethis.platform.mcp;
+
+import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.spec.McpSchema.*;
+import java.util.*;
+import java.util.function.BiFunction;
+import org.madethis.platform.auth.AccountSessions.Member;
+import org.madethis.platform.claim.ClaimService;
+import org.madethis.platform.dns.DnsService;
+import org.springframework.ai.mcp.customizer.McpServerCustomizer;
+import org.springframework.ai.mcp.server.webmvc.transport.WebMvcStatelessServerTransport;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import tools.jackson.databind.ObjectMapper;
+
+@Configuration(proxyBeanMethods=false)
+@ConditionalOnProperty(name="spring.ai.mcp.server.enabled",havingValue="true")
+class McpTools {
+    private final ClaimService claims;
+    private final DnsService dns;
+    private final McpSecurity security;
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+    private static final Map<String,Object> TEXT=Map.of("type","string");
+    private static final Map<String,Object> FLAG=Map.of("type","boolean");
+    private static final Map<String,Object> NAME=Map.of("type","string","minLength",1,"maxLength",32);
+
+    McpTools(ClaimService claims,DnsService dns,McpSecurity security,JdbcTemplate db,ObjectMapper json) {
+        this.claims=claims;
+        this.dns=dns;
+        this.security=security;
+        this.db=db;
+        this.json=json;
+    }
+
+    private record Actor(Member member,Set<String> scopes) {}
+
+    @Bean
+    McpServerCustomizer<WebMvcStatelessServerTransport.Builder> actorExtractor() {
+        return builder->builder.maxRequestSize(16384).contextExtractor(request->{
+            var principal=request.principal().orElseThrow(); // The bearer filter has already validated this request.
+            if (!(principal instanceof JwtAuthenticationToken auth)) throw new IllegalStateException("Missing MCP grant");
+            var jwt=auth.getToken();
+            var member=new Member(UUID.fromString(jwt.getSubject()),UUID.fromString(jwt.getClaimAsString("grant")));
+            var actor=new Actor(member,Set.copyOf(jwt.getClaimAsStringList("scope")));
+            return McpTransportContext.create(Map.of("actor",actor)); // Never pass on the actual token.
+        });
+    }
+
+    /** All fields listed here are required and clients cannot supply an owner ID. */
+    private Map<String,Object> schema(Map<String,Object> properties) {
+        return Map.of("type","object","properties",properties,"required",new ArrayList<>(properties.keySet()),
+                "additionalProperties",false);
+    }
+
+    private CallToolResult failure(String code) {
+        return CallToolResult.builder().isError(true).addTextContent(code).build();
+    }
+
+    private SyncToolSpecification tool(String name,String description,Set<String> scopes,boolean readOnly,
+            Map<String,Object> input,Map<String,Object> output,BiFunction<Member,Map<String,Object>,Map<String,Object>> action) {
+        var spec=Tool.builder().name(name).description(description).inputSchema(schema(input)).outputSchema(schema(output))
+                .annotations(new ToolAnnotations(name,readOnly,false,readOnly,false,false)).build();
+        return new SyncToolSpecification(spec,(context,request)->{
+            if (!(context.get("actor") instanceof Actor actor) || Collections.disjoint(actor.scopes(),scopes))
+                return failure("INSUFFICIENT_SCOPE");
+            Member member=actor.member();
+            if (!security.admit(member.owner().toString(),30)) return failure("RATE_LIMIT");
+            Map<String,Object> args=request.arguments()==null ? Map.of() : request.arguments();
+            if (!input.keySet().equals(args.keySet())) return failure("INVALID_ARGUMENT");
+            for (var value:args.values()) {
+                if (!(value instanceof String text) || text.isBlank() || text.length()>253) return failure("INVALID_ARGUMENT");
+            }
+            if (input.containsKey("handle") && args.get("handle").toString().length()>32) return failure("INVALID_ARGUMENT");
+            try {
+                int touched=db.update("""
+                        UPDATE platform.access_grants g SET last_seen=now() FROM platform.users u
+                        WHERE g.id=? AND g.user_id=? AND u.id=g.user_id AND g.kind='MCP'
+                          AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL AND g.expires_at>now()
+                        """,member.grant(),member.owner());
+                if (touched!=1) return failure("GRANT_REVOKED");
+                var result=action.apply(member,args); // Services own the business rules.
+                return CallToolResult.builder().isError(false).structuredContent(result)
+                        .addTextContent(json.writeValueAsString(result)).build();
+            } catch (RuntimeException failure) {
+                return failure("UNAVAILABLE"); // Internal errors can contain provider or database details.
+            }
+        });
+    }
+
+    @Bean
+    List<SyncToolSpecification> platformTools() {
+        var check=tool("check_handle","Check one website name without reserving it.",Set.of("profile:read"),true,
+                Map.of("handle",NAME),Map.of("valid",FLAG,"available",FLAG,"handle",TEXT),(member,args)->{
+            var result=claims.search((String)args.get("handle"));
+            return Map.of("valid",result.valid(),"available",result.available(),"handle",Objects.toString(result.handle(),""));
+        });
+        var status=tool("get_my_status","Read my website status. Excludes contact details and provider records.",
+                Set.of("profile:read"),true,Map.of(),
+                Map.of("status",TEXT,"handle",TEXT,"published",FLAG,"mode",TEXT,"dns",TEXT),(member,args)->{
+            var dashboard=claims.dashboard(member.owner());
+            var website=dashboard.website();
+            return Map.of("status",dashboard.status(),"handle",website==null?"":website.handle(),
+                    "published",website!=null && website.published(),"mode",website==null?"NONE":website.appliedMode(),
+                    "dns",website==null?"NONE":dns.connectionState(member));
+        });
+        return List.of(check,status);
+    }
+}

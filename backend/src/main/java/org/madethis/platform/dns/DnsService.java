@@ -71,6 +71,9 @@ public class DnsService {
     record Status(long revision, String action, String state, List<DnsPolicy.Entry> desired,
                   List<DnsPolicy.Entry> observed, int attempts, String error, boolean simulated, boolean enabled) {}
 
+    /** update: MCP can report progress without disclosing record values or provider details. */
+    public String connectionState(Member member) { return store.view(member.owner()).state(); }
+
     Status status(Member member) {
         var view = store.view(member.owner());
         var target = store.decode(view.target());

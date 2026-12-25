@@ -1102,3 +1102,22 @@ git status --short --branch
 ```
 
 See [checkpoint 7.2](MCP.md#72-approve-a-client) for the expected outcome and recovery notes.
+
+### Checkpoint 7.3
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=McpTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: expose scoped website status and handle availability through MCP"
+git status --short --branch
+```
+
+See [checkpoint 7.3](MCP.md#73-read-website-status) for the expected outcome and recovery notes.

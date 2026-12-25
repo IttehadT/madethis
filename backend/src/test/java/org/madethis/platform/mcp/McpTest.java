@@ -208,4 +208,31 @@ class McpTest extends PostgresIntegrationTest {
         assertThat(parameter(declined,"error")).isEqualTo("access_denied");
         mvc.perform(consent(user,state,"profile:read")).andExpect(status().isForbidden());
     }
+
+    /** Drive actual MCP JSON-RPC, so the test catches transport and serialization mistakes too. */
+    tools.jackson.databind.JsonNode rpc(String bearer,String method,Map<String,Object> params) throws Exception {
+        String body=json.writeValueAsString(Map.of("jsonrpc","2.0","method",method,"params",params,"id",1));
+        var response=mvc.perform(post("/mcp").header("Host",site.host).header("Authorization","Bearer "+bearer)
+                .header("MCP-Protocol-Version","2025-11-25").accept("application/json","text/event-stream")
+                .contentType("application/json").content(body)).andExpect(status().isOk()).andReturn().getResponse();
+        return json.readTree(response.getContentAsByteArray()).path("result");
+    }
+
+    tools.jackson.databind.JsonNode call(String token,String tool,Map<String,Object> args) throws Exception {
+        return rpc(token,"tools/call",Map.of("name",tool,"arguments",args));
+    }
+
+    @Test
+    void readToolsRevealOnlyWebsiteFields() throws Exception {
+        String bearer=tokens(code(browser(),"profile:read"),false).get("access_token").asString();
+        var tools=rpc(bearer,"tools/list",Map.of()).path("tools").toString();
+        assertThat(tools).contains("get_my_status","check_handle").doesNotContain("get_my_cv","request_publish","webmail","admin_");
+        var status=call(bearer,"get_my_status",Map.of()).path("structuredContent");
+        assertThat(status.propertyNames()).containsExactlyInAnyOrder("status","handle","mode","dns","published");
+        assertThat(status.path("status").asString()).isEqualTo("UNCLAIMED");
+        var check=call(bearer,"check_handle",Map.of("handle","My-Project")).path("structuredContent");
+        assertThat(check.path("handle").asString()).isEqualTo("my-project");
+        assertThat(check.toString()).doesNotContain(owner.toString(),"@");
+        assertThat(call(bearer,"get_my_status",Map.of("owner",owner)).path("isError").asBoolean()).isTrue(); // SDK checks extra fields first.
+    }
 }
