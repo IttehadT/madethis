@@ -57,6 +57,7 @@ class DnsFlowTest extends PostgresIntegrationTest {
     @AfterEach
     void remove() {
         for (UUID id : ids) {
+            db.update("DELETE FROM platform.simulated_dns WHERE marker=?",DnsWorker.MARK+id); // Independent provider rows.
             db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",id); // Respect foreign key order.
             db.update("DELETE FROM platform.handles WHERE id=?",id);
         }
@@ -180,5 +181,80 @@ class DnsFlowTest extends PostgresIntegrationTest {
         assertThat(queue.take()).isEmpty();
         assertThat(db.queryForObject("SELECT state FROM platform.dns_jobs WHERE handle_id=?",String.class,ids.getFirst()))
                 .isEqualTo("FAILED");
+    }
+
+    @Autowired DnsWorker worker;
+    @Autowired DnsProvider simulator;
+    @Autowired org.madethis.platform.config.PublicIdentity site;
+    @Autowired org.springframework.core.env.Environment environment;
+
+    private String state() {
+        return db.queryForObject("SELECT state FROM platform.dns_jobs WHERE handle_id=?",String.class,ids.getFirst());
+    }
+
+    @Test
+    void lostResponseAndPartialChangeRecoverWithOneCreatePerType() {
+        var owner = member();
+        var dual = new DnsService.Choice("EXTERNAL",new DnsPolicy.Target(null,"8.8.8.8","2606:4700::1111","a".repeat(64)));
+        submit(owner,dns.preview(owner,dual));
+        // Throw after the provider commits the first change. The queue cannot tell which part succeeded.
+        var lost = new DnsProvider() {
+            public List<Remote> list() { return simulator.list(); }
+            public void create(Remote r) { simulator.create(r); throw new Failure("DNS_UNCERTAIN",true,1); }
+            public void update(Remote r) { fail("Unexpected update"); }
+            public void delete(Remote r) { fail("Unexpected deletion"); }
+        };
+        new DnsWorker(store,queue,lost,site,json,environment).runOne();
+        assertThat(state()).isEqualTo("PENDING");
+        var first = simulator.list().getFirst(); // This ID must survive recovery.
+        due();
+        worker.runOne(); // A different worker reads the committed remote state before creating anything.
+        assertThat(state()).isEqualTo("ACCEPTED");
+        assertThat(simulator.list()).hasSize(3).contains(first);
+        due();
+        worker.runOne();
+        assertThat(state()).isEqualTo("ACTIVE");
+        assertThat(store.owned(owner.owner(),false).appliedMode()).isEqualTo("EXTERNAL");
+        submit(owner,dns.preview(owner,EXTERNAL)); // Replace both addresses and the verification child.
+        worker.runOne();
+        assertThat(simulator.list()).singleElement().extracting(DnsProvider.Remote::type).isEqualTo("CNAME");
+        String id = simulator.list().getFirst().id();
+        submit(owner,dns.preview(owner,new DnsService.Choice("EXTERNAL",
+                new DnsPolicy.Target("another.github.io",null,null,null))));
+        worker.runOne();
+        assertThat(simulator.list().getFirst().id()).isEqualTo(id); // One in-place update.
+        assertThat(simulator.list().getFirst().value()).isEqualTo("another.github.io");
+    }
+
+    @Test
+    void collisionsAndDuplicateInventoryNeverCauseDeletion() {
+        var owner = member();
+        var preview = dns.preview(owner,EXTERNAL);
+        submit(owner,preview);
+        var foreign = new DnsProvider.Remote(null,preview.preview().name(),"CNAME","outside.github.io","operator",false);
+        simulator.create(foreign);
+        try {
+            worker.runOne();
+            assertThat(state()).isEqualTo("FAILED");
+            assertThat(simulator.list().getFirst().marker()).isEqualTo("operator");
+        } finally {
+            db.update("DELETE FROM platform.simulated_dns WHERE marker='operator' AND name=?",foreign.name());
+        }
+        submit(owner,dns.preview(owner,EXTERNAL));
+        worker.runOne();
+        var saved = simulator.list().getFirst();
+        var duplicate = new DnsProvider() {
+            public List<Remote> list() { return List.of(saved,saved); }
+            public void create(Remote r) { fail("Duplicate creation"); }
+            public void update(Remote r) { fail("Unexpected update"); }
+            public void delete(Remote r) { fail("Unexpected deletion"); }
+        };
+        var restricted = new DnsWorker(store,queue,duplicate,site,json,environment);
+        restricted.refresh(); // Inconsistency closes new admissions.
+        assertThatThrownBy(() -> submit(owner,dns.preview(owner,EXTERNAL))).isInstanceOf(DnsService.Refusal.class);
+        due();
+        restricted.runOne();
+        assertThat(state()).isEqualTo("FAILED");
+        assertThat(simulator.list()).containsExactly(saved);
     }
 }

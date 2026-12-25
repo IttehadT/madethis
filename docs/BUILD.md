@@ -320,6 +320,23 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+### Checkpoint 5.4
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=DnsPolicyTest,DnsFlowTest,CloudflareDnsProviderTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reconcile managed DNS records with local and Cloudflare providers"
+git status --short --branch
+```
+
 ### Checkpoint 5.3
 
 ```powershell

@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 5 in progress.** See the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab). Next is 5.4.
+**Phase 5 in progress.** See the [DNS lab](DNS.md) and [build guide](BUILD.md#11-phase-5-dns-lab). Next is 5.5.
 
 ## Where to look
 
@@ -71,6 +71,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 5.1 | [Validate destinations](DNS.md#51-validate-destinations). Four policy tests passed for valid records, protected names, special addresses and invalid combinations. | Next is 5.2. |
 | 2026-12-25 | 5.2 | [Confirm and reserve](DNS.md#52-confirm-and-reserve). Eleven checks passed including V9, CSRF, ownership, replay and simultaneous last-slot requests. | Next is 5.3. |
 | 2026-12-25 | 5.3 | [Recover interrupted jobs](DNS.md#53-recover-interrupted-jobs). Ten DNS checks passed, including two workers, expired lease recovery, stale completion and five bounded attempts. | Next is 5.4. |
+| 2026-12-25 | 5.4 | [Reconcile provider records](DNS.md#54-reconcile-provider-records). Nineteen checks passed including lost responses, partial success, replacement, duplicates, unmanaged records, mocked Cloudflare HTTP and V10. No live zone access. | Next is 5.5. |
 
 ## Open issues and decisions
 

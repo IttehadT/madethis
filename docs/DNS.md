@@ -29,3 +29,11 @@ Only enter the destination your host supplies. ASCII names can include valid Pun
 **Check yourself.** What if a worker crashes? What if an owner changes their mind? What if a provider requests a longer wait? Expired leases are recoverable, superseded results cannot overwrite newer choices, and the larger retry delay wins. Five failed attempts stop automatic retries.
 
 **Evidence** — Ten DNS checks passed, including two workers, expired lease recovery, stale completion and five bounded attempts.
+
+## 5.4 Reconcile provider records
+
+The [worker](../backend/src/main/java/org/madethis/platform/dns/DnsWorker.java) lists the provider's records before each attempt. Imagine a provider saves an A record but the reply is lost. The next worker checks its marker, owner, type and value. It keeps the existing ID, creates only missing records and verifies the entire set. A conflicting marker, unexpected owner or duplicate stops the change. The scheduled worker shares these rules with the test harness.
+
+**Check yourself.** What survives a restart? Why read twice? What does a conflict do? PostgreSQL retains both job and simulated remote data. The first read prevents duplicate mutations, the second verifies results, and conflicting records require review. See [operator checks](OPERATIONS.md#external-dns-operator-checks) for real setup later.
+
+**Evidence** — Nineteen checks passed including lost responses, partial success, replacement, duplicates, unmanaged records, mocked Cloudflare HTTP and V10. No live zone access.

@@ -50,6 +50,16 @@ class DnsStore {
                 .orElseThrow(() -> new DnsService.Refusal("NO_HANDLE"));
     }
 
+    record Allocation(UUID id, String handle, int reserved) {}
+
+    java.util.List<Allocation> allocations() {
+        // Every outstanding external claim consumes at least one of the 150 slots.
+        return db.sql("""
+                SELECT h.id,h.handle,j.reserved FROM platform.dns_jobs j JOIN platform.handles h ON h.id=j.handle_id
+                WHERE j.scope=:scope AND j.reserved>0 LIMIT 151
+                """).param("scope",scope).query(Allocation.class).list();
+    }
+
     void inventory(int capacity) {
         // A refresh replaces the entire observation including its freshness deadline.
         db.sql("""

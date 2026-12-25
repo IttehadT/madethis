@@ -22,6 +22,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer; // Starts the database
  */
 @SpringBootTest(properties = { // The braces after properties hold a list of key=value strings.
     // Local test domain with the text logo selected.
+    "DNS_SCHEDULE=false", // Tests release one job at a time instead of racing the scheduler.
     "APP_ENV=local", "BASE_DOMAIN=profiles.test", "BRAND_NAME=Example", "BRAND_LOGO=",
     // Also cover system color mode and the opaque fallback.
     "COLOR_MODE=system", "GLASS_MODE=solid", "AUTHOR_NAME=Example Maintainer",
