@@ -2,7 +2,7 @@
 
 Preview a personal website address and matching email address from one name. The planned service will support automatic claims, external websites, private webmail, CV editing, PDF export, publication and authenticated MCP clients.
 
-**Phase 0 is in progress.** The Angular preview, Spring configuration API and PostgreSQL readiness check work locally. The form only formats examples in the browser. It cannot reserve a name, check availability or send mail. No public service has been deployed.
+**Phase 1 is in progress.** The Angular preview, Spring configuration API and PostgreSQL readiness check work locally. [Account storage](docs/PROJECT.md#81-account-storage) and single-use tokens are in place. Registration and sign-in are still planned. The preview formats examples in the browser without reserving a name, checking availability or sending mail. No public service has been deployed.
 
 The goal is a free, open-source service. Hosted pages share one wildcard DNS record. External DNS records and email addresses have separate limits, so check their availability before offering either feature. The operator pays for the domain and keeps the deployment within free provider allowances.
 
@@ -33,7 +33,7 @@ Versions selected and tested on 2026-12-25. See the [stack and compatibility ref
 | Frontend | Node 24.24.0, npm 11.21.3, Angular 22.3.4, CLI 22.3.2, TypeScript 6.0.3, Vitest 5.1.2 and Playwright 1.66.1 |
 | Services | PostgreSQL 18.7, Flyway managed by Boot, Nginx 1.30.2 and Compose 2.40.3 for configuration validation |
 
-The first slice uses Spring MVC, Security, Actuator and JDBC. JPA joins with domain entities. The Angular page uses a typed reactive form. The MCP starter is restricted to the test classpath until authorization exists.
+Spring MVC, Security and Actuator serve the preview. Flyway manages the schema. JDBC runs the conditional token update in the account transaction. JPA joins with domain entities. The Angular page uses a typed reactive form. The MCP starter is restricted to the test classpath until authorization exists.
 
 ## Development workflow
 

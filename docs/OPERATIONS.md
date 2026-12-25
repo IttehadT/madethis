@@ -191,6 +191,21 @@ git log -5 --oneline
 
 The working-tree diff covers unstaged changes. `ls-files --others --exclude-standard` lists new, non-ignored paths. The executable bit lets Linux CI run the wrapper. Inspect the index again after any last edit. To unstage a mistakenly added file after the baseline, use `git restore --staged -- path/to/file`. This leaves the working copy intact. Check branch status and the short commit log. None of these steps publishes a branch.
 
+### 2.6 Reproduce the account storage checks
+
+Use the isolated development cluster from [section 2.4](#24-native-development-and-tests). From the repository root, run the following in PowerShell. Add `-o` after `mvnw.cmd` to reuse the local Maven cache after a successful online build.
+
+```powershell
+$env:USE_LOCAL_TEST_POSTGRES = 'true'
+Set-Location backend
+.\mvnw.cmd -B -ntp verify
+Set-Location ..
+```
+
+Flyway upgrades V1 databases to V2 and installs both migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
+
+For the default Testcontainers path, use a shell without `USE_LOCAL_TEST_POSTGRES` and a running Docker engine. Never point either suite at production. In production, the migration owner must be separate from the runtime login. Restrict `platform.user_roles` to reads for the runtime login and keep grant writes with the operator bootstrap. The local database owner can manage the disposable fixtures, so production grants still require a deployment check.
+
 ## 3. Production provisioning
 
 The operator needs registrar access, eligible home-region capacity in a verified Oracle account, Cloudflare Free, a GitHub source repository, both OAuth registrations, a verified Resend domain and regional OCI Email Delivery access for live sending. No production actions are authorized by this document.

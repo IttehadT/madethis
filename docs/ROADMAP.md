@@ -29,7 +29,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 
 **Goal** — A person can register, verify, sign in, recover access and manage sessions privately. Covers C03, C04, C12 and C14.
 
-- [ ] **1.1** Introduce users, verified email uniqueness, provider identities, single-use tokens and controlled roles through migrations. Prove competing inserts cannot create duplicate verified identities.
+- [x] **1.1** Introduce users, verified email uniqueness, provider identities, single-use tokens and controlled roles through migrations. Prove competing inserts cannot create duplicate verified identities. See [storage rules](PROJECT.md#81-account-storage) and [concurrency tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java).
 - [ ] **1.2** Establish the Spring Security session, host-only cookies, exact origin and CSRF checks, allowed redirects, session expiry and rate limits. Test a legitimate browser request and a request from a sibling subdomain.
 - [ ] **1.3** Build account notifications with a local mail catcher and a separate Resend adapter. Reserve password recovery capacity and test quota exhaustion, throttling and safe logs.
 - [ ] **1.4** Build email signup, password hashing, confirmation and resend. A link preview cannot consume the token. Verify expiry, replay and denial of unverified access.

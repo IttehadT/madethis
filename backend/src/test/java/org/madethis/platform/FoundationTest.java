@@ -9,53 +9,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Exercise the real security filters, MVC and migrated database in one Spring context. */
-@SpringBootTest(properties = {
-    "APP_ENV=local", "BASE_DOMAIN=profiles.test", "BRAND_NAME=Example", "BRAND_LOGO=",
-    "COLOR_MODE=system", "GLASS_MODE=solid", "AUTHOR_NAME=Example Maintainer",
-    "AUTHOR_HANDLE=maintainer", "REPOSITORY_NAME=profiles", "spring.ai.mcp.server.protocol=STREAMABLE"
-})
-@AutoConfigureMockMvc
-class FoundationTest {
+class FoundationTest extends PostgresIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ApplicationContext context;
     @Autowired JdbcTemplate jdbc;
     @Autowired Flyway flyway;
 
-    /** CI creates a disposable database. The explicit local fallback cannot target a remote host. */
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry properties) {
-        if ("true".equals(System.getenv("USE_LOCAL_TEST_POSTGRES"))) {
-            properties.add("DB_URL", () -> "jdbc:postgresql://127.0.0.1:55438/madethis_test");
-            properties.add("DB_USER", () -> "madethis_local");
-            properties.add("DB_PASSWORD", () -> "local_demo_only");
-            return;
-        }
-        var database = new PostgreSQLContainer("postgres:18.7-bookworm");
-        database.start();
-        properties.add("DB_URL", database::getJdbcUrl);
-        properties.add("DB_USER", database::getUsername);
-        properties.add("DB_PASSWORD", database::getPassword);
-    }
-
     @Test
     void migrationIsAppliedOnceAndHealthIsPrivate() throws Exception {
-        // Arrange through Spring startup, then repeat the migration just as a restart would.
+        // update: A restart must leave both the namespace and the identity migration applied once.
         assertThat(jdbc.queryForObject("show server_version_num", Integer.class)).isBetween(180000, 189999);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM flyway_schema_history
-                WHERE version = '1' AND success
-                """, Integer.class)).isOne();
+                WHERE version IN ('1', '2') AND success
+                """, Integer.class)).isEqualTo(2);
 
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));

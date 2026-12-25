@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 0 · Local preview available.** Six of nine checkpoints are verified. Start with the [native setup](OPERATIONS.md#24-native-development-and-tests). The remaining work is to run the [container checks](ROADMAP.md#phase-0-foundation) for 0.4, 0.7 and 0.9 and review the result with the owner before Phase 1. No service has been deployed.
+**Phase 1 · Account storage verified locally.** [Checkpoint 1.2](ROADMAP.md#phase-1-identity) is next. It covers browser sessions, host and origin checks, CSRF protection and request limits. The [local preview](OPERATIONS.md#24-native-development-and-tests) still formats example addresses only. Registration and sign-in are pending. The Phase 0 container checks remain open. No service has been deployed.
 
 ## Where to look
 
@@ -46,6 +46,9 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 0.6 | Angular lint, formatting, two unit tests and production build passed. Two Playwright cases passed in Edge. Tests caught and verified fixes for native form submission and collapsed SVG sizing on mobile. Inspected desktop and mobile screenshots. | The owner approved using the brand name until the logo arrives. |
 | 2026-12-25 | 0.7–0.8 | Validated Compose configuration. Ran the built app through native Nginx with loopback paths and upstream. Verified unknown host 421, private health 404, configuration 200 and two passing browser tests. Verified a second real installation with changed domain, brand, image, display modes and attribution. Restored the original identity. | Verify container networking, health probes and automatic template substitution. |
 | 2026-12-25 | 0.9 | The clean local clone passed Node tests, Maven verification, locked npm installation, formatting, ESLint, Vitest, Angular build and browser tests through the native proxy. Added [the workflow](../.github/workflows/ci.yml). | The Docker and hosted runner checks have not run. |
+| 2026-12-25 | Phase 0 review | Owner requested the next step after the local demonstration. Opened `feature/identity` from `feature/foundation`. | Carry the container checks forward. |
+| 2026-12-25 | 1.1 | [Maven verification](OPERATIONS.md#26-reproduce-the-account-storage-checks) passed 16 tests with zero skips, including 9 new [identity tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java). Concurrent inserts for one verified address and one provider subject each had one winner. One token use succeeded under contention. Tested expiry, purpose, replay, rollback, roles, suspension and cascading removal. | Production privilege separation and the Testcontainers path remain unverified. |
+| 2026-12-25 | 1.1 | Upgraded local development and test databases from V1 to V2. The packaged app applied both migrations on an empty PostgreSQL 18 database and none on restart. Checked that the four identity tables were empty after cleanup. Readiness was UP. Three Node, two Angular and two Edge browser tests passed. | No public account routes yet. Continue with 1.2. |
 
 ## Open issues and decisions
 

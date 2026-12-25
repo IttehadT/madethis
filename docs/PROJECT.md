@@ -365,6 +365,7 @@ Use Flyway migrations with PostgreSQL constraints. Every mutable aggregate inclu
 | Table | Purpose and core constraints |
 | --- | --- |
 | users | id, normalized verified email, password_hash nullable, email_verified_at, status, roles via controlled assignments, created/updated, unique verified email |
+| user_roles | Elevated grants only, unique (user_id, role), operator bootstrap only |
 | auth_identities | user_id, provider, subject, unique (provider, subject), FK |
 | auth_tokens | user_id, hashed token, purpose, expiry, consumed_at, uniqueness and expiry cleanup |
 | handles | id, user_id, handle, status, desired_mode, applied_mode, hold_until, revision, unique canonical handle, one live claim per owner via partial unique index including pending and suspended claims. After mail-enabled release, keep an ownerless retired record with no contact data |
@@ -383,6 +384,23 @@ Use Flyway migrations with PostgreSQL constraints. Every mutable aggregate inclu
 Use Spring-provided schema/migrations for OAuth clients, grants, consents and sessions as needed. Treat OAuth public clients as untrusted. Store signing keys encrypted/secret-provided and persist state to survive restart. Keep access tokens out of audit tables. MCP action payloads expire within 10 minutes and are deleted when resolved or expired. Do not retain duplicate private data in audit logs. Use FK cascade only for data whose deletion is safe. Delete operations with external dependencies follow explicit workflow. Index owner, handle, public lookup, mailbox owner + time, job due status, report status, token expiry and foreign keys as needed. Inspect query plans before adding indexes.
 
 Keep each of these operations atomic — claiming a name, saving a draft at an expected revision, publishing a snapshot, reserving quota with its provider job, and changing moderation status with cleanup scheduling. Keep transactions short. Use DB constraints as source of truth for duplicate decisions. Private queries predicate on ownership before returning records. Public lookup only joins active hosted claim and active published snapshot. Use read/write DTO separation. No mass assignment. Bound pagination (default 20, max 100) and select only needed columns.
+
+### 8.1 Account storage
+
+[Migration V2](../backend/src/main/resources/db/migration/V2__account_identity.sql) adds four tables to the `platform` schema. These are internal storage rules. Signup, authentication, notification delivery, account deletion and administrator bootstrap each require their own service checks.
+
+| Table | Rule enforced in checkpoint 1.1 |
+| --- | --- |
+| `users` | Pending rows start unverified. Active and suspended rows retain a verification timestamp. The generated comparison key is unique across all verified rows. New IDs default to UUIDs. Account writers maintain `updated_at` and increment `version` on edits. The optional password field accepts the Argon2id encoding prefix. Actual password encoding comes with signup. |
+| `auth_identities` | A lowercase provider key and its exact, case-sensitive subject form the primary key. Different providers can issue the same subject. Only the stored account ID identifies its owner. |
+| `user_roles` | A user starts with zero elevated grants. Only `ADMIN` is recognized. There is no role-writing application endpoint. The production runtime should have read-only access to grants. Only the operator bootstrap may issue them. |
+| `auth_tokens` | One 32-byte SHA-256 digest per random secret. The owner, purpose, creation, expiration and optional consumption timestamps travel together. Expiration and owner indexes support later cleanup and revocation. |
+
+**Email policy** — Trim surrounding whitespace before persistence. Storage accepts printable ASCII without spaces up to 254 characters and requires a nonempty part on either side of a single `@`. Signup must also validate the address and confirm delivery. Preserve casing for delivery, lowercase both parts for comparison, and keep dots and plus tags significant. A [partial unique index](https://www.postgresql.org/docs/18/indexes-partial.html) lets a pending signup coexist with a verified owner. Only one transaction can establish ownership. A conflicting verification must roll back without linking the accounts. Suspension retains ownership.
+
+**Link lifecycle** — [AccountTokens](../backend/src/main/java/org/madethis/platform/auth/AccountTokens.java) generates 32 random bytes with the JDK, returns the URL-safe secret once and persists only its digest. A verification link lasts 24 hours and a reset link lasts 30 minutes. The [repository](../backend/src/main/java/org/madethis/platform/auth/AuthTokenRepository.java) checks the digest, purpose, unused state and expiry in one `UPDATE ... RETURNING`. At [PostgreSQL Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html), a waiting update rechecks the row after another writer commits. One contender receives the stored user ID. The other receives an empty result. An expired or wrong-purpose link also returns an empty result. See the [OWASP reset guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+Issuance and consumption require an existing transaction. The future confirmation or reset service must check the account state, apply the change and invalidate superseded links in that transaction. Rollback makes an otherwise valid link usable again. Issue notifications only after commit. Never log or queue a raw link in persistent storage. Final account removal cascades to the private identity, grant and token rows only after the deletion workflow handles external dependencies.
 
 ## 9. API contract
 
