@@ -806,3 +806,22 @@ git status --short --branch
 ```
 
 See [checkpoint 6.1](WEBMAIL.md#61-own-a-private-mailbox) for the expected outcome and recovery notes.
+
+### Checkpoint 6.2
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=WebmailTest,FoundationTest" test
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reserve and verify private mail forwarding routes"
+git status --short --branch
+```
+
+See [checkpoint 6.2](WEBMAIL.md#62-verify-forwarding) for the expected outcome and recovery notes.

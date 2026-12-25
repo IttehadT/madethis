@@ -9,3 +9,11 @@ Use the [build guide](BUILD.md#12-phase-6-webmail-lab). Local data is synthetic.
 **Review.** Why use a claim ID? Why count bytes? Does webmail spend the verification allowance? A claim ID cannot transfer old mail to a later owner, a character can occupy multiple UTF-8 bytes, and webmail has separate accounting. On the first build Maven needs network access to cache the mail runtime and HTML parser.
 
 **Checked** — Six tests passed with V12, account isolation, redacted message formatting, UTF-8 limits, oldest-message pruning and independent account-mail usage.
+
+## 6.2 Verify forwarding
+
+[MailRouting](../backend/src/main/java/org/madethis/platform/mail/MailRouting.java) locks the owner's claim, reserves two resources and increments the mail revision. [RouteWorker](../backend/src/main/java/org/madethis/platform/mail/RouteWorker.java) asks the provider to verify one inbox and checks the response independently. The local verification button models the external mailbox click. Only READY can become ACTIVATING. The exact Worker rule must be read back before ACTIVE. Disconnect before replacing a destination. If provider ownership is uncertain, stop and review the account inventory.
+
+**Review.** Who verifies delivery ownership? Can a replay create a second rule? Does external DNS change mail? The provider supplies verification, a stale revision fails, and the two features maintain independent versions.
+
+**Checked** — Seven checks passed including V13, refusal before verification, exhausted capacity, repeated activation, DNS independence and removal. Cloudflare stayed disconnected.

@@ -52,6 +52,8 @@ class WebmailTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        db.update("DELETE FROM platform.local_routes WHERE address IN (?,?)",address,destination);
+        db.update("DELETE FROM platform.dns_jobs WHERE handle_id=?",alias);
         db.update("DELETE FROM platform.email_aliases WHERE handle_id=?",alias);
         db.update("DELETE FROM platform.handles WHERE id=?",alias);
         for (var id : owners) db.update("DELETE FROM platform.users WHERE id=?",id);
@@ -96,5 +98,49 @@ class WebmailTest extends PostgresIntegrationTest {
         assertThat(mailbox.usage(alias).pruned()).isOne();
         assertThatThrownBy(() -> mailbox.message(account.owner(),oldest)).hasMessage("MAIL_NOT_FOUND");
         assertThat(db.queryForObject("SELECT count(*) FROM platform.account_mail_attempts",Integer.class)).isEqualTo(before);
+    }
+
+    @Autowired MailRouting routing;
+    @Autowired RouteWorker routes;
+    @Autowired RoutingProvider provider;
+
+    void activate() {
+        routes.refresh(); // Inspect both independent resource counts.
+        routing.begin(account,destination);
+        routes.runOne();
+        assertThat(routing.state(account).state()).isEqualTo("VERIFYING");
+        routing.simulate(account); // An explicit external verification event is required.
+        routes.runOne();
+        var ready=routing.state(account);
+        assertThat(ready.state()).isEqualTo("READY");
+        routing.decide(account,new MailRouting.Confirmation(ready.revision(),true),true);
+        routes.runOne();
+        assertThat(routing.state(account).state()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void activationChecksCapacityProofAndExactRule() {
+        routes.refresh();
+        db.update("UPDATE platform.routing_capacity SET capacity=0");
+        assertThatThrownBy(() -> routing.begin(account,destination)).hasMessage("MAIL_CAPACITY");
+        routes.refresh();
+        assertThatThrownBy(() -> routing.begin(account,address)).hasMessage("INVALID_ADDRESS");
+        routing.begin(account,destination);
+        routes.runOne();
+        var proof=new MailRouting.Confirmation(1,true);
+        assertThatThrownBy(() -> routing.decide(account,proof,true)).hasMessage("ROUTE_CONFLICT");
+        routing.simulate(account);
+        routes.runOne();
+        routing.decide(account,proof,true);
+        routes.runOne();
+        assertThatThrownBy(() -> routing.decide(account,proof,true)).hasMessage("ROUTE_CONFLICT");
+        assertThat(provider.list().rules()).singleElement().extracting(RoutingProvider.Entry::address).isEqualTo(address);
+        db.update("UPDATE platform.handles SET desired_mode='EXTERNAL',applied_mode='EXTERNAL',revision=revision+1 WHERE id=?",alias);
+        assertThat(routing.state(account).state()).isEqualTo("ACTIVE"); // Website revision is independent.
+        routing.decide(account,new MailRouting.Confirmation(2,true),false);
+        routes.runOne();
+        assertThat(provider.list().rules()).isEmpty();
+        assertThat(provider.list().destinations()).isEmpty();
+        assertThat(routing.state(account).mailUsed()).isTrue();
     }
 }

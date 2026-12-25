@@ -1,0 +1,68 @@
+/*
+ * Private mail settings use Spring's authenticated session and CSRF proof.
+ * Never accept the owner, a rule ID or a verified flag from the client.
+ * A destination request reserves capacity before any external side effect.
+ * Activation checks the exact revision that the owner reviewed.
+ * Local verification can only run against the local provider.
+ * Convert known errors to stable codes. Never echo a message or address.
+ */
+package org.madethis.platform.mail;
+
+import java.util.UUID;
+import org.madethis.platform.auth.AccountSessions.Member;
+import org.springframework.http.*;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/me")
+class MailController {
+    private final MailRouting routing;
+    MailController(MailRouting routing) { this.routing=routing; }
+
+    @GetMapping("/email")
+    MailRouting.State state(@AuthenticationPrincipal Member member) {
+        return routing.state(member); // Only the signed-in account.
+    }
+
+    record Destination(String destination) {}
+
+    @PostMapping("/email/destination")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void begin(@AuthenticationPrincipal Member member,@RequestBody Destination input) {
+        routing.begin(member,input.destination());
+    }
+
+    @PostMapping("/email/simulate")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void verify(@AuthenticationPrincipal Member member) { routing.simulate(member); }
+
+    @PutMapping("/email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void enable(@AuthenticationPrincipal Member member,@RequestBody MailRouting.Confirmation input) {
+        routing.decide(member,input,true);
+    }
+
+    @DeleteMapping("/email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void disable(@AuthenticationPrincipal Member member,@RequestBody MailRouting.Confirmation input) {
+        routing.decide(member,input,false);
+    }
+
+    @ExceptionHandler({Mailbox.Problem.class,HttpMessageNotReadableException.class})
+    ProblemDetail rejected(Exception error) {
+        String code=error instanceof Mailbox.Problem issue ? issue.code : "INVALID_INPUT";
+        var problem=ProblemDetail.forStatus(switch(code) {
+            case "MAIL_NOT_FOUND","UNAVAILABLE" -> HttpStatus.NOT_FOUND;
+            case "VERIFICATION_LIMIT","MAIL_CAPACITY","SEND_LIMIT" -> HttpStatus.TOO_MANY_REQUESTS;
+            case "REAUTH_REQUIRED" -> HttpStatus.PRECONDITION_REQUIRED;
+            case "ROUTING_UNAVAILABLE","SENDING_DISABLED" -> HttpStatus.SERVICE_UNAVAILABLE;
+            case "NO_HANDLE","ROUTE_CONFLICT","MAIL_DISABLED","KEY_CONFLICT","MAIL_FULL" -> HttpStatus.CONFLICT;
+            default -> HttpStatus.BAD_REQUEST;
+        });
+        problem.setProperty("code",code);
+        problem.setProperty("requestId",UUID.randomUUID().toString());
+        return problem;
+    }
+}
