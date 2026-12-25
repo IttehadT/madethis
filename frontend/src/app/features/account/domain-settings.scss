@@ -1,0 +1,41 @@
+/*
+ * The settings sheet supplies typography, focus rings and control heights.
+ * Use the existing glass surface, which becomes solid in reduced transparency.
+ * The accent highlights simulation and the deliberate confirmation action.
+ * Record values break inside the panel to preserve the phone layout.
+ * All color, spacing and border choices follow the installation theme.
+ */
+.routing,
+form {
+  display: grid; // The address fields and review lines stay in reading order.
+  gap: var(--md);
+  min-width: 0; // Long values should wrap inside a narrow grid track.
+}
+.routing {
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  padding: var(--lg);
+  border: var(--hairline);
+  border-radius: var(--tile-radius);
+  overflow-wrap: anywhere; // Verification values have no spaces.
+}
+.badge,
+.entry {
+  background: var(--web-tint);
+  padding: var(--sm) var(--md);
+  border-radius: var(--radius);
+}
+.badge,
+b {
+  font-size: 0.85rem;
+  color: var(--web-icon); // Shared website accent for light and dark themes.
+}
+.entry {
+  color: var(--ink);
+} // Keep record values readable.
+.primary {
+  background: var(--navy);
+} // Native buttons inherit the global focus state.
+button {
+  max-width: 100%;
+} // Allow a label to wrap on compact screens.

@@ -41,6 +41,16 @@ describe('Account request proof', () => {
     http.expectOne(root + 'csrf').flush({ token: 'three' }); // Login rotated the session.
     await vi.waitFor(() => http.expectOne(root + 'reauth').flush(null));
     await change;
+    // update: The confirmation carries only the approved preview ID. The provider never sees this browser.
+    const dns = api.confirmDomain('preview');
+    await vi.waitFor(() => {
+      const request = http.expectOne('/api/v1/me/domain');
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('three');
+      expect(request.request.body).toEqual({ previewId: 'preview', confirmed: true });
+      request.flush({ revision: 2, state: 'PENDING' }, { status: 202, statusText: 'Accepted' });
+    });
+    expect((await dns).revision).toBe(2);
     http.verify(); // No unplanned network requests.
   });
 });

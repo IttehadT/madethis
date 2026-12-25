@@ -1,0 +1,167 @@
+<!--
+  Choose a destination in the private settings area.
+  A compact summary shows the last provider read separately from pending edits.
+  Expand the form to change DNS. Submit only to request a preview.
+  Confirmation is a second, explicit action on the server's exact records.
+  Show which installation is simulated and who is responsible for HTTPS.
+  Long record values wrap, including a full verification ID on a phone.
+-->
+<div class="routing">
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+    <button type="button" (click)="error.set(''); refresh()">Refresh status</button>
+  }
+  @if (status(); as info) {
+    <!-- Keep provider acceptance separate from actual public availability. -->
+    <div class="row">
+      <strong>Website hosting</strong>
+      @if (info.simulated) {
+        <span class="badge">Local simulation</span>
+      }
+    </div>
+    <div aria-live="polite">
+      @switch (info.state) {
+        @case ('HOSTED') {
+          <p>Hosted · Unpublished. Visitors cannot see your personal details.</p>
+        }
+        @case ('PENDING') {
+          <p>Change pending · {{ info.attempts }} of 5 attempts used.</p>
+          @if (info.error) {
+            <p>Some changes may be incomplete. We’ll check again before retrying.</p>
+          }
+        }
+        @case ('ACCEPTED') {
+          <p>Provider accepted the change. DNS propagation may take time.</p>
+        }
+        @case ('ACTIVE') {
+          <p>External records verified. Check DNS propagation and HTTPS at your host.</p>
+        }
+        @case ('FAILED') {
+          <p role="alert">Change failed. A partial change may remain.</p>
+          @switch (info.error) {
+            @case ('DNS_CAPACITY') {
+              <p>Capacity is full. Retry later or return to hosted.</p>
+            }
+            @case ('DNS_CONFLICT') {
+              <p>Conflicting DNS records need operator review.</p>
+            }
+            @case ('PROTECTED_ADDRESS') {
+              <p>Choose a destination outside this platform.</p>
+            }
+            @default {
+              <p>Check the destination with your host before retrying.</p>
+            }
+          }
+        }
+      }
+    </div>
+    @if (info.simulated && info.state !== 'HOSTED') {
+      <small>No public DNS records change here.</small>
+    }
+    @if (info.observed.length) {
+      <strong>Last verified records</strong>
+      @for (entry of info.observed; track entry.type) {
+        <p class="entry">
+          <b>{{ entry.type }}</b> {{ entry.name }} → {{ entry.value }}
+        </p>
+      }
+    }
+    @if (info.state === 'PENDING' || info.state === 'FAILED') {
+      <strong>{{
+        info.action === 'EXTERNAL' ? 'Requested records' : 'Removing external records'
+      }}</strong>
+      @for (entry of info.desired; track entry.type) {
+        <p class="entry">
+          <b>{{ entry.type }}</b> {{ entry.name }} → {{ entry.value }}
+        </p>
+      }
+      <button type="button" (click)="refresh()" [disabled]="busy()">Check DNS status</button>
+    }
+    @if (!info.enabled) {
+      <p>DNS changes are temporarily disabled.</p>
+    } @else if (preview(); as plan) {
+      <!-- No editable fields survive into this single-use confirmation. -->
+      <strong>Review changes for {{ plan.name }}</strong>
+      @for (entry of plan.records; track entry.type) {
+        <p class="entry">
+          <b>{{ entry.type }}</b> {{ entry.name }} → {{ entry.value }}
+        </p>
+      }
+      <p>{{ plan.effect }}</p>
+      <small>Review again after five minutes. Cached DNS answers can outlast a change.</small>
+      <div class="row">
+        <button type="button" class="primary" [disabled]="busy()" (click)="confirm()">
+          Confirm DNS change
+        </button>
+        <button type="button" [disabled]="busy()" (click)="cancel()">Cancel DNS change</button>
+      </div>
+    } @else if (editing()) {
+      <!-- Only the selected route contributes fields to the preview. -->
+      <form (ngSubmit)="review()" autocomplete="off">
+        <p>
+          Attach this website name at your host. Use the destination it provides and set up HTTPS
+          there.
+        </p>
+        <div class="row">
+          <label class="choice"
+            ><input
+              type="radio"
+              name="kind"
+              [(ngModel)]="addresses"
+              [value]="false"
+            />Hostname</label
+          >
+          <label class="choice"
+            ><input type="radio" name="kind" [(ngModel)]="addresses" [value]="true" />IP
+            addresses</label
+          >
+        </div>
+        @if (addresses) {
+          <label>IPv4 address (A)<input name="ipv4" maxlength="15" [(ngModel)]="ipv4" /></label>
+          <label>IPv6 address (AAAA)<input name="ipv6" maxlength="39" [(ngModel)]="ipv6" /></label>
+        } @else {
+          <label
+            >Destination hostname (CNAME)<input
+              name="cname"
+              maxlength="254"
+              [(ngModel)]="cname"
+              autocapitalize="off"
+              spellcheck="false"
+          /></label>
+        }
+        <label
+          >Verification ID (optional)<input
+            name="verification"
+            maxlength="64"
+            [(ngModel)]="verification"
+            spellcheck="false"
+        /></label>
+        <small
+          >Only for a host that requests a 64-digit hexadecimal TXT value at asuid under your
+          name.</small
+        >
+        <div class="row">
+          <button type="submit" class="primary" [disabled]="busy()">Review DNS change</button>
+          <button type="button" [disabled]="busy()" (click)="cancel()">Cancel DNS change</button>
+        </div>
+      </form>
+    } @else {
+      <div class="row">
+        <button type="button" [disabled]="busy()" (click)="edit(info.desired)">
+          {{
+            info.state === 'HOSTED'
+              ? 'Connect external host'
+              : info.state === 'FAILED'
+                ? 'Review and retry'
+                : 'Change destination'
+          }}
+        </button>
+        @if (info.state !== 'HOSTED') {
+          <button type="button" [disabled]="busy()" (click)="review(true)">Return to hosted</button>
+        }
+      </div>
+    }
+  } @else if (!error()) {
+    <p aria-live="polite">Checking website hosting…</p>
+  }
+</div>

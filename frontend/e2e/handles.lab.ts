@@ -67,6 +67,31 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
       expect((await read('/', 'unknown-' + host)).status()).toBe(404); // Valid but unclaimed spelling.
       expect((await read('/', host, { 'X-Forwarded-Host': 'localhost:8080' })).status()).toBe(403);
     }
+    // update: Review a safe simulation, verify the exact record and return to a private page.
+    if (process.env['DNS_LAB'] === 'true') {
+      test.setTimeout(75000); // Allow two scheduled reads plus slow local browser startup.
+      const panel = winner.locator('app-domain-settings');
+      await expect(panel.getByText('Local simulation')).toBeVisible(); // Never point this lab at a real zone.
+      await panel.getByRole('button', { name: 'Connect external host' }).click();
+      const cname = panel.getByLabel('Destination hostname');
+      await cname.fill('localhost'); // The policy must run before confirmation.
+      await panel.getByRole('button', { name: 'Review DNS change' }).click();
+      await expect(panel.getByRole('alert')).toContainText('public hostname');
+      await cname.fill('Pages.GitHub.IO.');
+      await panel.getByRole('button', { name: 'Review DNS change' }).click();
+      await expect(panel.getByText(/Enable HTTPS/i)).toBeVisible();
+      await expect(panel.locator('.entry')).toContainText(new URL(href!).hostname);
+      await expect(panel.locator('.entry')).toContainText('pages.github.io');
+      await panel.getByRole('button', { name: 'Confirm DNS change' }).click();
+      await expect(panel.getByText(/Provider accepted/)).toBeVisible({ timeout: 10000 });
+      await expect(panel.getByText(/External records verified/)).toBeVisible({ timeout: 20000 });
+      await winner.reload(); // A fresh component must see the persisted provider observations.
+      await expect(panel.getByText('Last verified records')).toBeVisible();
+      await panel.getByRole('button', { name: 'Return to hosted' }).click();
+      await expect(panel.getByText(/Remove managed DNS records/)).toBeVisible();
+      await panel.getByRole('button', { name: 'Confirm DNS change' }).click();
+      await expect(panel.getByText(/Hosted · Unpublished/)).toBeVisible({ timeout: 10000 });
+    }
     // A regular sign-in gives ownership but does not unlock the release button.
     await expect(winner.getByRole('button', { name: 'Release name' })).toHaveCount(0);
     await winner.getByLabel('Current password').fill(passphrase);

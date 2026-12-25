@@ -1,6 +1,8 @@
 # madethis
 
-[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). External DNS, webmail, CV editing, PDF export, publishing and authenticated MCP tools remain planned.
+[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). Webmail, CV editing, PDF export, publishing and authenticated MCP tools remain planned.
+
+**External DNS works in local simulation.** [Website settings](http://127.0.0.1:4200/account/settings) let the owner review and confirm a destination, watch provider progress and return to unpublished hosting. See the [DNS lab](docs/DNS.md) for scope and recovery. Live DNS changes are disabled.
 
 **Phase 2 works locally.** See the [six handle lessons](docs/HANDLES.md) and [local wildcard exercise](docs/BUILD.md#native-wildcard-check). [Register](http://127.0.0.1:4200/account/signup) with the private development inbox or [sign in](http://127.0.0.1:4200/account/login) through a simulated provider. Passwords, verification, recovery, linked methods and session controls use Spring and PostgreSQL. See the [learning lab](docs/IDENTITY.md) and [progress tracker](docs/README.md). Production providers and public deployment remain disabled.
 

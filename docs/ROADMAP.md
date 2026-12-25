@@ -61,7 +61,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **5.2** Preview the exact records and HTTPS responsibility. On confirmation, switch desired mode, reserve capacity and store the job atomically. Phase 4.2 adds snapshot withdrawal to this transaction. [Lesson](DNS.md#52-confirm-and-reserve).
 - [x] **5.3** Build the durable PostgreSQL job runner with leases, revision checks, retry limits and recovery after restart. Simulate two workers and an outdated result. [Lesson](DNS.md#53-recover-interrupted-jobs).
 - [x] **5.4** Implement fake and server-only Cloudflare adapters. Reconcile exact managed records after timeouts and partial success. Preserve unrelated records and avoid duplicates. [Lesson](DNS.md#54-reconcile-provider-records).
-- [ ] **5.5** Show pending, accepted, propagation and failure states with bounded retry. Test target changes and exhausted quotas while hosted pages remain available.
+- [x] **5.5** Show pending, accepted, propagation and failure states with bounded retry. Test target changes and exhausted quotas while hosted pages remain available. [Lesson](DNS.md#55-review-changes-in-the-dashboard).
 - [ ] **5.6** Return to hosted mode, release or suspend a name. Require confirmed cleanup before reuse and serve a neutral page on return. Test mailbox independence in 6.2 and draft preservation in 4.5.
 
 **Demo** — Switch a test user to an external host, simulate a lost response and restart, then return to an unpublished hosted page without duplicate DNS changes.

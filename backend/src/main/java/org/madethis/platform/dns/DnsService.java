@@ -57,6 +57,20 @@ public class DnsService {
         }
     }
 
+    /** Only the owner sees destinations. Provider identifiers and private credentials stay on the server. */
+    record Status(long revision, String action, String state, List<DnsPolicy.Entry> desired,
+                  List<DnsPolicy.Entry> observed, int attempts, String error, boolean simulated, boolean enabled) {}
+
+    Status status(Member member) {
+        var view = store.view(member.owner());
+        var target = store.decode(view.target());
+        List<DnsPolicy.Entry> desired = target==null ? List.of() :
+                DnsPolicy.records(view.handle(),site.baseDomain(),target); // Always derive names from this installation.
+        String name = view.handle()+"."+site.baseDomain();
+        return new Status(view.revision(),view.action(),view.state(),desired,store.observed(view,name),
+                view.attempts(),view.error(),store.local(),store.enabled());
+    }
+
     /** Preview has no effect on capacity or public routing. */
     Intent preview(Member member, Choice choice) {
         var claim = store.owned(member.owner(), false); // Only this account's current handle.

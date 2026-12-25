@@ -27,7 +27,8 @@
         }}</strong>
       </div>
       @if (current.status === 'ACTIVE') {
-        <p>Hosted · Unpublished. Visitors cannot see your personal details.</p>
+        <!-- update: This panel owns live routing status and keeps pending choices separate. -->
+        <app-domain-settings />
         <!-- Hide the destructive action until the parent reports a fresh identity check. -->
         @if (!recent()) {
           <p>To release this name, complete the security check below.</p>

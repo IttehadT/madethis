@@ -257,4 +257,27 @@ class DnsFlowTest extends PostgresIntegrationTest {
         assertThat(state()).isEqualTo("FAILED");
         assertThat(simulator.list()).containsExactly(saved);
     }
+
+    @Test
+    void ownerSeesSeparateDesiredAndObservedValuesWhileChangingTarget() throws Exception {
+        var owner = member();
+        var stranger = member();
+        submit(owner,dns.preview(owner,EXTERNAL));
+        worker.runOne();
+        assertThat(dns.status(owner).state()).isEqualTo("ACCEPTED");
+        var next = new DnsService.Choice("EXTERNAL",new DnsPolicy.Target("new.github.io",null,null,null));
+        submit(owner,dns.preview(owner,next));
+        var pending = dns.status(owner);
+        assertThat(pending.observed().getFirst().value()).isEqualTo("pages.github.io");
+        assertThat(pending.desired().getFirst().value()).isEqualTo("new.github.io");
+        var auth = UsernamePasswordAuthenticationToken.authenticated(stranger,null,List.of());
+        mvc.perform(get(PATH).header("Host",HOST).with(authentication(auth)).param("owner",owner.owner().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.observed").isEmpty())
+                .andExpect(jsonPath("$.state").value("HOSTED"));
+        mvc.perform(get(PATH).header("Host",HOST)).andExpect(status().isForbidden());
+        store.inventory(0);
+        assertThatThrownBy(() -> submit(stranger,dns.preview(stranger,EXTERNAL))).isInstanceOf(DnsService.Refusal.class);
+        mvc.perform(get("/").header("Host",store.owned(stranger.owner(),false).handle()+"."+HOST))
+                .andExpect(status().isOk()); // A full zone does not prevent normal wildcard hosting.
+    }
 }

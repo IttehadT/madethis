@@ -50,6 +50,30 @@ class DnsStore {
                 .orElseThrow(() -> new DnsService.Refusal("NO_HANDLE"));
     }
 
+    record View(String handle, long revision, String action, String state, String target, String observed,
+                int attempts, String error) {}
+
+    View view(UUID owner) {
+        // Read the job and claim together. Never accept an owner or record ID from a query parameter.
+        return db.sql("""
+                SELECT h.handle,h.revision,coalesce(j.action,'HOSTED') AS action,coalesce(j.state,'HOSTED') AS state,
+                    j.target::text,coalesce(j.observed,'[]'::jsonb)::text AS observed,coalesce(j.attempts,0) AS attempts,
+                    j.error FROM platform.handles h LEFT JOIN platform.dns_jobs j ON j.handle_id=h.id
+                WHERE h.user_id=:owner AND (j.scope IS NULL OR j.scope=:scope)
+                """).param("owner",owner).param("scope",scope).query(View.class).optional()
+                .orElseThrow(() -> new DnsService.Refusal("NO_HANDLE"));
+    }
+
+    DnsPolicy.Target decode(String raw) {
+        return raw==null ? null : json.readValue(raw,DnsPolicy.Target.class); // A withdrawal has no new target.
+    }
+
+    java.util.List<DnsPolicy.Entry> observed(View view, String name) {
+        return java.util.Arrays.stream(json.readValue(view.observed(),DnsQueue.Seen[].class))
+                .map(row -> new DnsPolicy.Entry(row.type(),DnsPolicy.name(name,row.type()),row.value()))
+                .toList(); // Omit provider IDs and reconstruct the hostname from current settings.
+    }
+
     record Allocation(UUID id, String handle, int reserved) {}
 
     java.util.List<Allocation> allocations() {

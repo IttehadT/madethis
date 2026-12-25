@@ -112,7 +112,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         // update: Confirm an exact session preview only with a still-active account.
                         .requestMatchers(HttpMethod.PUT, "/api/v1/me/domain") // update: Both writes require a live grant.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me") // update: Both owner views require a live grant.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me", "/api/v1/me/domain") // update: Private account views.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
                 .build(); // Return the finished chain. The semicolon ends this multi-line statement.

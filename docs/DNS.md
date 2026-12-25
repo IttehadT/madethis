@@ -37,3 +37,11 @@ The [worker](../backend/src/main/java/org/madethis/platform/dns/DnsWorker.java) 
 **Check yourself.** What survives a restart? Why read twice? What does a conflict do? PostgreSQL retains both job and simulated remote data. The first read prevents duplicate mutations, the second verifies results, and conflicting records require review. See [operator checks](OPERATIONS.md#external-dns-operator-checks) for real setup later.
 
 **Evidence** — Nineteen checks passed including lost responses, partial success, replacement, duplicates, unmanaged records, mocked Cloudflare HTTP and V10. No live zone access.
+
+## 5.5 Review changes in the dashboard
+
+Open [account settings](http://127.0.0.1:4200/account/settings) with a local test claim. Choose **Connect external host**. Try `localhost`, then replace it with `pages.github.io` in the simulation. Review the exact name, destination and HTTPS responsibility. Confirm once. The [Angular panel](../frontend/src/app/features/account/domain-settings.ts) polls the owner API six times at most. The preview never includes a provider token. The form sends only the preview ID and confirmation on the final PUT.
+
+**Check yourself.** What is pending? Does provider acceptance prove HTTPS works? What does retry do? Pending means the provider work is queued or incomplete. A repeat read confirms records while public DNS caches and the host certificate remain independent. A manual retry creates a fresh reviewed revision.
+
+**Evidence** — All 80 backend and 3 Angular tests passed. Formatting, lint and production build passed. The two-browser lab exercised invalid input, preview, acceptance, verified records, reload and hosted return.

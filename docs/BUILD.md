@@ -320,6 +320,36 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+Repeat [the frontend checks](#4-angular-and-browser-checks) with the new backend running. For the extended native lab use a fresh rate window and two disposable test addresses. The lab exercises only local simulation. The final release action applies to its own generated name. Expect one passing browser test. If a status stalls, check the scheduler, database and current API response before retrying.
+
+```powershell
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account e2e/handles.lab.ts
+$env:EDGE_BROWSER = 'true'
+$env:HANDLE_LAB = 'true'
+$env:DNS_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB, Env:DNS_LAB
+Set-Location ..
+```
+
+### Checkpoint 5.5
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src frontend/e2e README.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: review and track external hosting changes on the owner dashboard"
+git status --short --branch
+```
+
 ### Checkpoint 5.4
 
 ```powershell

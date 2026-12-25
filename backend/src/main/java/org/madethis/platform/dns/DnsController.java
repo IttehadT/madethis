@@ -23,6 +23,11 @@ class DnsController {
     private final DnsService service;
     DnsController(DnsService service) { this.service = service; }
 
+    @GetMapping
+    DnsService.Status status(@AuthenticationPrincipal Member member) {
+        return service.status(member); // The session is the sole source of account identity.
+    }
+
     @PostMapping("/preview")
     DnsService.Preview preview(@AuthenticationPrincipal Member member, @RequestBody DnsService.Choice choice,
                                HttpSession session) {

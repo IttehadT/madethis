@@ -1,5 +1,5 @@
 /*
- * update: The account and handle screens share a same-origin JSON client.
+ * update: The account, DNS and handle screens share a same-origin JSON client.
  * Links arrive as a URL fragment, which stays in the browser.
  * Before Angular starts routing, capture a recognized proof in memory.
  * Replace the history entry so copying the page URL cannot share the proof.
@@ -39,6 +39,8 @@ export class AccountApi {
 
   /** Resolve fixed feature paths before sending a session proof to this installation. */
   private endpoint(action: string): string {
+    if (action === 'domain') return '/api/v1/me/domain'; // update: Read or confirm one reviewed change.
+    if (action === 'preview') return '/api/v1/me/domain/preview'; // Only a preview is stored in the session.
     if (action === 'dashboard') return '/api/v1/me'; // Private website summary.
     if (action === 'release') return '/api/v1/me/handle/release'; // update: Explicit reauthenticated removal.
     if (action === 'claim') return '/api/v1/handles'; // Claim by authenticated session.
@@ -51,11 +53,21 @@ export class AccountApi {
   }
 
   /** A mutation is submitted once with the CSRF proof belonging to its current session. */
-  async post<T = void>(action: string, body: object): Promise<T> {
+  post<T = void>(action: string, body: object): Promise<T> {
+    return this.write<T>('POST', action, body);
+  }
+
+  /** Confirm only the preview ID held by the current browser session. */
+  confirmDomain(previewId: string): Promise<{ revision: number }> {
+    return this.write('PUT', 'domain', { previewId, confirmed: true });
+  }
+
+  private async write<T>(method: 'POST' | 'PUT', action: string, body: object): Promise<T> {
     const csrf = await this.requestToken(); // A new page always checks its current cookie.
     try {
       return await firstValueFrom(
-        this.http.post<T>(this.endpoint(action), body, {
+        this.http.request<T>(method, this.endpoint(action), {
+          body, // update: Preview and confirmation share CSRF and timeout handling.
           headers: { 'X-CSRF-TOKEN': csrf.token },
           timeout: 10000,
         }),

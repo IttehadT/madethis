@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account, handle and DNS API",
-    "version": "5.2.0",
+    "version": "5.5.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
@@ -65,6 +65,47 @@
       }
     },
     "/api/v1/me/domain": {
+      "get": {
+        "summary": "Read private requested and last verified records",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read private requested and last verified records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Claim or revision changed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      },
       "put": {
         "summary": "Confirm the current five-minute preview",
         "security": [
@@ -1122,6 +1163,68 @@
       }
     },
     "schemas": {
+      "DnsStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "ACTIVE",
+              "FAILED",
+              "HOSTED"
+            ]
+          },
+          "desired": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/DnsEntry"
+            }
+          },
+          "observed": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/DnsEntry"
+            }
+          },
+          "attempts": {
+            "type": "integer",
+            "maximum": 5
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "state",
+          "desired",
+          "observed",
+          "attempts",
+          "error",
+          "simulated",
+          "enabled"
+        ]
+      },
       "DnsChoice": {
         "type": "object",
         "additionalProperties": false,
