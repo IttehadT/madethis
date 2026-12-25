@@ -47,3 +47,17 @@ Follow the [integration tests](../backend/src/test/java/org/madethis/platform/au
 1. Can a new subject use an existing verified email to sign in? No. The owner signs in first and explicitly links the new method.
 2. What happens on cancellation? The server removes the pending request without opening a grant.
 3. What does a simulated outage prove? The application refuses login and returns a safe failure. Actual GitHub availability and permissions still require the [operator check](OPERATIONS.md#33-login-and-account-mail-setup).
+
+## 1.7 Google identity tokens
+
+**Try it.** Use **Continue with Google** and approve the synthetic account. Observe the same settings page used for email and GitHub. Sign out. Google has no access to this local exercise. The local issuer has its own key pair, generated at startup.
+
+**Trace one token.** [GoogleIdentity](../backend/src/main/java/org/madethis/platform/auth/GoogleIdentity.java) uses Nimbus to sign a short-lived fixture. Spring validates the signature, issuer, audience, lifetime, subject, verified email and nonce. The issuer identifies who signed the token. The audience identifies the client it was intended for. The nonce ties it to this particular request. The `sub` claim supplies the provider's stable identifier. Stored identities include both the provider and subject so equal subject strings from different issuers cannot collide.
+
+**Read the Java.** In `new JwtClaimValidator<Boolean>("email_verified", Boolean.TRUE::equals)` the generic type describes the expected claim. The method reference supplies a predicate that accepts only true. See [Google's OpenID Connect guidance](https://developers.google.com/identity/openid-connect/openid-connect) for the live protocol.
+
+**Check yourself**
+
+1. Is a valid signature enough? No. A signed token issued for another client or another request must be rejected too.
+2. Can a second browser finish the first one's approval? No. Its session lacks the original state.
+3. What remains for 8.8? Real provider registration, HTTPS callbacks, network token exchange, issuer keys, consent and controlled live verification. The fixture key is never trusted in production.

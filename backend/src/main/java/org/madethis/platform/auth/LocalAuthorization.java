@@ -42,16 +42,20 @@ class LocalAuthorization {
     private static final String KEY = LocalAuthorization.class.getName(); // One outstanding request per session.
     private final GitHubIdentity github; // Fixed server-owned GitHub fixture.
 
-    LocalAuthorization(GitHubIdentity github) {
+    private final GoogleIdentity google; // Local signed OpenID Connect issuer.
+
+    LocalAuthorization(GitHubIdentity github, GoogleIdentity google) {
+        this.google = google;
         this.github = github;
     }
 
     Challenge begin(String provider, String action, AccountSessions.Member member, HttpServletRequest browser) {
-        if (!"github".equals(provider)) throw PasswordPolicy.invalid(); // Only registered fixtures are allowed.
+        if (!"github".equals(provider) && !"google".equals(provider)) throw PasswordPolicy.invalid();
         if (!"login".equals(action) || member != null) throw AccountSessions.denied(); // No automatic linking.
         var client = ClientRegistration.withRegistrationId(provider)
                 .clientId("local-" + provider).clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
-                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE).scope("user:email")
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .scope("google".equals(provider) ? new String[]{"openid", "email"} : new String[]{"user:email"})
                 .authorizationUri("https://provider.invalid/authorize").tokenUri("https://provider.invalid/token")
                 .redirectUri("http://127.0.0.1:4200/account/login").build(); // No network round trip in simulation.
         var resolver = new DefaultOAuth2AuthorizationRequestResolver(new InMemoryClientRegistrationRepository(client), "/authorize");
@@ -82,8 +86,9 @@ class LocalAuthorization {
                 .redirectUri(saved.request().getRedirectUri()).build(); // Use the registered callback only.
         var exchange = new OAuth2AuthorizationExchange(saved.request(), response);
         try {
-            AuthenticationProvider provider = new OAuth2LoginAuthenticationProvider(
-                    grant -> token(exchange).build(), user -> github.localProfile()); // Simulate only external services.
+            AuthenticationProvider provider = "google".equals(saved.client().getRegistrationId())
+                    ? google.provider(token(exchange), (String) saved.request().getAdditionalParameters().get("nonce"))
+                    : new OAuth2LoginAuthenticationProvider(grant -> token(exchange).build(), user -> github.localProfile());
             var result = (OAuth2LoginAuthenticationToken) provider.authenticate(
                     new OAuth2LoginAuthenticationToken(saved.client(), exchange)); // Spring checks the exchange.
             var user = result.getPrincipal(); // Consume the identity immediately and discard the access token.

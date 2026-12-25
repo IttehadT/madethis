@@ -186,6 +186,40 @@ class AccountFlowTest extends PostgresIntegrationTest {
                 java.util.List.of(new GitHubIdentity.Email(email, true, false)))).hasMessageContaining("401");
     }
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean GoogleIdentity google; // Stub token issuance only.
+
+    @Test
+    void googleRequiresASignedTokenForThisBrowserAndClient() throws Exception {
+        var browser = new MockHttpSession();
+        var wrongBrowser = new MockHttpSession();
+        var original = start(browser, "google", "login");
+        send(wrongBrowser, "provider/finish", original, 400); // A different session has no matching intent.
+        doAnswer(call -> google.sign(call.getArgument(0), "local-google", email, true, java.time.Instant.now()))
+                .when(google).issue(anyString()); // Use a unique synthetic address with a real signature.
+        send(browser, "provider/finish", original, 204);
+        profile(browser, 200); // A valid issuer, subject, nonce and verified address created a session.
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.auth_identities WHERE provider='google' AND user_id="
+                + "(SELECT id FROM platform.users WHERE email=?)", Integer.class, email)).isOne();
+    }
+
+    @Test
+    void invalidGoogleClaimsAndOutageFailClosed() throws Exception {
+        var browser = new MockHttpSession();
+        var now = java.time.Instant.now();
+        doAnswer(call -> google.sign("incorrect", "local-google", email, true, now)) // Nonce from another login.
+                .doAnswer(call -> google.sign(call.getArgument(0), "another-client", email, true, now))
+                .doAnswer(call -> google.sign(call.getArgument(0), "local-google", email, false, now))
+                .doAnswer(call -> google.sign(call.getArgument(0), "local-google", email, true, now.minusSeconds(600)))
+                .doReturn("invalid.token.value") // No usable signature.
+                .doThrow(new org.springframework.web.client.ResourceAccessException("simulated provider down"))
+                .when(google).issue(anyString());
+        for (int i = 0; i < 5; i++) { // Each failed callback requires a new state and nonce.
+            send(browser, "provider/finish", start(browser, "google", "login"), 401);
+        }
+        send(browser, "provider/finish", start(browser, "google", "login"), 503); // Provider unavailable.
+        profile(browser, 403); // No invalid result may establish a local login.
+    }
+
     @AfterEach
     void clean() {
         db.update("DELETE FROM platform.users WHERE email = ?", email); // Also removes dependent link digests.

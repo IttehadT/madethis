@@ -73,13 +73,17 @@ test('email confirmation requires a deliberate submission', async ({ page, reque
 });
 
 // Simulated approvals still exercise real session rotation and persistent identity lookup.
-test('GitHub cancellation and local sign-in', async ({ page }) => {
-  await page.goto('/account/login');
-  await page.getByRole('button', { name: 'Continue with GitHub' }).click();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Continue with GitHub' }).click();
-  await page.getByRole('button', { name: 'Continue with test account' }).click();
-  await expect(page.getByText('github@example.test', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:4200/');
-});
+for (const provider of ['GitHub', 'Google']) {
+  test(provider + ' cancellation and local sign-in', async ({ page }) => {
+    await page.goto('/account/login');
+    await page.getByRole('button', { name: 'Continue with ' + provider }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Continue with ' + provider }).click();
+    await page.getByRole('button', { name: 'Continue with test account' }).click();
+    await expect(
+      page.getByText(provider.toLowerCase() + '@example.test', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('http://127.0.0.1:4200/');
+  });
+}

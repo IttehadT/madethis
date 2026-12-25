@@ -91,7 +91,7 @@ public class AccountSessions {
     }
 
     List<String> availableProviders() {
-        return providers.isPresent() ? List.of("github") : List.of(); // Do not advertise disabled sign-in methods.
+        return providers.isPresent() ? List.of("github", "google") : List.of(); // Hide disabled methods.
     }
 
     LocalAuthorization.Challenge begin(String provider, String action, Member member, HttpServletRequest request) {

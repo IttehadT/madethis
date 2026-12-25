@@ -2,7 +2,7 @@
 
 Preview a personal website address and matching email address from one name. The planned service will support automatic claims, external websites, private webmail, CV editing, PDF export, publication and authenticated MCP clients.
 
-**Phase 1 · GitHub identity verified locally through 1.6.** Next is 1.7 for simulated Google sign-in. See the [identity lessons](docs/IDENTITY.md) and [progress tracker](docs/README.md). Live providers remain disabled.
+**Phase 1 · Google identity tokens verified locally through 1.7.** Next is 1.8 for account settings. See the [identity lessons](docs/IDENTITY.md) and [progress tracker](docs/README.md). Live providers remain disabled.
 
 The goal is a free, open-source service. Hosted pages share one wildcard DNS record. External DNS records and email addresses have separate limits, so check their availability before offering either feature. The operator pays for the domain and keeps the deployment within free provider allowances.
 

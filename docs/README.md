@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 1 · GitHub identity verified locally through 1.6.** Next is 1.7 for simulated Google sign-in. See the [identity lessons](IDENTITY.md) and [build guide](BUILD.md). Live provider checks and hosted CI remain open.
+**Phase 1 · Google identity tokens verified locally through 1.7.** Next is 1.8 for account settings. See the [identity lessons](IDENTITY.md) and [build guide](BUILD.md). Live provider checks and hosted CI remain open.
 
 ## Where to look
 
@@ -58,6 +58,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 1.4 | 38 backend and four browser tests passed. Lint and Angular production build passed. Confirmed pending, expired, single-use and Argon2id behavior with local PostgreSQL. | Next is 1.5 for sign-in and recovery. |
 | 2026-12-25 | 1.5 | 40 backend tests and four browser tests passed, including login rotation, reset, grant revocation, denied unverified access and logout. Lint and Angular production build passed. | Next is 1.6 for simulated GitHub sign-in. |
 | 2026-12-25 | 1.6 | 42 backend tests and five Edge tests passed, plus lint and build. Checked private and missing email, cancellation, replay, provider outage and collision. | Next is 1.7 for simulated Google sign-in. |
+| 2026-12-25 | 1.7 | 44 backend and six browser tests passed plus lint. Verified the signed local token, rejected mismatched browser, nonce, audience, expiry, unverified email, malformed token and outage. | Next is 1.8 for account settings. |
 
 ## Open issues and decisions
 
