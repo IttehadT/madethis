@@ -372,3 +372,23 @@ git diff --cached --check
 git commit -m "feat: protect verified email changes, linked methods and session controls"
 git status --short --branch
 ```
+
+### First GitHub publication
+
+The owner authorized the public [madethis repository](https://github.com/IttehadT/madethis). Git Credential Manager supplies the saved GitHub sign-in. Run Git commands from the repository root. This is the first-publication command record. Use the existing remote on subsequent pushes.
+
+```powershell
+git status --short --branch
+git diff --check
+git add -- README.md config/project.env docs/BUILD.md docs/README.md
+git diff --cached --check
+git commit -m "docs: record GitHub repository publication"
+git switch main
+git merge --ff-only feature/identity
+git remote add origin https://github.com/IttehadT/madethis.git
+git push --set-upstream origin main
+git ls-remote --symref origin HEAD refs/heads/main
+git switch feature/identity
+```
+
+The fast-forward moves local `main` to the completed Phase 1 history while preserving each commit. `origin` names the GitHub destination. `--set-upstream` makes `origin/main` the tracking branch for local `main`. The remote check should show `HEAD` pointing to `refs/heads/main` and the same commit for both refs. If a push fails, read the error before retrying. Reauthenticate with Git Credential Manager if GitHub rejects the saved sign-in.

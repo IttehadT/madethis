@@ -48,7 +48,7 @@ Local development must be reproducible without a paid account, live credentials 
 
 ## Contributing
 
-- Contributions are welcome after the source repository is published. Be considerate and keep discussions focused on the project.
+- Contributions are welcome. Be considerate and keep discussions focused on the project.
 - Open an issue for substantial changes. Small documentation, accessibility, translation, test and bug-fix contributions are welcome.
 - Keep new feature work within the documented scope. Update the relevant document when an agreed decision changes.
 - Do not commit secrets, real user data, access tokens, provider credentials, private CVs, email contents, local database files, generated build directories or licensed assets that cannot be redistributed.

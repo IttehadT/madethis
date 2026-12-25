@@ -66,7 +66,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | Related item | What remains unresolved | How we will resolve it |
 | --- | --- | --- |
 | 0.4, 0.7, 0.9 | Windows has no Docker engine or installed WSL distribution. A standalone Compose CLI can validate YAML only. | Once a Linux container engine is available, run the default Maven suite without the native switch and exercise the [Compose stack](OPERATIONS.md#23-local-compose) from a fresh checkout. |
-| 0.9, 8.7 | The GitHub source link is derived from provisional metadata. The workflow has no hosted run. | Owner confirms the repository and authorizes publication and a hosted CI check. |
+| 0.9, 8.7 | [The public GitHub repository](https://github.com/IttehadT/madethis) uses the configured author and repository name. | Verify the hosted workflow and repository protections. |
 | 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
