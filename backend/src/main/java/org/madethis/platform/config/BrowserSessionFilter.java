@@ -32,7 +32,8 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
     private final Set<String> hosts; // Each entry is an exact permitted Host header.
     private final String productionOrigin; // Local mode leaves this null because it accepts several loopback hosts.
     private final Clock clock; // A field keeps the constructor argument available to future requests.
-    private final Map<String, Integer> counts = new HashMap<>(); // Keys are socket peers, never forwarded values.
+    private final Map<String, Integer> searches = new HashMap<>(); // Independent allowance for public searches.
+    private final Map<String, Integer> sessions = new HashMap<>(); // Keys are socket peers, never forwarded values.
     private long window = -1; // No minute has been seen on a newly started process.
 
     /** Build the allowlist once. No user-controlled subdomain is a member. */
@@ -72,11 +73,12 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
             return; // Do not read an untrusted session on this path.
         }
 
-        // Public reads need no session. Every other path shares the bounded request budget.
+        // update: A public search costs one search slot even for an invalid label.
+        boolean search = read && path.equals("/api/v1/handles/availability");
         // The parentheses keep both public routes subject to the same read-only test.
-        boolean publicRead = read && (path.equals("/api/v1/config") || path.equals(Installation.LOGO_PATH)
+        boolean publicRead = search || read && (path.equals("/api/v1/config") || path.equals(Installation.LOGO_PATH)
                 || path.equals("/api/v1/auth/providers")); // Static installation choices also read no user data.
-        if (!publicRead && !admit(request.getRemoteAddr(), response)) { // !admit means this peer has no remaining budget.
+        if ((search || !publicRead) && !admit(request.getRemoteAddr(), response, search)) { // !admit means this peer has no remaining budget.
             response.setStatus(429); // Too Many Requests, with a Retry-After header from admit().
             return; // End processing immediately so the rejected attempt cannot allocate a session.
         }
@@ -138,16 +140,19 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
 
     /** synchronized protects the check and increment across Tomcat worker threads in this one JVM. */
     // A boolean result tells the caller whether it may proceed.
-    private synchronized boolean admit(String peer, HttpServletResponse response) {
+    private synchronized boolean admit(String peer, HttpServletResponse response, boolean search) {
+        var counts = search ? searches : sessions; // Pick one counter without charging the other.
+        int limit = search ? 20 : PER_MINUTE; // Smaller allowance for public enumeration.
         long seconds = clock.instant().getEpochSecond(); // Seconds since the Unix epoch.
         long minute = seconds / 60; // Integer division groups requests into fixed minute windows.
         if (minute != window) { // != starts a new window on the first request in a different minute.
-            counts.clear(); // Previous counters expire together. The map stays bounded.
+            searches.clear(); // Both maps use the same clock.
+            sessions.clear(); // Previous counters expire together. The map stays bounded.
             window = minute; // Start counting in the new minute.
         }
         int used = counts.getOrDefault(peer, 0); // A previously unseen peer starts at zero.
         // At capacity, existing peers may still use their remaining allowance.
-        if (used >= PER_MINUTE || (used == 0 && counts.size() >= MAX_PEERS)) {
+        if (used >= limit || (used == 0 && counts.size() >= MAX_PEERS)) {
             response.setHeader("Retry-After", Long.toString(60 - seconds % 60)); // Seconds until the next window.
             return false; // Never grow the map beyond its limit.
         }

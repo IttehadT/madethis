@@ -186,4 +186,18 @@ class BrowserSessionTest extends PostgresIntegrationTest { // Reuse the syntheti
             if (i == 61) assertThat(response.getHeader("Retry-After")).isEqualTo("60");
         }
     }
+
+    @Test // Separate search throttling must leave sign-in usable.
+    void searchBudgetIsIndependent() throws Exception {
+        var guard = new BrowserSessionFilter("profiles.test", true, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+        for (int i = 1; i <= 22; i++) { // Exhaust search, then ask for session proof.
+            String path = i == 22 ? BrowserSessionController.CSRF : "/api/v1/handles/availability";
+            var request = new MockHttpServletRequest("GET", path); // Reuse the default socket peer.
+            request.addHeader("Host", HOST); // Valid local host.
+            var response = new MockHttpServletResponse(); // Fresh response for this attempt.
+            guard.doFilter(request, response, (req, res) -> res.getWriter().write("ok"));
+            assertThat(response.getStatus()).isEqualTo(i == 21 ? 429 : 200); // Only search 21 fails.
+            if (i == 21) assertThat(response.getHeader("Retry-After")).isEqualTo("60"); // Full minute remaining.
+        }
+    }
 }

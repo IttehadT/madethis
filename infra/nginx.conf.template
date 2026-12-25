@@ -1,7 +1,7 @@
 # update: The local gateway decides which requests may reach Spring.
 # Compose substitutes the test domain at startup while Nginx resolves its own variables per request.
 # Select a server by Host before looking at any route.
-# Serve the Angular build from disk and proxy only four approved API paths.
+# Serve the Angular build and proxy only explicitly approved routes.
 # Preserve the original Host and Origin so the Java policy checks the same browser address.
 # Bound session traffic per connected address before it reaches the shared upstream.
 # No private health or administration endpoint is reachable through this file.
@@ -51,8 +51,8 @@ server {
     limit_req_status 429;
 
     # GET reads the public settings or the optional image without creating a session.
-    # Match two named public paths from start to end.
-    location ~ ^/api/v1/(config|brand-logo)$ {
+    # update: Include read-only search. Spring applies its own bounded search budget.
+    location ~ ^/api/v1/(config|brand-logo|handles/availability)$ {
         # Permit reads only.
         limit_except GET { deny all; }
         # Pass the original path to Spring on the private network.

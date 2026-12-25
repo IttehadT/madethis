@@ -98,7 +98,8 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/resend",
                                 "/api/v1/auth/confirm", "/api/v1/auth/login", "/api/v1/auth/forgot",
                                 "/api/v1/auth/reset").permitAll() // Guest writes require origin and CSRF proof.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers", "/api/v1/handles/availability")
+                        .permitAll() // update: Anonymous users can check one name without signing in.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/provider/start", "/api/v1/auth/provider/finish")
                         .access((auth, context) -> new AuthorizationDecision(local)) // Simulator is strictly local.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/reauth", "/api/v1/auth/unlink",

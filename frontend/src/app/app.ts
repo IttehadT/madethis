@@ -61,7 +61,7 @@ export class App {
         next: (site) => {
           // The next callback receives a successful reply.
           this.title.setTitle(
-            site.brandName + (this.account ? ' • Account' : ' • Address preview'),
+            site.brandName + (this.account ? ' • Account' : ' • Find a name'),
           ); // Use the configured brand.
           this.identity.set(site); // The template can now display the page.
         },

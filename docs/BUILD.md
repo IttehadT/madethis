@@ -313,6 +313,22 @@ git commit -m "feat: verify email before choosing a password"
 git status --short --branch
 ```
 
+### Checkpoint 2.2
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- README.md backend/src docs frontend/src frontend/e2e infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: check handle availability from the public search form"
+git status --short --branch
+```
+
+In section 4, run `npm.cmd run e2e -- preview.spec.ts` for just the two home tests. Format edited files from `frontend` with `.\node_modules\.bin\prettier.cmd --write src/app/features/home src/app/app.spec.ts e2e/preview.spec.ts`. After restarting Spring, try `curl.exe -fsS 'http://127.0.0.1:4200/api/v1/handles/availability?handle=Samira-01'`. The status depends on local claims.
+
 ### Checkpoint 1.5
 
 Local history on `feature/identity`. Review new files and the staged summary before saving this checkpoint. No push.

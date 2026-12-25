@@ -68,15 +68,9 @@
     <dialog #guide aria-labelledby="guide-title">
       <!-- The id supplies the dialog's accessible title. -->
       <h2 id="guide-title">How it works</h2>
-      <!-- Explain the output before describing limitations. -->
-      <p>
-        Enter a name to see how it would look in a website address and a matching email address.
-      </p>
-      <!-- Address formatting has no account or delivery side effects. -->
-      <p>
-        The preview stays in your browser. It doesn't check availability, reserve a name or activate
-        a mailbox.
-      </p>
+      <!-- update: Explain what reaches the server and what the response means. -->
+      <p>Search sends your proposed name to this installation when you submit. Use letters A–Z, digits and internal hyphens. System names are reserved.</p>
+      <p>Results show availability without naming the owner. A search does not reserve a name, publish a page or activate email.</p>
       <!-- Close the native dialog and restore keyboard focus. -->
       <button type="button" (click)="guide.close()">Got it</button>
     </dialog>

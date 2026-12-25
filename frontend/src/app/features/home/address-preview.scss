@@ -1,9 +1,9 @@
 /*
- * Styles are scoped to the address preview component.
+ * update: Styles are scoped to the address preview component.
  * The first section layers the grid behind the text and envelope.
  * The inner desktop layout shares available width between two columns.
  * The form keeps a solid background and one visible focus ring around its controls.
- * The two computed addresses appear in an equal-width results grid.
+ * Keep the address and registration action in the same responsive row.
  * At smaller widths results stack first, then the illustration moves above the field.
  * clamp sets a lower bound, a flexible middle value and an upper bound.
  */
@@ -70,7 +70,7 @@ form {
   max-width: 31rem; // Limit the desktop input length.
 }
 .field {
-  // The white field groups prefix, input and button.
+  // update: Group the name, domain suffix and search action.
   display: flex; // Arrange controls in one row.
   gap: var(--sm); // Leave a small gap between items.
   align-items: center; // Center the text and button vertically.
@@ -84,14 +84,17 @@ form {
     box-shadow: var(--focus); // Draw the shared keyboard ring around the group.
   }
 }
-.at, // Give the prefix and
+.suffix, // Give the suffix and
 input {
   // the typed characters matching sizes.
   font-size: clamp(1.25rem, 2vw, 1.6rem); // Scale text without shrinking below a readable size.
   letter-spacing: -0.04em; // Use consistent tracking for both.
 }
-.at {
-  // Style the decorative prefix.
+.suffix {
+  // update: Leave editing space even for long installation domains.
+  font-size: 1rem;
+  max-width: 42%;
+  overflow-wrap: anywhere;
   color: var(--web-icon); // Use the website accent.
   font-weight: 650; // Give the symbol emphasis.
 }
@@ -138,10 +141,9 @@ button {
   width: min(var(--content), 100% - 2 * var(--gutter)); // Align the results to the header.
   margin: clamp(36px, 6vh, 72px) auto; // Center horizontally with flexible vertical margins.
   display: grid; // Use CSS Grid for the two results.
-  grid-template-columns: repeat(
-    2,
-    minmax(0, 1fr)
-  ); // Two equal tracks may shrink below their text width.
+  grid-template-columns: minmax(0, 1fr) auto; // The website can wrap before the link.
+  align-items: center;
+  gap: var(--xl);
 }
 .address {
   // Group each icon with its label and address.
@@ -150,15 +152,6 @@ button {
   gap: var(--xl); // Keep space between the two.
   min-width: 0; // Allow wide strings to wrap inside the grid.
   padding-block: var(--sm); // Space the contents vertically.
-  &:last-child {
-    // The email result comes last.
-    border-left: var(--hairline); // Divide the website and email columns.
-    padding-left: 12%; // Give the second column an inset.
-  }
-  &:nth-child(2) {
-    // The visually hidden announcement is the first child, so the website comes second.
-    padding-right: var(--xl); // Leave room before the central divider.
-  }
   h2 {
     // Style the Website and Email labels.
     font-size: 0.98rem; // Keep captions near normal reading size.
@@ -188,10 +181,13 @@ button {
   color: var(--web-icon); // Use a blue stroke.
   background: var(--web-tint); // Add the matching tint.
 }
-.mail {
-  // Email icon palette.
-  color: var(--mail-icon); // Use violet outlines.
-  background: var(--mail-tint); // Choose the lighter mail tint.
+.results a {
+  // Give the next step a generous hit area without competing with search.
+  padding-block: var(--md);
+  font-weight: 600;
+}
+#hint {
+  overflow-wrap: anywhere; // A long candidate must fit the live region.
 }
 @media (max-width: 850px) {
   // Intermediate layouts need extra room for the names.
@@ -203,15 +199,6 @@ button {
     // Stack the result blocks earlier than the hero.
     grid-template-columns: 1fr; // Use a single track.
     gap: var(--lg); // Separate the stacked addresses.
-  }
-  .address:last-child {
-    // Remove the desktop email divider.
-    border: 0; // No vertical line is needed.
-    padding-left: 0; // Align the left edges again.
-  }
-  .address:nth-child(2) {
-    // Reset website spacing too.
-    padding-right: 0; // Recover the full width for its address.
   }
 }
 @media (max-width: 720px) {
@@ -246,6 +233,9 @@ button {
     padding-left: var(--md); // Reduce prefix padding.
     gap: var(--xs); // Tighten spacing between controls.
     border-radius: var(--radius); // Use smaller corners.
+  }
+  button svg {
+    display: none; // Keep the text label and give the input more space.
   }
   button {
     // Fit the action beside the editable field.

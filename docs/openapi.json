@@ -1,11 +1,47 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Installation and account API",
-    "version": "1.8.0",
+    "title": "Installation, account and handle API",
+    "version": "2.2.0",
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/handles/availability": {
+      "get": {
+        "summary": "Check one candidate without reserving it",
+        "parameters": [
+          {
+            "name": "handle",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or repeated handle"
+          },
+          "403": {
+            "description": "Host or origin denied"
+          },
+          "429": {
+            "description": "Search limit exceeded"
+          }
+        }
+      }
+    },
     "/api/v1/auth/reauth": {
       "post": {
         "summary": "Confirm the existing password for five minutes",
@@ -806,6 +842,29 @@
       }
     },
     "schemas": {
+      "Availability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "valid",
+          "handle",
+          "available"
+        ],
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
       "PublicIdentity": {
         "type": "object",
         "additionalProperties": false,

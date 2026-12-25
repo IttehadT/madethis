@@ -61,7 +61,7 @@ describe('Installation and preview', () => {
     expect(root.querySelector('.brand img')).toBeNull(); // No image should appear for null.
   });
 
-  it('uses a supplied logo and builds both addresses without an additional request', () => {
+  it('uses the configured logo and checks only submitted names', () => {
     // Now test the input and logo path.
     const { http, fixture, root } = render(); // Reset all component state.
     // Spread the fixture and replace just the logo.
@@ -76,14 +76,28 @@ describe('Installation and preview', () => {
       root.querySelector('form')?.dispatchEvent(new Event('submit')); // Run the submission handler.
       fixture.detectChanges(); // Make the new result visible to the test.
     };
-    submit('  Ann-Lee  '); // Include outer whitespace and mixed case.
-    expect(root.textContent).toContain('ann-lee.profiles.test'); // The website should be normalized.
-    expect(root.textContent).toContain('ann-lee@profiles.test'); // The email should use the same value.
-    // Try missing, short, malformed and oversized names.
-    for (const invalid of ['', 'ab', '-bad', 'a.b', 'xn--demo', 'a'.repeat(33)]) {
-      submit(invalid); // Repeat the exact same submission sequence.
-      expect(input.getAttribute('aria-invalid')).toBe('true'); // Invalid input should be announced.
-      expect(root.textContent).toContain('ann-lee.profiles.test'); // A failed edit preserves the prior preview.
-    }
+    // update: Only the server decides the canonical key. Editing cancels the obsolete request.
+    submit('first');
+    const stale = http.expectOne('/api/v1/handles/availability?handle=first');
+    submit('Ann-Lee');
+    expect(stale.cancelled).toBe(true); // A delayed reply cannot replace this result.
+    http
+      .expectOne('/api/v1/handles/availability?handle=Ann-Lee')
+      .flush({ valid: true, handle: 'ann-lee', available: true });
+    fixture.detectChanges(); // Render the accepted spelling and trusted domain together.
+    expect(root.textContent).toContain('ann-lee.profiles.test is available');
+    submit('admin'); // System names are rejected even if they look syntactically valid.
+    http
+      .expectOne('/api/v1/handles/availability?handle=admin')
+      .flush({ valid: false, handle: null, available: false });
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-invalid')).toBe('true'); // Announce the rejection.
+    submit('another'); // A busy server says nothing about availability.
+    http
+      .expectOne('/api/v1/handles/availability?handle=another')
+      .flush(null, { status: 429, statusText: 'Limited' });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Search limit reached');
+    expect(root.textContent).not.toContain('ann-lee'); // No stale success message.
   });
 });

@@ -17,7 +17,7 @@ test('real API, source credit and a keyboard-only address preview', async ({ pag
   expect(response.ok()).toBe(true); // Require success before reading JSON.
   const site: PublicIdentity = await response.json(); // The typed response gives expected website values.
   await page.goto('/'); // Navigate to the homepage.
-  await expect(page).toHaveTitle(site.brandName + ' • Address preview'); // Wait for the title to reflect the installation.
+  await expect(page).toHaveTitle(site.brandName + ' • Find a name'); // Wait for the title to reflect the installation.
   await expect(page.getByRole('link', { name: site.authorName })).toHaveAttribute(
     // Find the author link by its accessible name.
     'href', // Inspect its destination attribute.
@@ -46,10 +46,10 @@ test('real API, source credit and a keyboard-only address preview', async ({ pag
   const calls: string[] = []; // Prepare a list of subsequent network requests.
   page.on('request', (req) => calls.push(req.url())); // Record all calls from this point onward.
   await input.fill('Mai-01'); // Use a valid mixed-case example.
-  await input.press('Enter'); // Commit the valid preview.
-  await expect(page.getByText('mai-01.' + site.baseDomain)).toBeVisible(); // Check the lowercased site address.
-  await expect(page.getByText('mai-01@' + site.baseDomain)).toBeVisible(); // Check the matching email address.
-  expect(calls).toEqual([]); // Typing and previewing must stay local.
+  expect(calls).toEqual([]); // update: Typing stays local.
+  await input.press('Enter'); // Submit one check.
+  await expect(page.locator('#hint')).toContainText('mai-01.' + site.baseDomain); // The canonical result arrives.
+  expect(calls.map((url) => new URL(url).pathname)).toEqual(['/api/v1/handles/availability']); // One search.
 });
 
 test('mobile rebrand and fallback to a solid appearance after a failed first request', async ({
@@ -87,8 +87,8 @@ test('mobile rebrand and fallback to a solid appearance after a failed first req
   await expect(page.locator('.site')).toHaveCSS('color-scheme', 'dark'); // Check computed dark mode.
   await expect(page.locator('.source')).toHaveCSS('backdrop-filter', 'none'); // Check blur is disabled.
   await page.getByRole('textbox').fill('z'.repeat(32)); // Try the longest accepted name.
-  await page.getByRole('button', { name: 'Preview' }).click(); // Preview by clicking this time.
-  await expect(page.getByText('z'.repeat(32) + '@names.test')).toBeVisible(); // The full address must fit.
+  await page.getByRole('button', { name: 'Search' }).click(); // Preview by clicking this time.
+  await expect(page.getByText('z'.repeat(32) + '.names.test', { exact: true })).toBeVisible(); // The full address must fit.
   // A horizontal scrollbar would make the document wider than the viewport.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

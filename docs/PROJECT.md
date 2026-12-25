@@ -444,7 +444,7 @@ Issuance and consumption require an existing transaction. The confirmation and r
 
 The Angular home page reads `GET /api/v1/config` on the main host. The [OpenAPI contract](openapi.json) defines the public fields and image formats. A null `logoUrl` means the page displays the configured name as text and the image endpoint returns 404. The local gateway accepts the configured test domain on port 8080. Loopback aliases work on ports 4200 and 8080. The backend rejects unexpected hosts, `Forwarded` and `X-Forwarded-Host` with 403. The proxy rejects unknown hosts with 421.
 
-The [address preview](../frontend/src/app/features/home/address-preview.ts) formats examples locally. It makes no claim, availability, DNS or mail request. Actuator readiness is private and the MCP starter is test-only.
+The [search form](../frontend/src/app/features/home/address-preview.ts) requests availability on submit. One raw candidate of up to 128 Java string units passes through [the policy](../backend/src/main/java/org/madethis/platform/claim/HandlePolicy.java). A rejected spelling yields `valid=false`, `handle=null` and `available=false`. Search uses a separate fixed budget of 20 requests per connected peer per minute. A proxy can group multiple visitors under one peer until trusted client addressing is verified. Actuator readiness is private and the MCP starter is test-only.
 
 ### Browser session endpoints
 

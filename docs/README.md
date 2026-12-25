@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 2.1 complete locally.** The Java policy is ready. See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.2, public search.
+**Phase 2.2 complete locally.** [Search locally](http://127.0.0.1:4200/). See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.3, transactional ownership.
 
 ## Where to look
 
@@ -62,6 +62,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 1.8 | 50 backend, three Angular and six native Edge tests passed. All five migrations validated. Resend retired older proofs on confirmation. Format, lint and production build passed. Two-browser link, unlink, revoke and mobile checks passed. Temporary Nginx served deep links, denied anonymous settings and hid the local inbox. Three gateway tests passed and three native-only cases were skipped. | Phase 1 is ready for owner review. Phase 2.1 awaits approval. |
 | 2026-12-25 | Phase 1 review | Owner requested Phase 2. Created `feature/handles` from local `main`. | Live provider and container checks remain open. |
 | 2026-12-25 | 2.1 | Four HandlePolicyTest cases passed, covering boundaries, padding, case, Unicode and every required reservation. No database required. | Next is 2.2, public search. |
+| 2026-12-25 | 2.2 | 56 backend tests passed with V6. Lint, three Angular tests, the production build and two focused Edge tests passed. The Windows sandbox denied esbuild child processes, so the browser and build ran with process permissions. | Next is 2.3, transactional ownership. |
 
 ## Open issues and decisions
 
