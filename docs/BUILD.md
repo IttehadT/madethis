@@ -258,6 +258,34 @@ Strict JSON rejects inline comments. Use these notes beside those files. Generat
 | [proxy.conf.json](../frontend/proxy.conf.json) | `/api/**` selects backend paths. `target` points to the loopback JVM. `changeOrigin: false` preserves the original browser host for validation. |
 | [OpenAPI](openapi.json) | `paths` lists each method and status. `components` defines cookie schemes, shared errors and the public response schema. A `$ref` reuses a definition. |
 
+### Checking the GitHub run
+
+Open **Actions → Foundation → verify** for the pushed commit. Start with the first failed step. A failed job can still have passing application tests. The [first run](https://github.com/IttehadT/madethis/actions/runs/51788479975/job/160104058598) passed Spring and Angular, then stopped while building the backend container. The [Maven Wrapper](../backend/mvnw) selects a tarball when `unzip` is missing. Its bytes differ from the ZIP pinned in [the wrapper settings](../backend/.mvn/wrapper/maven-wrapper.properties).
+
+On a Docker-enabled machine, run this reproduction from the repository root. It needs network access for packages and build dependencies. The temporary build stage checks the Maven download and packages the JAR without starting any service.
+
+```powershell
+docker build --no-cache --progress=plain --target build -f infra/backend.Dockerfile .
+```
+
+Expect the wrapper to pass checksum validation and Maven to report `BUILD SUCCESS`. Never disable verification or replace a checksum based on an unexpected download. For the full test, follow [the Compose guide](OPERATIONS.md#23-local-compose) or check the new GitHub run through the Nginx browser checks and cleanup. Match the run's commit with `git log -1 --oneline origin/main` after fetching the latest branch.
+
+**CI repair command record.** The separate worktree starts from the failed `main` revision. This keeps unrelated feature commits out of the authorized push. Review the changed files before staging. Stop if the fast-forward fails or the server has moved. These historical commands are for reference.
+
+```powershell
+git worktree add -b fix/maven-wrapper-zip .local/ci-maven-zip main
+git -C .local/ci-maven-zip diff --check
+git -C .local/ci-maven-zip diff
+git -C .local/ci-maven-zip add -- infra/backend.Dockerfile docs/BUILD.md docs/OPERATIONS.md
+git -C .local/ci-maven-zip diff --cached --stat
+git -C .local/ci-maven-zip diff --cached --check
+git -C .local/ci-maven-zip commit -m "fix: install unzip for the checksum-pinned Maven wrapper in Docker"
+git -C .local/ci-maven-zip switch main
+git -C .local/ci-maven-zip merge --ff-only fix/maven-wrapper-zip
+git -C .local/ci-maven-zip push origin main
+git -C .local/ci-maven-zip ls-remote origin refs/heads/main
+```
+
 ## 9. Phase 1 identity lab
 
 [Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.
