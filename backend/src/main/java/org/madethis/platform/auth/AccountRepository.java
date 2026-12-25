@@ -53,6 +53,32 @@ class AccountRepository {
         if (changed != 1) throw PasswordPolicy.invalid(); // Roll back token use when the state has changed.
     }
 
+    record Login(UUID id, String email, String passwordHash, long version) {
+        @Override public String toString() { return "[private account]"; } // Never log the encoding.
+    }
+
+    Optional<Login> login(String email) {
+        return db.sql("""
+                SELECT id,email,password_hash,version FROM platform.users
+                WHERE status='ACTIVE' AND email_normalized=:key
+                """).param("key", email.toLowerCase(Locale.ROOT)).query(Login.class).optional();
+    }
+
+    Login lock(UUID id) {
+        return db.sql("""
+                SELECT id,email,password_hash,version FROM platform.users
+                WHERE id=:id AND status='ACTIVE' FOR UPDATE
+                """).param("id", id).query(Login.class).optional().orElseThrow(AccountSessions::denied);
+    }
+
+    void reset(UUID id, String encoded) {
+        int changed = db.sql("""
+                UPDATE platform.users SET password_hash=:hash,version=version+1,updated_at=statement_timestamp()
+                WHERE id=:id AND status='ACTIVE' AND password_hash IS NOT NULL
+                """).param("hash", encoded).param("id", id).update(); // Never add a password to a provider-only user.
+        if (changed != 1) throw PasswordPolicy.invalid();
+    }
+
     void discardUnused(UUID id) {
         db.sql("""
                 DELETE FROM platform.users u WHERE id = :id AND status = 'PENDING' AND password_hash IS NULL

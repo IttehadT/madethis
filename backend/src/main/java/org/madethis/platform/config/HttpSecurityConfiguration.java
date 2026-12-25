@@ -61,7 +61,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
     @Bean // Spring Security locates this chain by its return type.
     // The dependencies inside the parentheses are provided by the application context.
     SecurityFilterChain application(HttpSecurity http, PublicIdentity identity, Environment settings,
-                                    Session session) throws Exception { // Propagate setup failures to stop startup.
+                                    Session session, org.madethis.platform.auth.AccountSessions accounts) throws Exception {
         boolean local = "local".equals(settings.getRequiredProperty("APP_ENV")); // Use the same mode as Tomcat.
         var guard = new BrowserSessionFilter(identity.baseDomain(), local, Clock.systemUTC()); // One per chain.
         var cookie = session.getCookie(); // Reuse the exact name and flags when clearing a cookie.
@@ -73,6 +73,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                 .sessionManagement(policy -> policy.sessionFixation(fixation -> fixation.changeSessionId()))
                 // Login must rotate the ID. Spring's default session-backed CSRF protection remains enabled.
                 .logout(logout -> logout.logoutUrl(BrowserSessionController.LOGOUT) // With CSRF, only POST signs out.
+                        .addLogoutHandler((request, response, auth) -> accounts.close(auth)) // Revoke this grant too.
                         // This callback controls the response once Spring has cleared the server session.
                         .logoutSuccessHandler((request, response, authentication) -> {
                             // Spring has invalidated the session. Tell the browser to discard its cookie too.
@@ -95,7 +96,10 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .requestMatchers(HttpMethod.GET, "/api/v1/config", Installation.LOGO_PATH,
                                 BrowserSessionController.CSRF).permitAll() // Anonymous reads still pass the guard.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/resend",
-                                "/api/v1/auth/confirm").permitAll() // Guests still need origin and CSRF proof.
+                                "/api/v1/auth/confirm", "/api/v1/auth/login", "/api/v1/auth/forgot",
+                                "/api/v1/auth/reset").permitAll() // Guest writes require origin and CSRF proof.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+                        .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
                 .build(); // Return the finished chain. The semicolon ends this multi-line statement.
     }

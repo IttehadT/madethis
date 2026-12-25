@@ -25,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException; // A safe HTTP st
 
 @Service
 class RegistrationService {
-    enum Request { REGISTER, RESEND } // The server chooses the action from the endpoint.
+    enum Request { REGISTER, RESEND, FORGOT } // The server chooses the action from the endpoint.
 
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(32), Thread.ofPlatform().daemon().name("account-mail").factory());
@@ -48,7 +48,9 @@ class RegistrationService {
 
     /** Validate and enqueue only. An accepted request makes no promise about account existence. */
     void request(Request action, String input, String peer) {
-        if (!signup || !mail.available()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        if ((!signup && action != Request.FORGOT) || !mail.available()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE); // Recovery survives closed registration.
+        }
         passwords.admit(peer); // Slow abusive submissions even when no matching user exists.
         String email = PasswordPolicy.address(input); // Reject malformed email before spending queue space.
         try {
@@ -60,6 +62,10 @@ class RegistrationService {
 
     private void deliver(Request action, String email, String peer) {
         try {
+            if (action == Request.FORGOT) {
+                users.verified(email).ifPresent(id -> mail.request(id, AccountTokens.Purpose.RESET_PASSWORD, peer));
+                return; // No recovery path creates a new account.
+            }
             var owner = transactions.execute(tx -> users.pending(email, action == Request.REGISTER));
             owner.ifPresent(id -> { // Empty includes an existing verified owner and an unknown resend.
                 if (!mail.request(id, AccountTokens.Purpose.VERIFY_EMAIL, peer)) {

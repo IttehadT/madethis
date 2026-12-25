@@ -19,3 +19,17 @@ Opening a link transfers its fragment to memory and removes it from history. Onl
 3. What does 202 prove? Only that the request entered a bounded, in-memory queue. A restart can drop queued work. Request another link if necessary.
 
 Follow the [integration tests](../backend/src/test/java/org/madethis/platform/auth/AccountFlowTest.java) and [browser test](../frontend/e2e/identity.spec.ts).
+
+## 1.5 Sessions and recovery
+
+**Try it.** Visit [Sign in](http://127.0.0.1:4200/account/login) with your verified account. Keep settings open. In a private window use **Forgot your password?** and open the captured reset link there. Set a new password. Reload the first window. Access should be denied until you sign in again.
+
+**Trace one sign-in.** [PasswordPolicy](../backend/src/main/java/org/madethis/platform/auth/PasswordPolicy.java) runs a comparison even for an unknown account. [AccountSessions](../backend/src/main/java/org/madethis/platform/auth/AccountSessions.java) locks the active row after checking the hash and verifies the row version has not changed. A concurrent password reset increments that version. A stale password check cannot log someone in after the reset. The server changes the cookie ID, clears the earlier CSRF proof and saves the authenticated principal with Spring Security. See the [Spring session guide](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html).
+
+**Read the SQL.** [V4](../backend/src/main/resources/db/migration/V4__account_access.sql) adds revocable grants. The cookie identifies a private server session. Its principal holds a user ID and a grant ID. [AccessRepository.touch](../backend/src/main/java/org/madethis/platform/auth/AccessRepository.java) checks ownership, account state, last use and absolute expiry in one update. A revoked grant updates zero rows. Logout ends one session. A reset atomically changes the password, spends outstanding links and deletes every grant. The MCP test uses a database fixture. Phase 7 must bind the transport to these grants.
+
+**Check yourself**
+
+1. Why rotate the cookie ID? An ID known before sign-in must never be able to resume the authenticated session.
+2. Why does a reset work across devices? The server consults the same grant table on the next private request from each device.
+3. Why is recovery available immediately after signup? Each mail purpose has its own address cooldown. Peer and installation limits still apply.

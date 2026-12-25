@@ -205,7 +205,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Flyway upgrades V1 and V2 databases to V3 and installs all three migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [identity integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
+Flyway upgrades earlier databases to V4 and installs all four migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [identity integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
 
 For the default Testcontainers path, use a shell without `USE_LOCAL_TEST_POSTGRES` and a running Docker engine. Never point either suite at production. In production, the migration owner must be separate from the runtime login. Restrict `platform.user_roles` to reads for the runtime login and keep grant writes with the operator bootstrap. The local database owner can manage the disposable fixtures, so production grants still require a deployment check.
 

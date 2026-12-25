@@ -43,4 +43,31 @@ test('email confirmation requires a deliberate submission', async ({ page, reque
   await page.getByLabel('New password').fill('temporary test passphrase');
   await page.getByRole('button', { name: 'Verify email' }).click();
   await expect(page.getByRole('heading', { name: 'Account created' })).toBeVisible();
+  // Sign in after verification, then recover from an independent browser context.
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('temporary test passphrase');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  const recovery = await page.context().browser()!.newPage({ baseURL: 'http://127.0.0.1:4200' });
+  try {
+    await recovery.goto('/account/forgot');
+    await recovery.getByLabel('Email address').fill(email);
+    await recovery.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(recovery.getByRole('status')).toBeVisible();
+    await recovery.goto(await link(request, email, 'reset-password'));
+    await recovery.getByLabel('New password').fill('replacement test passphrase');
+    await recovery.getByRole('button', { name: 'Change password' }).click();
+    await expect(recovery.getByRole('heading', { name: 'Password changed' })).toBeVisible();
+    await page.reload(); // The first cookie still exists but its permission has been revoked.
+    await expect(page.getByRole('alert')).toBeVisible();
+    await recovery.getByRole('link', { name: 'Sign in' }).click();
+    await recovery.getByLabel('Email address').fill(email);
+    await recovery.getByLabel('Password', { exact: true }).fill('replacement test passphrase');
+    await recovery.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await recovery.getByRole('button', { name: 'Sign out' }).click();
+    await expect(recovery).toHaveURL('http://127.0.0.1:4200/');
+  } finally {
+    await recovery.close(); // Discard the second browser and its cookies.
+  }
 });

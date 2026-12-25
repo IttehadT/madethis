@@ -6,6 +6,270 @@
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+          "summary": "Authenticate with a verified password and rotate the session",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "Success"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "email",
+                    "password"
+                  ],
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 254
+                    },
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
+    "/api/v1/auth/forgot": {
+      "post": {
+          "summary": "Request password recovery",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "Queued for processing"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "email"
+                  ],
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 254
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
+    "/api/v1/auth/reset": {
+      "post": {
+          "summary": "Change the password and revoke every grant",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "Success"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "password"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "minLength": 43,
+                      "maxLength": 43
+                    },
+                    "password": {
+                      "type": "string",
+                      "minLength": 12,
+                      "maxLength": 128,
+                      "writeOnly": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+          "summary": "Get the signed-in account",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Success",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                      }
+                    },
+                    "required": [
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          }
+        }
+    },
     "/api/v1/auth/register": {
       "post": {
           "summary": "Request an email-first signup",

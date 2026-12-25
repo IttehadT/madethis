@@ -10,6 +10,8 @@
 package org.madethis.platform.auth; // Spring discovers this controller under the application package.
 
 import jakarta.servlet.http.HttpServletRequest; // Trusted servlet details for the current request.
+import jakarta.servlet.http.HttpServletResponse; // Persist the authenticated session.
+import org.springframework.security.core.annotation.AuthenticationPrincipal; // Extract Spring's trusted owner.
 import org.springframework.http.HttpStatus; // Named HTTP status codes.
 import org.springframework.http.ProblemDetail; // Standard structured problem responses.
 import org.springframework.http.converter.HttpMessageNotReadableException; // Malformed input gets a generic error.
@@ -27,7 +29,13 @@ class AccountController {
 
     private final RegistrationService registration; // The controller owns no account state.
 
-    AccountController(RegistrationService registration) {
+    private final AccountSessions sessions; // Shared session service for all credentials.
+    record Credentials(String email, String password) {
+        @Override public String toString() { return "[private credentials]"; }
+    }
+
+    AccountController(RegistrationService registration, AccountSessions sessions) {
+        this.sessions = sessions; // No password or credential state is kept in the controller.
         this.registration = registration; // Spring injects the tested service.
     }
 
@@ -47,6 +55,29 @@ class AccountController {
     @ResponseStatus(HttpStatus.NO_CONTENT) // 204 means the transaction committed.
     void confirm(@RequestBody Proof body, HttpServletRequest request) {
         registration.confirm(body.token(), body.password(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/login")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void login(@RequestBody Credentials body, HttpServletRequest request, HttpServletResponse response) {
+        sessions.login(body.email(), body.password(), request, response); // Rotate only after authentication.
+    }
+
+    @GetMapping("/me")
+    AccountSessions.Profile me(@AuthenticationPrincipal AccountSessions.Member member) {
+        return sessions.profile(member); // Only the server supplies the owner.
+    }
+
+    @PostMapping("/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void forgot(@RequestBody Address body, HttpServletRequest request) {
+        registration.request(RegistrationService.Request.FORGOT, body.email(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reset(@RequestBody Proof body, HttpServletRequest request) {
+        sessions.reset(body.token(), body.password(), request.getRemoteAddr()); // No automatic login after reset.
     }
 
     @ExceptionHandler(ResponseStatusException.class)

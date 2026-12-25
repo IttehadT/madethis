@@ -293,3 +293,18 @@ git diff --cached --check
 git commit -m "feat: verify email before choosing a password"
 git status --short --branch
 ```
+
+### Checkpoint 1.5
+
+Local history on `feature/identity`. Review new files and the staged summary before saving this checkpoint. No push.
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git add -- README.md docs backend/pom.xml backend/src frontend/src frontend/e2e infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: rotate authenticated sessions and revoke access on password reset"
+git status --short --branch
+```

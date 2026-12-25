@@ -25,6 +25,7 @@ final class PasswordPolicy {
     // Parameters are salt bytes, digest bytes, parallelism, memory in KiB and iterations.
     private final Argon2PasswordEncoder encoder = new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
     private final Semaphore slots = new Semaphore(2); // At most two hashes in parallel.
+    private final String dummy = encoder.encode(java.util.UUID.randomUUID().toString()); // Equal work for unknown users.
     private final Map<String, Integer> requests = new HashMap<>(); // Never use passwords as keys.
     private long minute; // All entries belong to this minute.
 
@@ -57,6 +58,12 @@ final class PasswordPolicy {
         int size = raw == null ? 0 : raw.codePointCount(0, raw.length()); // Count Unicode code points.
         if (size < 12 || size > 128) throw invalid(); // Enforce the server policy even for direct API clients.
         return work(() -> encoder.encode(raw)); // The lambda waits until we hold a permit.
+    }
+
+    boolean matches(String raw, String encoded) {
+        if (raw == null || raw.length() > 256) return false; // Bound input even on failed logins.
+        boolean match = work(() -> encoder.matches(raw, encoded == null ? dummy : encoded));
+        return encoded != null && match; // Dummy work can never authenticate anyone.
     }
 
     private <T> T work(Supplier<T> task) {

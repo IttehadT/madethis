@@ -61,7 +61,7 @@ server {
 
     # Spring selects the exact method and verifies origin and token before ending a session.
     # Expose only implemented authentication routes.
-    location ~ ^/api/v1/auth/(csrf|logout|register|resend|confirm)$ {
+    location ~ ^/api/v1/auth/(csrf|logout|register|resend|confirm|login|me|forgot|reset)$ {
         # Permit a short burst before the rate limit rejects excess traffic.
         limit_req zone=session_peers burst=10 nodelay;
         # Reject other HTTP methods at the gateway.

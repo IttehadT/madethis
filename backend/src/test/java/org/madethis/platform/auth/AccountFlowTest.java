@@ -89,6 +89,55 @@ class AccountFlowTest extends PostgresIntegrationTest {
                 Integer.class, email)).isOne(); // Expiry preserved the pending state.
     }
 
+    private void profile(MockHttpSession session, int expected) throws Exception {
+        mvc.perform(get(ROOT + "me").session(session).header("Host", HOST)).andExpect(status().is(expected));
+    }
+
+    @Test
+    void recoveryRevokesTwoBrowsersAndAnyOtherGrants() throws Exception {
+        var first = new MockHttpSession(); // A guest with a known anonymous ID.
+        var second = new MockHttpSession(); // Simulate another signed-in device.
+        var credentials = Map.of("email", email, "password", password);
+        send(first, "register", Map.of("email", email), 202);
+        String proof = link(email, "verify-email"); // Wait until pending signup is durable.
+        send(first, "login", credentials, 401); // An unverified account cannot log in.
+        send(first, "confirm", Map.of("token", proof, "password", password), 204);
+        String anonymous = first.getId(); // Track the pre-login session ID.
+        send(first, "login", credentials, 204);
+        assertThat(first.getId()).isNotEqualTo(anonymous); // Session fixation protection.
+        send(second, "login", credentials, 204);
+        profile(first, 200);
+        profile(second, 200); // Both sessions are live.
+        db.update("""
+                INSERT INTO platform.access_grants(user_id,kind,method)
+                SELECT id,'MCP','fixture' FROM platform.users WHERE email=?
+                """, email); // Simulate a future authorization without issuing a real bearer token.
+        var guest = new MockHttpSession();
+        send(guest, "forgot", Map.of("email", "missing@example.test"), 202); // Identical status for unknown.
+        send(guest, "forgot", Map.of("email", email), 202);
+        var reset = Map.of("token", link(email, "reset-password"), "password", password + " changed");
+        send(guest, "reset", reset, 204);
+        send(guest, "reset", reset, 400); // A recovery token also works only once.
+        profile(first, 403);
+        profile(second, 403); // Both stale credentials fail without needing a server restart.
+        assertThat(db.queryForObject("""
+                SELECT count(*) FROM platform.access_grants WHERE user_id=(SELECT id FROM platform.users WHERE email=?)
+                """, Integer.class, email)).isZero(); // Includes the MCP fixture.
+        send(guest, "login", credentials, 401); // Old password has stopped working.
+        send(guest, "login", Map.of("email", email, "password", reset.get("password")), 204);
+        send(guest, "logout", Map.of(), 303); // Spring terminates the session and redirects home.
+        assertThat(guest.isInvalid()).isTrue();
+    }
+
+    @Test
+    void repeatedCredentialWorkIsLimited() {
+        var policy = new PasswordPolicy(); // Use one isolated peer bucket.
+        for (int i = 0; i < 12; i++) policy.admit(peer); // Spend this minute's capacity.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> policy.admit(peer))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("429"); // Hashing never starts on denial.
+    }
+
     @AfterEach
     void clean() {
         db.update("DELETE FROM platform.users WHERE email = ?", email); // Also removes dependent link digests.

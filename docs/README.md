@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 1 · Email ownership and passwords verified locally through 1.4.** Next is 1.5 for sign-in and recovery. See the [identity lessons](IDENTITY.md) and [build guide](BUILD.md). Live provider checks and hosted CI remain open.
+**Phase 1 · Sessions and recovery verified locally through 1.5.** Next is 1.6 for simulated GitHub sign-in. See the [identity lessons](IDENTITY.md) and [build guide](BUILD.md). Live provider checks and hosted CI remain open.
 
 ## Where to look
 
@@ -56,6 +56,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 1.3 | [Mail and database tests](BUILD.md#account-mail-checks) passed in Maven verification with 36 tests, zero skips. V3 applied to both native databases. Eight mail integration tests exercised the final-slot race, independent database lock, rollback, cooldowns, expiry of attempt history, private preview and safe logs. Five transport tests covered capture limits and simulated provider replies. | Connect signup and confirmation in 1.4, then login and recovery in 1.5. |
 | 2026-12-25 | 1.3 | Three launcher, two Angular and three Edge tests passed. The restarted backend returned readiness `UP`, preview `200` for a direct local tool, and `403` for missing intent and browser origin. | No live mail, cloud account or deployment used. Verify real sender and OAuth callbacks in 8.8. |
 | 2026-12-25 | 1.4 | 38 backend and four browser tests passed. Lint and Angular production build passed. Confirmed pending, expired, single-use and Argon2id behavior with local PostgreSQL. | Next is 1.5 for sign-in and recovery. |
+| 2026-12-25 | 1.5 | 40 backend tests and four browser tests passed, including login rotation, reset, grant revocation, denied unverified access and logout. Lint and Angular production build passed. | Next is 1.6 for simulated GitHub sign-in. |
 
 ## Open issues and decisions
 

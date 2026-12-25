@@ -41,6 +41,23 @@ export class AccountApi {
     );
   }
 
+  /** Logout ends with a 303 redirect and an HTML homepage. Read it as text. */
+  async logout(): Promise<void> {
+    const csrf = await this.get<{ token: string }>('csrf');
+    await firstValueFrom(
+      this.http.post(
+        '/api/v1/auth/logout',
+        {},
+        {
+          headers: { 'X-CSRF-TOKEN': csrf.token },
+          responseType: 'text',
+          timeout: 10000,
+        },
+      ),
+    );
+    location.replace('/'); // Leave private settings out of the current history entry.
+  }
+
   /** Only an explicit form submission may release the link to the server. */
   async redeem(action: string, password: string): Promise<void> {
     await this.post(action, { token: proof, password });

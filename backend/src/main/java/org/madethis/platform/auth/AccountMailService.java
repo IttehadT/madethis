@@ -76,7 +76,7 @@ class AccountMailService {
                 return null; // Fail closed even if a malformed address was imported directly into storage.
             }
             UUID id = UUID.randomUUID(); // Generate a fresh opaque identifier for this logical attempt.
-            if (!admit(id, purpose, address.toLowerCase(Locale.ROOT), peer)) {
+            if (!admit(id, purpose, purpose.name() + ":" + address.toLowerCase(Locale.ROOT), peer)) {
                 return null; // No capacity means we never create an unusable link.
             }
             String secret = tokens.issue(owner, purpose); // Only the digest goes into the token table.

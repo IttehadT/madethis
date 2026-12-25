@@ -9,16 +9,82 @@
 <section class="account" aria-labelledby="account-title">
   <div class="sheet">
     <a class="back" href="/">← Home</a>
-    @if (note()) {
+    @if (screen === 'settings') {
+      <h1 id="account-title">Your account</h1>
+      @if (profile(); as member) {
+        <p>{{ member.email }}</p>
+        <form #logout (submit)="submit($event, logout, 'logout')" method="post">
+          <button type="submit" [disabled]="busy()">Sign out</button>
+        </form>
+      } @else if (error()) {
+        <a href="/account/login">Sign in</a>
+      } @else {
+        <p role="status">Checking your session…</p>
+      }
+    } @else if (screen === 'login') {
+      <h1 id="account-title">Sign in</h1>
+      <form #login (submit)="submit($event, login, 'login')" method="post">
+        <label
+          >Email address<input
+            type="email"
+            name="email"
+            autocomplete="username"
+            required
+            maxlength="254"
+        /></label>
+        <label
+          >Password<input
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            maxlength="256"
+        /></label>
+        <button type="submit" [disabled]="busy()">Sign in</button>
+      </form>
+      <a href="/account/forgot">Forgot your password?</a>
+      <a href="/account/signup">Create an account</a>
+    } @else if (note()) {
       <h1 id="account-title">
-        {{ screen === 'verify-email' ? 'Account created' : 'Check your email' }}
+        {{
+          screen === 'verify-email'
+            ? 'Account created'
+            : screen === 'reset-password'
+              ? 'Password changed'
+              : 'Check your email'
+        }}
       </h1>
       <p role="status">{{ note() }}</p>
-      <a href="/account/resend">Request another link</a>
-    } @else if (screen === 'verify-email') {
+      <a href="/account/login">Sign in</a>
+      @if (screen === 'signup' || screen === 'resend') {
+        <a href="/account/resend">Request another link</a>
+      }
+    } @else if (screen === 'forgot') {
+      <h1 id="account-title">Recover your account</h1>
+      <p>Request a link to choose a new password.</p>
+      <form #forgot (submit)="submit($event, forgot, 'forgot')" method="post">
+        <label
+          >Email address<input
+            type="email"
+            autocomplete="email"
+            name="email"
+            required
+            maxlength="254"
+        /></label>
+        <button type="submit" [disabled]="busy()">Send reset link</button>
+      </form>
+      <a href="/account/login">Back to sign in</a>
+    } @else if (screen === 'verify-email' || screen === 'reset-password') {
+      @let reset = screen === 'reset-password';
       <h1 id="account-title">Set your password</h1>
-      <p>Confirm your email and finish creating your account.</p>
-      <form #verify (submit)="submit($event, verify, 'confirm')" method="post">
+      <p>
+        {{
+          reset
+            ? 'Changing your password signs you out on every device.'
+            : 'Confirm your email and finish creating your account.'
+        }}
+      </p>
+      <form #verify (submit)="submit($event, verify, reset ? 'reset' : 'confirm')" method="post">
         <label
           >New password<input
             type="password"
@@ -29,9 +95,11 @@
             autocomplete="new-password"
         /></label>
         <small>Use 12 to 128 characters. Spaces are welcome.</small>
-        <button type="submit" [disabled]="busy()">Verify email</button>
+        <button type="submit" [disabled]="busy()">
+          {{ reset ? 'Change password' : 'Verify email' }}
+        </button>
       </form>
-      <a href="/account/resend">Request another link</a>
+      <a [href]="reset ? '/account/forgot' : '/account/resend'">Request another link</a>
     } @else {
       <h1 id="account-title">
         {{ screen === 'resend' ? 'Get a fresh link' : 'Create your account' }}
