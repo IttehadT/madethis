@@ -1,88 +1,113 @@
+/*
+ * This stylesheet defines reusable CSS custom properties called design tokens.
+ * A double dash declares a token. var() reads it at the point of use.
+ * The root element sets defaults inherited by the rest of the document.
+ * The site element can override some values using settings from Spring.
+ * A mixin groups rules so a user choice and a system preference can share them.
+ * Text, background and border colors change together to maintain contrast.
+ * Opaque and reduced-motion fallbacks are applied after the visual defaults.
+ */
 // One set of semantic tokens for the application. Printed CVs will own separate paper tokens.
 :root {
-  --font: Inter, 'Segoe UI', system-ui, sans-serif;
-  --canvas: #fff;
-  --ink: #0e1931;
-  --muted: #535f75;
-  --edge: #e2e7ef;
-  --blue: #135bee;
-  --white: #fff;
-  --navy: #0d1932;
-  --hint: #ecf4ff;
-  --placeholder: #646f84;
+  // Default values inherited by all descendants.
+  --font: Inter, 'Segoe UI', system-ui, sans-serif; // Use the first installed font in this list.
+  --canvas: #fff; // Page surface.
+  --ink: #0e1931; // Primary text.
+  --muted: #535f75; // Secondary labels.
+  --edge: #e2e7ef; // Thin boundary color.
+  --blue: #135bee; // Interactive accent.
+  --white: #fff; // White text on the blue panel.
+  --navy: #0d1932; // Dark button surface.
+  --hint: #ecf4ff; // Help text on the hero.
+  --placeholder: #646f84; // Hint inside a text input.
+  // A radial highlight near the artwork sits above a linear blue background.
+  // Keep comments outside this custom property's value so browsers parse both layers.
   --hero:
     radial-gradient(ellipse at 85% 15%, #458eff 0%, transparent 54%),
     linear-gradient(118deg, #145df3 4%, #0751df 68%, #075cee);
-  --grid-dot: #ffffff4d;
-  --glass: #ffffffed;
-  --glass-blur: blur(18px) saturate(135%);
-  --sheet-shadow: 0 14px 35px #00246a26, 0 1px 2px #00246a14;
-  --overlay: #05142a78;
-  --focus: 0 0 0 3px #fff, 0 0 0 6px #192f74;
-  --web-tint: #eaf2ff;
-  --web-icon: #185bee;
-  --mail-tint: #f1ebff;
-  --mail-icon: #7740db;
-  --tile-radius: 20px;
-  --radius: 14px;
-  --round: 100px;
-  --panel: clamp(24px, 3vw, 44px);
-  --xs: 4px;
-  --sm: 8px;
-  --md: 12px;
-  --lg: 16px;
-  --xl: 24px;
-  --xxl: 32px;
-  --gutter: clamp(22px, 5vw, 80px);
-  --content: 1120px;
-  --speed: 150ms ease;
-  color-scheme: light;
+  --grid-dot: #ffffff4d; // Translucent dots for the grid.
+  --glass: #ffffffed; // White with partial transparency.
+  --glass-blur: blur(18px) saturate(135%); // Soften and saturate the content behind glass.
+  --sheet-shadow: 0 14px 35px #00246a26, 0 1px 2px #00246a14; // Combine broad and narrow shadows.
+  --overlay: #05142a78; // Dim the page behind dialogs.
+  --focus: 0 0 0 3px #fff, 0 0 0 6px #192f74; // A light ring inside a dark ring.
+  --web-tint: #eaf2ff; // Tint for the web tile.
+  --web-icon: #185bee; // Website icon stroke.
+  --mail-tint: #f1ebff; // Tint for the mail tile.
+  --mail-icon: #7740db; // Mail icon stroke.
+  --tile-radius: 20px; // Corner radius of large icon tiles.
+  --radius: 14px; // Default control corners.
+  --round: 100px; // Large radius for rounded ends.
+  --panel: clamp(24px, 3vw, 44px); // Scale panel corners with viewport width.
+  --xs: 4px; // Tiny internal gaps.
+  --sm: 8px; // Tight sibling spacing.
+  --md: 12px; // Compact padding.
+  --lg: 16px; // Ordinary separation.
+  --xl: 24px; // Section padding.
+  --xxl: 32px; // Roomier vertical space.
+  --gutter: clamp(22px, 5vw, 80px); // Keep gutters within a minimum and maximum.
+  --content: 1120px; // Limit desktop line and content width.
+  --speed: 150ms ease; // One shared transition timing.
+  color-scheme: light; // Use light browser controls by default.
 }
 
 // Resolve this composite token where the installation overrides its edge color.
 .site {
-  --hairline: 1px solid var(--edge);
+  // Compute the border after theme selection.
+  --hairline: 1px solid var(--edge); // Combine thickness, style and the effective edge color.
 }
 
 @mixin dark {
-  color-scheme: dark;
-  --canvas: #0d1321;
-  --ink: #f2f6ff;
-  --muted: #b6c4dd;
-  --edge: #2b3852;
-  --blue: #7baaff;
-  --glass: #101c33e6;
+  // Bundle the dark palette into a reusable SCSS mixin.
+  color-scheme: dark; // Ask the browser for dark controls.
+  --canvas: #0d1321; // Dark page background.
+  --ink: #f2f6ff; // Light primary text.
+  --muted: #b6c4dd; // Secondary text retains contrast.
+  --edge: #2b3852; // Lift borders from the dark surface.
+  --blue: #7baaff; // Use a brighter accent.
+  --glass: #101c33e6; // Darken the translucent surface.
 }
 
 [data-color='dark'] {
-  @include dark;
+  // An explicit dark site chooses this palette.
+  @include dark; // Expand the dark mixin here.
 }
 @media (prefers-color-scheme: dark) {
+  // Ask whether the device prefers dark surfaces.
   [data-color='system'] {
-    @include dark;
+    // Only system mode follows this preference.
+    @include dark; // Reuse the same dark palette.
   }
 }
 
 // The readable opaque version is also available when background filtering is unsupported.
 @mixin opaque {
-  --glass: var(--canvas);
-  --glass-blur: none;
+  // Combine both transparent-surface overrides.
+  --glass: var(--canvas); // Replace translucent fill with the current background.
+  --glass-blur: none; // Disable backdrop effects.
 }
 [data-glass='solid'] {
-  @include opaque;
+  // The installation can request solid surfaces.
+  @include opaque; // Expand the opaque mixin.
 }
+// Respect user accessibility settings even with automatic glass.
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .site {
-    @include opaque;
+    // Apply across the loaded page.
+    @include opaque; // Remove blur and transparency.
   }
 }
 @supports not (backdrop-filter: blur(1px)) {
+  // Detect browsers without backdrop filter support.
   .site {
-    @include opaque;
+    // Target the same site element.
+    @include opaque; // Use a readable solid fallback.
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  // Respect reduced motion preferences.
   :root {
-    --speed: 0s;
+    // Update the inherited duration at its source.
+    --speed: 0s; // Make changes immediate.
   }
 }

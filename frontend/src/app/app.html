@@ -1,52 +1,88 @@
+<!--
+  Angular renders one of three views from App's signals.
+  First look at the @if condition below. Its alias site holds the loaded settings.
+  Attribute bindings in square brackets copy those values into real DOM attributes.
+  The header shows an image or the text fallback and opens a native help dialog.
+  The only input to the child preview is the active domain.
+  The footer uses the configured author and repository information.
+  Until settings arrive, the last branch provides loading and retry feedback.
+-->
+<!-- Reading identity() makes the view react to later changes. -->
 @if (identity(); as site) {
+  <!-- These data attributes select the color and glass rules in theme.scss. -->
   <div class="site" [attr.data-color]="site.colorMode" [attr.data-glass]="site.glassMode">
+    <!-- Group the home link and navigation. -->
     <header>
+      <!-- The accessible name excludes the decorative dot. -->
       <a class="brand" href="/" [attr.aria-label]="site.brandName">
+        <!-- A null URL takes the text branch below. -->
         @if (site.logoUrl) {
+          <!-- Bind the image location and alternate text without inserting raw HTML. -->
           <img [src]="site.logoUrl" [alt]="site.brandName" />
         } @else {
+          <!-- Double braces escape and display the configured name. The dot is decorative. -->
           {{ site.brandName }}<span aria-hidden="true">.</span>
         }
       </a>
+      <!-- Give the group an accessible name. -->
       <nav aria-label="Main navigation">
+        <!-- Parentheses listen to clicks. The guide reference points to the dialog below. -->
         <button type="button" (click)="guide.showModal()">How it works</button>
+        <!-- Bind the destination even when the link becomes icon-only on mobile. -->
         <a class="source" [href]="site.repositoryUrl" aria-label="Source code on GitHub">
+          <!-- Hide the angle-bracket drawing from screen readers because the link already has a label. -->
           <svg aria-hidden="true" viewBox="0 0 24 24">
+            <!-- The path draws two chevrons and the intervening slash. -->
             <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16" />
           </svg>
+          <!-- Use the text label when space permits. -->
           <span>Source code</span>
         </a>
       </nav>
     </header>
 
+    <!-- The parent passes the resolved site domain into the child component. -->
     <main><app-address-preview [domain]="site.baseDomain" /></main>
 
+    <!-- Keep attribution and licensing independent of any preview name. -->
     <footer>
+      <!-- The link displays the author's name and uses the configured profile URL. -->
       <span
         >Made by <a [href]="site.authorUrl">{{ site.authorName }}</a></span
       >
+      <!-- The license attribution stays visible on small screens. -->
       <span>Open source · MIT</span>
     </footer>
 
     <!-- Native dialogs manage Escape, focus containment and focus restoration. -->
+    <!-- The local #guide variable lets both buttons use the same dialog instance. -->
     <dialog #guide aria-labelledby="guide-title">
+      <!-- The id supplies the dialog's accessible title. -->
       <h2 id="guide-title">How it works</h2>
+      <!-- Explain the output before describing limitations. -->
       <p>
         Enter a name to see how it would look in a website address and a matching email address.
       </p>
+      <!-- Address formatting has no account or delivery side effects. -->
       <p>
         The preview stays in your browser. It doesn't check availability, reserve a name or activate
         a mailbox.
       </p>
+      <!-- Close the native dialog and restore keyboard focus. -->
       <button type="button" (click)="guide.close()">Got it</button>
     </dialog>
   </div>
+  <!-- The fallback handles the time before settings are available. -->
 } @else {
   <main class="notice">
+    <!-- Check the failure signal separately from the initial loading state. -->
     @if (failed()) {
+      <!-- An alert announces the failed request. -->
       <p role="alert">We couldn't load the site settings.</p>
+      <!-- Invoke the same load() method used during startup. -->
       <button type="button" (click)="load()">Try again</button>
     } @else {
+      <!-- A status region announces a pending read without interrupting the user. -->
       <p role="status">Loading site settings…</p>
     }
   </main>

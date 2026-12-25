@@ -1,131 +1,169 @@
+/*
+ * These rules style App's header, footer and help dialog.
+ * A selector identifies the HTML elements that receive the declarations in braces.
+ * SCSS lets selectors nest inside their parent, as with the brand image below.
+ * var() reads a shared token from styles/theme.scss.
+ * Flex layout keeps the footer below the page and the navigation aligned.
+ * The dialog uses the same glass options as the code link.
+ * The final media query adapts the layout for narrow screens.
+ */
 // The shell takes its color scheme from Spring's public identity response.
-.site,
+.site, // Share surface rules with the loading state.
 .notice {
-  min-height: 100svh;
-  background: var(--canvas);
-  color: var(--ink);
+  // Match a notice before the main view exists.
+  min-height: 100svh; // Fill at least the small viewport height.
+  background: var(--canvas); // Use the selected background.
+  color: var(--ink); // Inherit readable text throughout.
 }
 .site {
-  display: flex;
-  flex-direction: column;
+  // The loaded page stacks header, main and footer.
+  display: flex; // Enable flexible layout.
+  flex-direction: column; // Put the items in vertical order.
 }
-header,
+header, // Top and bottom align to the same page edges.
 footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--lg);
-  width: min(var(--content), 100% - 2 * var(--gutter));
-  margin-inline: auto;
+  // Apply these declarations to the footer too.
+  display: flex; // Lay out direct children in a row.
+  align-items: center; // Center them vertically.
+  justify-content: space-between; // Separate the left and right groups.
+  gap: var(--lg); // Keep minimum breathing room.
+  width: min(
+    var(--content),
+    100% - 2 * var(--gutter)
+  ); // Cap content width and preserve side gutters.
+  margin-inline: auto; // Split leftover space between both sides.
 }
 header {
-  min-height: 88px;
+  // Reserve room for the wordmark.
+  min-height: 88px; // A minimum can grow with large text.
 }
 .brand {
-  text-decoration: none;
-  font-size: 1.85rem;
-  font-weight: 800;
-  letter-spacing: -0.065em;
-  overflow-wrap: anywhere;
-  line-height: 1.1;
+  // Style the home link as the brand.
+  text-decoration: none; // Remove the usual underline.
+  font-size: 1.85rem; // Scale text with the browser default.
+  font-weight: 800; // Give the name strong emphasis.
+  letter-spacing: -0.065em; // Tighten the letters.
+  overflow-wrap: anywhere; // Allow a long brand to break.
+  line-height: 1.1; // Keep stacked lines close.
   span {
-    color: var(--blue);
+    // Only the extra dot uses this style.
+    color: var(--blue); // Use the main accent.
   }
   img {
-    display: block;
-    height: 40px;
-    width: auto;
-    object-fit: contain;
-    max-width: min(36vw, 180px);
-    max-height: 44px;
+    // The supplied logo replaces the text fallback.
+    display: block; // Avoid a baseline gap below an image.
+    height: 40px; // Set its intended height.
+    width: auto; // Preserve intrinsic proportions.
+    object-fit: contain; // Keep the whole mark visible.
+    max-width: min(36vw, 180px); // Protect space for navigation.
+    max-height: 44px; // Prevent a tall logo expanding the bar.
   }
 }
-nav,
+nav, // Share alignment with the source link.
 .source {
-  display: flex;
-  align-items: center;
-  font-size: 0.925rem;
-  font-weight: 600;
-  white-space: nowrap;
+  // This class wraps an icon and text.
+  display: flex; // Position them in one row.
+  align-items: center; // Center on the cross axis.
+  font-size: 0.925rem; // Use slightly smaller navigation text.
+  font-weight: 600; // Give actions a medium weight.
+  white-space: nowrap; // Keep labels on one line.
 }
 nav {
-  gap: var(--xxl);
+  // Spacing for the navigation group.
+  gap: var(--xxl); // Separate help and source actions.
   button {
-    min-height: 44px;
+    // Target the help button.
+    min-height: 44px; // Give touch input a comfortable height.
   }
-  button:hover,
+  button:hover, // Share pointer feedback.
   a:hover {
-    color: var(--blue);
+    // Include anchors in the hover rule.
+    color: var(--blue); // Signal interactivity with the accent color.
   }
 }
 .source {
-  text-decoration: none;
-  gap: var(--sm);
-  border: var(--hairline);
-  padding: 0 var(--lg);
-  height: 44px;
-  border-radius: var(--round);
-  background-color: var(--glass);
-  backdrop-filter: var(--glass-blur);
+  // Give the source action an outlined shape.
+  text-decoration: none; // Keep its label plain.
+  gap: var(--sm); // Space icon and label.
+  border: var(--hairline); // Separate it from the page.
+  padding: 0 var(--lg); // Add horizontal touch space.
+  height: 44px; // Match the help button height.
+  border-radius: var(--round); // Use a pill silhouette.
+  background-color: var(--glass); // Paint the configured translucent or solid color.
+  backdrop-filter: var(--glass-blur); // Blur only the content behind this element.
 }
 footer {
-  margin-top: auto;
-  border-top: var(--hairline);
-  padding-block: var(--xl);
-  font-size: 0.875rem;
-  color: var(--muted);
-  flex-wrap: wrap;
+  // Keep attribution after the main content.
+  margin-top: auto; // Consume free vertical space above the footer.
+  border-top: var(--hairline); // Draw a subtle separator.
+  padding-block: var(--xl); // Add equal top and bottom padding.
+  font-size: 0.875rem; // Make metadata subordinate.
+  color: var(--muted); // Reduce emphasis using the theme.
+  flex-wrap: wrap; // Wrap when both labels cannot fit.
   a {
-    color: var(--ink);
+    // Restore contrast for the clickable name.
+    color: var(--ink); // Use the main text color.
   }
 }
 .notice {
-  display: grid;
-  place-content: center;
-  gap: var(--lg);
+  // The loading or error fallback occupies the viewport.
+  display: grid; // Grid can center a group in both dimensions.
+  place-content: center; // Center the whole message.
+  gap: var(--lg); // Separate the retry action.
 }
 dialog {
-  background: var(--glass);
-  color: var(--ink);
-  backdrop-filter: var(--glass-blur);
-  padding: var(--xxl);
-  border-radius: var(--xl);
-  border: var(--hairline);
-  width: min(90%, 27rem);
-  box-shadow: var(--sheet-shadow);
+  // Style the native modal surface.
+  background: var(--glass); // Use the same glass material as the source link.
+  color: var(--ink); // Respect the installation palette.
+  backdrop-filter: var(--glass-blur); // Fall back to no blur in opaque mode.
+  padding: var(--xxl); // Separate text from the edges.
+  border-radius: var(--xl); // Round the corners.
+  border: var(--hairline); // Outline the modal.
+  width: min(90%, 27rem); // Cap line length on desktops.
+  box-shadow: var(--sheet-shadow); // Lift the modal above its backdrop.
   p {
-    margin-block: var(--lg);
+    // Target paragraphs inside the dialog.
+    margin-block: var(--lg); // Space explanatory paragraphs.
   }
   &::backdrop {
-    background: var(--overlay);
+    // The ampersand means this dialog. Its backdrop covers the page.
+    background: var(--overlay); // Dim the background behind the open modal.
   }
 }
-dialog button,
+dialog button, // Share a clear action style for dismissal and retry.
 .notice button {
-  background: var(--ink);
-  color: var(--canvas);
-  padding: var(--md) var(--xl);
-  border-radius: var(--round);
+  // Include the error button.
+  background: var(--ink); // Use the strong foreground as the fill.
+  color: var(--canvas); // Invert text for contrast.
+  padding: var(--md) var(--xl); // Add vertical and horizontal padding.
+  border-radius: var(--round); // Round the ends.
 }
 @media (max-width: 620px) {
+  // Apply the following changes only on narrow viewports.
   header {
-    min-height: 72px;
+    // Reduce top bar space.
+    min-height: 72px; // Use a smaller minimum height.
   }
   .brand {
-    font-size: 1.48rem;
+    // Keep room next to the brand.
+    font-size: 1.48rem; // Scale the wordmark down.
   }
   nav {
-    gap: var(--md);
-    font-size: 0.82rem;
+    // Compress navigation without hiding help.
+    gap: var(--md); // Reduce spacing.
+    font-size: 0.82rem; // Reduce label size.
   }
   .source {
-    padding: var(--md);
+    // The icon can stand alone on a phone.
+    padding: var(--md); // Keep a usable touch area.
     span {
-      display: none;
+      // Select just the visible label.
+      display: none; // The anchor retains its accessible name.
     }
   }
   footer {
-    gap: var(--sm);
-    font-size: 0.8rem;
+    // Keep attribution compact.
+    gap: var(--sm); // Use a smaller gap.
+    font-size: 0.8rem; // Reduce footer text slightly.
   }
 }

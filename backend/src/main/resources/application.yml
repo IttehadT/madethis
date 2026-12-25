@@ -1,36 +1,43 @@
+# Spring Boot reads this YAML before the application starts.
+# Indentation places a property under the key above it.
+# The launcher fills variables written inside dollar signs and braces.
+# The address and port decide where the embedded Tomcat server listens.
+# The datasource describes how Spring connects to PostgreSQL.
+# Flyway checks migration history using that same database.
+# Readiness reports whether the app can safely accept work.
 # Bind to loopback for host development. Only the private Compose network needs a wider bind.
-server:
-  address: ${BIND_ADDRESS:127.0.0.1}
-  port: 8081
-  forward-headers-strategy: none
-  tomcat:
-    connection-timeout: 5s
-    threads:
-      max: 32
-    max-connections: 128
+server: # Network settings for incoming HTTP requests.
+  address: ${BIND_ADDRESS:127.0.0.1} # The value after the colon is the default.
+  port: 8081 # Angular forwards API calls to this port.
+  forward-headers-strategy: none # Do not let arbitrary proxy headers rewrite origins.
+  tomcat: # Configure the embedded web server.
+    connection-timeout: 5s # Bound the initial request wait.
+    threads: # Limit request processing threads.
+      max: 32 # Upper bound on active worker threads.
+    max-connections: 128 # Bound simultaneous connections.
 
-spring:
-  application:
-    name: platform
-  datasource:
-    url: ${DB_URL}
-    username: ${DB_USER}
-    password: ${DB_PASSWORD}
-    hikari:
-      maximum-pool-size: 5
-      minimum-idle: 1
-      connection-timeout: 3000
-      data-source-properties:
-        connectTimeout: 3
-        socketTimeout: 10
-  flyway:
-    clean-disabled: true
-    validate-on-migrate: true
+spring: # Framework services share this namespace.
+  application: # Identify this program in its logs.
+    name: platform # Use a stable internal application name.
+  datasource: # Configure the PostgreSQL connection source.
+    url: ${DB_URL} # The launcher selects a local or container URL.
+    username: ${DB_USER} # Database role, separate from a website account.
+    password: ${DB_PASSWORD} # Supplied privately at runtime.
+    hikari: # Hikari reuses a small number of connections.
+      maximum-pool-size: 5 # Keep concurrent database work bounded.
+      minimum-idle: 1 # Retain one idle connection.
+      connection-timeout: 3000 # Wait up to 3000 milliseconds for a free connection.
+      data-source-properties: # Pass these settings to the PostgreSQL driver.
+        connectTimeout: 3 # Limit connection setup to three seconds.
+        socketTimeout: 10 # Limit socket reads to ten seconds.
+  flyway: # Version database changes with Flyway.
+    clean-disabled: true # Disable schema wiping.
+    validate-on-migrate: true # Check the history before any upgrade.
 
 # The database indicator opens a pooled connection. Readiness must fail if the database is down.
-management:
-  endpoints.web.exposure.include: health
-  endpoint.health:
-    show-details: never
-    probes.enabled: true
-    group.readiness.include: readinessState,db
+management: # Actuator exposes operational status.
+  endpoints.web.exposure.include: health # Only publish the health group internally.
+  endpoint.health: # Configure the health response.
+    show-details: never # Hide private component details.
+    probes.enabled: true # Enable separate availability probes.
+    group.readiness.include: readinessState,db # Both the app and database must be ready.

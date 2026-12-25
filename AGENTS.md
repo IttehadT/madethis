@@ -10,11 +10,13 @@ Follow the stack and compatibility table in section 2.1 of the [project specific
 
 ## Teaching and collaboration
 
-Act as the owner's engineer and mentor. Assume programming fundamentals. Prioritize understanding and correctness over speed. Review the initial plan and establish the development environment together before application implementation.
+Act as the owner's engineer and mentor. Assume the owner is new to Java syntax. Prioritize understanding and correctness over speed. Review the initial plan and establish the development environment together before application implementation.
+
+Use [docs/BUILD.md](docs/BUILD.md) as the permanent command and response guide. Read it before each project task. Follow its response format in every project answer, link it, and update the relevant commands whenever a build, test or Git workflow changes. Keep repeated setup commands in the guide so the owner need not request them again.
 
 - Work through one roadmap item at a time. Explain the problem, underlying concepts, unfamiliar terms, alternatives and trade-offs before editing. Present a concise plan covering affected files, dependencies, request and data flow, schema, security, failure paths and tests. Use small examples or diagrams when helpful.
 - After each meaningful implementation, review the result and teach it through a concrete execution trace. Cover lessons, changes, important code and files, reproducible checks, actual results, skipped checks, Git practice, manual setup, three to five short self-assessment questions and the next step as applicable. Answer conceptual questions without losing the current checkpoint.
-- Use terminal Git. Show exact copyable commands for every Git operation and important tooling commands in the owner's shell. Distinguish executed commands from examples. Explain directory, purpose, flags, expected output, how to verify or recover, and effects on files, index, local history and remotes. Use focused branches and small commits. Inspect diffs before staging and exclude unrelated work.
+- Use terminal Git. Keep the exact copyable Git and tooling commands in the build guide or its linked history. Distinguish executed commands from examples. Explain directory, purpose, flags, expected output, how to verify or recover, and effects on files, index, local history and remotes. Use focused branches and small commits. Inspect diffs before staging and exclude unrelated work.
 - Teach conflicts by identifying the branches, intent of each change and conflict markers. Walk through resolving, testing, staging and continuing or aborting safely. Obtain authorization for remote publication, protected merges and destructive operations.
 - The owner configures external accounts, credentials, DNS, infrastructure, deployment and client connections. Implement application adapters locally. Before each integration, ask only about relevant existing resources and constraints. Verify current official docs and account-wide allowances. Explain the service, exact dashboard steps, settings, isolation, cost, safe credential storage, checks, troubleshooting and rollback. Wait for the owner's manual step before dependent work. Never request secrets in chat or provision external resources independently.
 
@@ -34,6 +36,8 @@ Act as the owner's engineer and mentor. Assume programming fundamentals. Priorit
 
 Treat handwritten code as teaching material. Explain each file's purpose, place in the architecture, inputs, outputs and collaborators. Document meaningful classes, components, interfaces, types, methods and functions with Javadoc, TSDoc or the format's conventions. Cover parameters, return values, assumptions, side effects, failures, cost and a small example where useful.
 
+Open each handwritten code file with a multiline lesson, normally seven or eight lines adjusted to its size. Explain each logical block before it and teach each meaningful line beside it or immediately above when syntax or formatting requires it. For Java include keywords, operators, annotations, imports, types and framework behavior. Explain multi-line expressions, text blocks and paired delimiters together where inline notes would change the program. Preserve checksums of applied Flyway migrations and teach those files in the build guide alongside formats that reject comments.
+
 Place explanatory comments above logical blocks. Teach framework annotations, implicit runtime behavior, validation, queries, transformations, async lifecycles, state changes and error paths when introduced. Apply this to templates, styles, migrations, tests, security, MCP, scripts, containers, proxy configuration and CI. Explain comment-free formats in the nearest existing guide. Exclude generated files, lockfiles and third-party code.
 
 Write comments that help a learner follow these decisions.
@@ -46,7 +50,7 @@ Write comments that help a learner follow these decisions.
 - Why a security boundary exists and which assumptions it depends on.
 - Meaningful complexity, resource limits, failure cases and choices.
 
-Small explanatory examples are welcome. Use concise explanations where a future edit could break an invariant. A useful example beside the claim transaction is “The availability check can be stale. The unique index decides which simultaneous request owns this name.” Add an integration test that proves the comment. Avoid comments that just repeat obvious syntax or narrate each assignment. Keep comments synchronized with behavior. If a comment teaches something, ensure the corresponding code and tests demonstrate it.
+Small explanatory examples are welcome. A useful example beside the claim transaction is “The availability check can be stale. The unique index decides which simultaneous request owns this name.” Add an integration test that proves the comment. Explain syntax in plain language and connect each step to its purpose. Keep comments synchronized with behavior. If a comment teaches something, ensure the corresponding code and tests demonstrate it.
 
 Never leave broken examples or long speculative essays in source files. Put cross-cutting reasoning and decision records in the existing specification or the operations guide. Update the docs whenever behavior changes.
 

@@ -1,87 +1,136 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven reads this project object model before compiling the backend.
+  Each matching pair of XML tags encloses a setting or a group of settings.
+  The parent supplies compatible versions of the Spring libraries.
+  The properties section pins the Java language level and AI library family.
+  Dependency management controls versions. Dependencies add actual libraries.
+  A test scope keeps test tools out of the deployed application.
+  The final plugin packages the app as the executable JAR used by the launcher.
+-->
 <!-- One deployable application. Boot and Spring AI manage their own compatible dependency sets. -->
+<!-- The root element declares the Maven vocabulary and points editors at its XML schema. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <!-- Select the Maven model format. -->
     <modelVersion>4.0.0</modelVersion>
+    <!-- Inherit consistent plugin and library defaults. -->
     <parent>
+        <!-- The group identifies the publisher. -->
         <groupId>org.springframework.boot</groupId>
+        <!-- The artifact names the parent project. -->
         <artifactId>spring-boot-starter-parent</artifactId>
+        <!-- Pin Spring Boot for every developer. -->
         <version>4.2.1</version>
+        <!-- Resolve from Maven repositories instead of a parent folder. -->
         <relativePath/>
     </parent>
+    <!-- This project's group namespace. -->
     <groupId>org.madethis</groupId>
+    <!-- The artifact name becomes the start of the JAR filename. -->
     <artifactId>platform</artifactId>
+    <!-- The project version completes that filename. -->
     <version>0.1.0</version>
+    <!-- Define reusable values here. -->
     <properties>
+        <!-- Compile against the selected Java release. -->
         <java.version>21</java.version>
+        <!-- Pin the test integration dependency family. -->
         <spring-ai.version>2.1.1</spring-ai.version>
     </properties>
+    <!-- Share versions without starting an MCP server. -->
     <dependencyManagement>
+        <!-- Import the controlled dependency list below. -->
         <dependencies>
+            <!-- Begin a single dependency definition. -->
             <dependency>
+                <!-- Name the library publisher. -->
                 <groupId>org.springframework.ai</groupId>
+                <!-- A bill of materials groups compatible components. -->
                 <artifactId>spring-ai-bom</artifactId>
+                <!-- Substitute the declared version above. -->
                 <version>${spring-ai.version}</version>
+                <!-- Read metadata rather than executable code. -->
                 <type>pom</type>
+                <!-- Adopt its managed versions. -->
                 <scope>import</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
+    <!-- Each dependency below uses a group and artifact pair. The optional scope limits availability. -->
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Spring MVC maps web requests to controller methods. -->
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Spring Security provides filters, session handling and CSRF checks. -->
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Actuator supplies private database readiness. -->
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
-        <!-- JDBC is enough for readiness and migrations. Add JPA with the first domain entities. -->
+        <!-- update: JDBC supports migrations, readiness probes and the atomic token update. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- JDBC runs parameterized SQL and supplies a connection pool. -->
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Start Flyway migrations during application startup. -->
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
+            <!-- Teach Flyway the PostgreSQL-specific migration operations. -->
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
+            <!-- The driver connects Java to PostgreSQL. -->
             <artifactId>postgresql</artifactId>
+            <!-- Load the driver when the program runs. -->
             <scope>runtime</scope>
         </dependency>
         <!-- The transport is present only in integration tests until consent and token validation exist. -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
+            <!-- Exercise MCP discovery only in tests. -->
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+            <!-- Exclude this starter from the application JAR. -->
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Provides Spring MVC and JUnit testing utilities. -->
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <!-- Limit these helpers to tests. -->
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Simulate browser security details in MockMvc. -->
             <artifactId>spring-boot-starter-security-test</artifactId>
+            <!-- Keep request helpers out of the running backend. -->
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <!-- Provide Spring integration with disposable databases. -->
             <artifactId>spring-boot-testcontainers</artifactId>
+            <!-- Use this integration while testing. -->
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
+            <!-- Provide the PostgreSQL Testcontainers class. -->
             <artifactId>testcontainers-postgresql</artifactId>
+            <!-- Keep container management in tests. -->
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -89,6 +138,7 @@
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
+                <!-- Package the compiled classes and runtime libraries into a runnable JAR. -->
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
         </plugins>

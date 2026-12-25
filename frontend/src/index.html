@@ -1,13 +1,29 @@
+<!--
+  This document is the browser's first page.
+  The doctype selects standard HTML parsing.
+  The head describes the page before Angular starts.
+  Angular CLI includes the compiled application during the build.
+  The root element is the mounting point for App.
+-->
 <!doctype html>
+<!-- Declare the language for assistive technology. -->
 <html lang="en">
+  <!-- Metadata sits outside the visible document body. -->
   <head>
+    <!-- Use UTF-8 for names and punctuation. -->
     <meta charset="utf-8" />
+    <!-- The public settings later replace this temporary title. -->
     <title>Address preview</title>
+    <!-- Resolve relative links from the site root. -->
     <base href="/" />
+    <!-- Use the actual device width for responsive breakpoints. -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The empty data URL avoids a request for a missing favicon. -->
     <link rel="icon" href="data:," />
   </head>
+  <!-- Visible application content belongs here. -->
   <body>
+    <!-- The selector in app.ts matches this custom tag. -->
     <app-root></app-root>
   </body>
 </html>

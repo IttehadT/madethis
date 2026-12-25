@@ -1,11 +1,12 @@
 # madethis documentation
 
-**Phase 1 · Account storage verified locally.** [Checkpoint 1.2](ROADMAP.md#phase-1-identity) is next. It covers browser sessions, host and origin checks, CSRF protection and request limits. The [local preview](OPERATIONS.md#24-native-development-and-tests) still formats example addresses only. Registration and sign-in are pending. The Phase 0 container checks remain open. No service has been deployed.
+**Phase 1 · Browser session protection verified locally.** [Checkpoint 1.3](ROADMAP.md#phase-1-identity) is next. It covers local account notifications, quotas and simulated delivery failures. Start with the [build and learning guide](BUILD.md). The public preview still formats example addresses only. Registration and sign-in are pending. The Phase 0 container checks remain open. No service has been deployed.
 
 ## Where to look
 
 | Question | Source |
 | --- | --- |
+| How do I build, test and read the code? | [PowerShell commands, local PostgreSQL and source walkthrough](BUILD.md) |
 | What can users do and what must stay private? | [Product journeys and scope](PROJECT.md#12-user-journeys) |
 | What is finished and what remains? | [Feature checklist](ROADMAP.md) and [work record](#work-record) |
 | What technologies and data contracts do we use? | [Architecture](PROJECT.md#2-architecture), [database](PROJECT.md#8-data-model) and [HTTP API](PROJECT.md#9-api-contract) |
@@ -48,7 +49,10 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 0.9 | The clean local clone passed Node tests, Maven verification, locked npm installation, formatting, ESLint, Vitest, Angular build and browser tests through the native proxy. Added [the workflow](../.github/workflows/ci.yml). | The Docker and hosted runner checks have not run. |
 | 2026-12-25 | Phase 0 review | Owner requested the next step after the local demonstration. Opened `feature/identity` from `feature/foundation`. | Carry the container checks forward. |
 | 2026-12-25 | 1.1 | [Maven verification](OPERATIONS.md#26-reproduce-the-account-storage-checks) passed 16 tests with zero skips, including 9 new [identity tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java). Concurrent inserts for one verified address and one provider subject each had one winner. One token use succeeded under contention. Tested expiry, purpose, replay, rollback, roles, suspension and cascading removal. | Production privilege separation and the Testcontainers path remain unverified. |
-| 2026-12-25 | 1.1 | Upgraded local development and test databases from V1 to V2. The packaged app applied both migrations on an empty PostgreSQL 18 database and none on restart. Checked that the four identity tables were empty after cleanup. Readiness was UP. Three Node, two Angular and two Edge browser tests passed. | No public account routes yet. Continue with 1.2. |
+| 2026-12-25 | 1.1 | Upgraded local development and test databases from V1 to V2. The packaged app applied both migrations on an empty PostgreSQL 18 database and none on restart. Checked that the four identity tables were empty after cleanup. Readiness was UP. Three Node, two Angular and two Edge browser tests passed. | Public account routes were still pending at this checkpoint. |
+| 2026-12-25 | 1.2 | [Browser session rules](PROJECT.md#33-browser-boundary-implemented-in-12) verified by 22 Maven tests with zero skips, including six new [session tests](../backend/src/test/java/org/madethis/platform/config/BrowserSessionTest.java). Checked exact origin, session invalidation, expiry, denial and throttling against the native setup. | Verify rotation during real sign-in in 1.5 and cookie delivery over deployed HTTPS before release. |
+| 2026-12-25 | 1.2 | Three launcher tests, Compose model validation, formatting, lint, two Angular tests and production build passed. All three Edge tests passed twice, through the Angular proxy and native Nginx. Unknown host returned 421. Private health returned 404 at the gateway. | Container networking and hosted CI remain open. |
+| 2026-12-25 | Teaching | Added [the build guide](BUILD.md) and beginner notes to handwritten source and tests. Moved explanations outside Java text blocks and the CSS gradient after compilation and SQL checks caught misplaced notes. Added a browser regression check for both gradient layers. | Keep examples, commands and the response format current. |
 
 ## Open issues and decisions
 

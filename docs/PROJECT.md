@@ -207,6 +207,14 @@ Use Spring Security server-side sessions with a host-only `__Host-` cookie in pr
 
 Start with a 30-minute idle timeout and a seven-day absolute limit. Logout invalidates the server session. Use durable JDBC session storage if needed for restart continuity. Keep tables and cleanup bounded. Account settings expose active sessions and MCP grants with revoke controls. Admin roles are assigned only through the operator’s bootstrap configuration. Admin login requires strong reauthentication and preferably an OAuth provider account protected by MFA. No default admin password.
 
+### 3.3 Browser boundary implemented in 1.2
+
+The [Spring filter chain](../backend/src/main/java/org/madethis/platform/config/HttpSecurityConfiguration.java) configures cookie-only tracking, a 30-minute server idle timeout and session ID rotation on authentication. The production name is `__Host-session`. Local HTTP uses `platform-local`. Both use Path=/, HttpOnly, SameSite=Lax and omit Domain. Production sets Secure. Sessions currently live in Tomcat memory and end on restart. Login rotation still needs a real authentication test in checkpoint 1.5. Read the [Spring session guide](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html) for the framework lifecycle.
+
+The [request filter](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) runs before loading the security context. An exact host match is required. A supplied Origin must agree with the accepted scheme, host and port, and writes must include one. Sibling origins do not qualify. Session routes also reject an explicitly cross-origin browser fetch context. Private health reads have their own loopback rule. The filter invalidates sessions at seven days of total age on their next request. See [OWASP origin validation](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+The initial Spring burst limit is 60 requests per fixed UTC minute per connected peer across session and other non-public routes. Public settings, the logo and health probes are exempt. The in-memory map holds at most 2,048 peer keys and resets with the next minute or process restart. A full map rejects unseen peers. A proxy shares one upstream budget. The local Nginx gateway additionally limits each connected client to one session request per second with a burst of ten. Do not trust caller-provided IP headers. Verify proxy capacity and trusted client address handling before deployment. Login and account-specific limits are separate later work.
+
 ## 4. Handle and DNS registration
 
 ### 4.1 Handle rules
@@ -408,9 +416,13 @@ Issuance and consumption require an existing transaction. The future confirmatio
 
 The Angular home page reads `GET /api/v1/config` on the main host. The [OpenAPI contract](openapi.json) defines the public fields and image formats. A null `logoUrl` means the page displays the configured name as text and the image endpoint returns 404. The local gateway accepts the configured test domain on port 8080. Loopback aliases work on ports 4200 and 8080. The backend rejects unexpected hosts, `Forwarded` and `X-Forwarded-Host` with 403. The proxy rejects unknown hosts with 421.
 
-The [address preview](../frontend/src/app/features/home/address-preview.ts) formats examples locally. It makes no claim, availability, DNS or mail request. The remaining product routes below describe planned features. Actuator readiness is private and the MCP starter is test-only.
+The [address preview](../frontend/src/app/features/home/address-preview.ts) formats examples locally. It makes no claim, availability, DNS or mail request. Actuator readiness is private and the MCP starter is test-only.
 
-### Planned API surface
+### Browser session endpoints
+
+`GET /api/v1/auth/csrf` returns a masked token in non-cacheable JSON. Keep it in memory. The browser receives a separate session cookie only when needed. `POST /api/v1/auth/logout` requires that cookie, a matching Origin and the request token in `X-CSRF-TOKEN`. [Spring CSRF protection](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html) verifies the proof. The [logout handler](https://docs.spring.io/spring-security/reference/servlet/authentication/logout.html) invalidates the session, expires the cookie and sends a 303 to `/`. Ignore all client-proposed destinations. After invalidation the browser must request fresh proof. A GET never performs logout. The [OpenAPI contract](openapi.json) specifies response shapes and statuses.
+
+### API surface and planned routes
 
 Version application API under `/api/v1`. Use JSON, UTF-8, documented request and response schemas, ISO timestamps, pagination and RFC 9457-style problem details. Browser same-origin API uses session and CSRF. MCP uses bearer authorization, separate endpoint. Routes below are the contract shape. Exact payloads must be documented in implementation-generated OpenAPI or a checked-in spec without duplicating canonical schemas.
 
@@ -418,6 +430,8 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | --- | --- | --- |
 | GET /api/v1/config | public on app apex | Safe public metadata and derived links/limits |
 | GET /api/v1/brand-logo | public on app apex | Current reviewed brand image, or 404 if unset |
+| GET /api/v1/auth/csrf | same-origin browser | Create or reuse a server session and return its masked request token |
+| POST /api/v1/auth/logout | session and CSRF | Invalidate this session and redirect only to the application root |
 | GET /api/v1/handles/availability?handle=… | public, rate-limited | Valid flag, normalized handle, availability. No owner details |
 | POST /api/v1/handles | verified account | Atomic claim, 201, 409 conflict, quota errors |
 | GET /api/v1/me | session | Account summary and own handle/status |

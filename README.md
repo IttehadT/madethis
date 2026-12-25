@@ -2,7 +2,7 @@
 
 Preview a personal website address and matching email address from one name. The planned service will support automatic claims, external websites, private webmail, CV editing, PDF export, publication and authenticated MCP clients.
 
-**Phase 1 is in progress.** The Angular preview, Spring configuration API and PostgreSQL readiness check work locally. [Account storage](docs/PROJECT.md#81-account-storage) and single-use tokens are in place. Registration and sign-in are still planned. The preview formats examples in the browser without reserving a name, checking availability or sending mail. No public service has been deployed.
+**Phase 1 is in progress.** The Angular preview, Spring configuration API and PostgreSQL readiness check work locally. [Account storage](docs/PROJECT.md#81-account-storage), single-use links and [browser session protection](docs/PROJECT.md#33-browser-boundary-implemented-in-12) are in place. Registration and sign-in are still planned. The preview formats examples in the browser without reserving a name, checking availability or sending mail. No public service has been deployed.
 
 The goal is a free, open-source service. Hosted pages share one wildcard DNS record. External DNS records and email addresses have separate limits, so check their availability before offering either feature. The operator pays for the domain and keeps the deployment within free provider allowances.
 
@@ -10,6 +10,7 @@ The goal is a free, open-source service. Hosted pages share one wildcard DNS rec
 
 | File | Purpose |
 | --- | --- |
+| [Build and learning guide](docs/BUILD.md) | Start the prepared checkout, check PostgreSQL, test changes and follow the Java source. |
 | [Documentation and progress](docs/README.md) | Current handoff, work record, open issues and feature map. |
 | [Implementation roadmap](docs/ROADMAP.md) | Checkable learning units and demonstrations across nine phases. |
 | [Public project configuration](config/project.env) | Domain, brand name, logo, appearance modes, attribution and repository metadata. |

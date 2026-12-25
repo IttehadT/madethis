@@ -1,0 +1,209 @@
+# Build and learning guide
+
+Use this page from the repository root in **Windows PowerShell**. Each terminal has its own current directory and environment variables. Keep passwords and actual session cookies out of screenshots, Git and chat.
+
+| I want to… | Go to |
+| --- | --- |
+| Start the prepared app | [Open the preview](#1-open-the-preview) |
+| Rebuild or run tests | [Tools](#2-select-local-tools), [Java and PostgreSQL](#3-database-and-backend), [Angular](#4-angular-and-browser-checks) |
+| Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
+| Review changes and commits | [Git practice](#6-git-practice) |
+| Learn the Java request path | [Read the code](#7-read-the-code) |
+| Understand the SQL and configuration | [Migration and configuration notes](#8-migrations-and-configuration) |
+
+## 1. Open the preview
+
+On the prepared Windows checkout, open the repository folder in the editor and run this in its terminal.
+
+```powershell
+node .local/start.mjs
+```
+
+Open [the preview](http://127.0.0.1:4200/). Leave the terminal open while working. This convenience command checks the existing local PostgreSQL, Spring and Angular processes and starts missing services. It needs the prepared tools, existing database and compiled JAR. A running Java process keeps its old code until a restart. For code changes use sections 2–4. For a new checkout use [the prerequisites](OPERATIONS.md#21-install-prerequisites), [local environment templates](OPERATIONS.md#22-public-metadata-and-secret-configuration) and [database setup](OPERATIONS.md#24-native-development-and-tests) first. The ignored `.local` directory is specific to this machine.
+
+## 2. Select local tools
+
+Run this block once per fresh terminal on the prepared computer. It changes only this terminal. The checks should report Java 21 and Node 24. On a fresh computer with those versions already configured, skip the portable tool paths.
+
+```powershell
+$root = (Get-Location).Path
+$env:JAVA_HOME = "$root\.local\jdk-21.0.13.1+2"
+$env:PATH = "$env:JAVA_HOME\bin;$root\.local\node-v24.24.0-win-x64;$root\.local\apache-maven-3.9.15\bin;$env:PATH"
+$env:MAVEN_USER_HOME = "$root\.local\maven"
+$env:MAVEN_OPTS = "-Dmaven.repo.local=$root\.local\m2 -Duser.home=$root\.local"
+$env:npm_config_cache = "$root\.local\npm-cache"
+$env:NG_CLI_ANALYTICS = 'false'
+java -version
+node --version
+npm.cmd --version
+```
+
+## 3. Database and backend
+
+This machine runs real PostgreSQL 18 on loopback port 55438. The binaries are under `.local/pg` and the data is under `.local/pg-data`. Development uses `madethis`. The explicit test switch selects `madethis_test`. Both contain disposable development data. No cloud login, domain configuration or provider credential is needed. The password file is private. The local example password is unsuitable for deployment.
+
+```powershell
+.\.local\pg\bin\pg_ctl.exe status -D .local\pg-data
+netstat -ano -p TCP | Select-String '127\.0\.0\.1:55438 .*LISTENING'
+```
+
+The two checks should show the same process ID. A sandbox may hide a running process from `pg_ctl`. If the port is already listening, check the status in a normal PowerShell terminal and verify the process path before starting another instance. Keep unrelated PostgreSQL services untouched. If the dedicated server is stopped, start it before the build.
+
+```powershell
+.\.local\pg\bin\pg_ctl.exe start -D .local\pg-data -l .local\pg.log -w -o "-p 55438 -h 127.0.0.1 -c max_connections=20 -c shared_buffers=32MB"
+```
+
+Run the backend checks using the tools from section 2. The wrapper compiles Java, runs tests, and packages a JAR. `-o` uses cached dependencies, `-B` selects batch output and `-ntp` suppresses transfer progress. Omit `-o` for the first download or after adding dependencies. Expect `BUILD SUCCESS`. Investigate failures in `backend/target/surefire-reports` before restarting.
+
+```powershell
+$env:USE_LOCAL_TEST_POSTGRES = 'true'
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+```
+
+With the old backend stopped, use this from the root in terminal 1. It copies the JAR before launch so Windows can rebuild the original. Flyway applies pending migrations on startup.
+
+```powershell
+node infra/scripts/local.mjs backend
+```
+
+In another terminal, check readiness. An available database should give `UP`. The second URL needs the frontend running.
+
+```powershell
+curl.exe -fsS http://127.0.0.1:8081/actuator/health/readiness
+curl.exe -fsS http://127.0.0.1:4200/api/v1/config
+```
+
+Stop foreground servers with Ctrl+C in their own terminals. To stop this dedicated database after the app and tests have closed, run `.\.local\pg\bin\pg_ctl.exe stop -D .local\pg-data -m fast -w`. Keep the data directory for the next start. Never stop another application's PostgreSQL instance.
+
+## 4. Angular and browser checks
+
+In terminal 2, repeat section 2. Use `npm.cmd ci` inside `frontend` once on a clean checkout or after a lockfile change. It recreates dependencies, so stop the Angular server first. The local workspace already has them installed.
+
+```powershell
+node --test infra/scripts/local.test.mjs
+Set-Location frontend
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run test:ci
+npm.cmd run build
+$env:EDGE_BROWSER = 'true'
+npm.cmd run e2e
+npm.cmd start
+```
+
+Formatting checks source layout. Lint checks code and templates. Vitest runs the component tests. The production build compiles the app. Playwright opens headless Edge and starts or reuses Angular against the running backend. Run `npm.cmd start` only if port 4200 is free. Use `Set-Location ..` to return to the root. For the optional Docker and Nginx checks see [Compose](OPERATIONS.md#23-local-compose).
+
+### Focused session checks
+
+With the backend running, repeat just the Playwright session example in `frontend`. This makes a fresh anonymous session, intentionally fails one write and signs that session out. To test the gateway variant, use `$env:TEST_GATEWAY = 'true'` only with the local stack already listening on 8080. Remove that variable to return to 4200.
+
+```powershell
+$env:EDGE_BROWSER = 'true'
+npm.cmd run e2e -- session.spec.ts
+```
+
+From the repository root in a different terminal, inspect only HTTP statuses. The first request creates a temporary session. The second deliberately lacks a cookie and CSRF token. Neither command prints a secret. Expect 200 then 403.
+
+```powershell
+curl.exe -sS -o NUL -w "%{http_code}\n" http://127.0.0.1:4200/api/v1/auth/csrf
+curl.exe -sS -o NUL -w "%{http_code}\n" -X POST -H "Origin: http://127.0.0.1:4200" http://127.0.0.1:4200/api/v1/auth/logout
+```
+
+## 5. Response format
+
+In each project answer lead with the result or direct answer. Include a link to this guide. For implementation work, briefly teach a concrete example, link the relevant source, report checks actually run and unverified behavior, note local Git state and any required manual setup, give three to five short review questions and identify the next checkpoint. Keep copyable commands here. For a conceptual question, focus on the explanation and preserve the current checkpoint. Keep routine progress updates brief.
+
+**Standing code instructions** — Assume a reader who knows little Java syntax. Begin every handwritten code file with a short multiline explanation, usually seven or eight lines, covering purpose, inputs, outputs and collaborating files. Introduce each logical block. Explain each meaningful line beside it or directly above when syntax requires. Include operators, parameters, return types, annotations, implicit Spring behavior, failure paths and why the check exists. Group matching braces, multiline strings and attributes where an intervening comment would change the program. Put the lessons in the source, including tests. Keep them synchronized as behavior changes. Follow [the repository instructions](../AGENTS.md) and update this guide as part of each change.
+
+## 6. Git practice
+
+These commands inspect the branch, recent history, working files and whitespace. They are safe to repeat. See [the original Git walkthrough](OPERATIONS.md#25-local-git-walkthrough) for setup, staging, branches and undoing an accidental stage.
+
+```powershell
+git status --short --branch
+git log -5 --oneline
+git diff --stat
+git diff --check
+git diff --cached --stat
+git diff --cached --check
+```
+
+The next block records the completed 1.1 workflow. Do not repeat branch creation or past commits. `switch -c` starts a local branch, `add --` stages the named paths, `--cached` checks the staged snapshot and `commit` saves local history. No remote is changed.
+
+```powershell
+git switch -c feature/identity
+git add -- backend/src README.md docs/OPERATIONS.md docs/PROJECT.md docs/README.md docs/ROADMAP.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: enforce verified identity ownership and single-use account tokens"
+git status --short --branch
+git log -1 --oneline
+```
+
+### Checkpoint 1.2
+
+The session work stays on `feature/identity`. Review the entire diff and any new paths before staging. The first snapshot groups the browser changes and tests. The second groups the teaching changes, reference material and progress. The following is the command record for this checkpoint. Do not replay the commits.
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src/main/java/org/madethis/platform/config/BrowserSessionController.java backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java backend/src/main/java/org/madethis/platform/config/HttpSecurityConfiguration.java backend/src/test/java/org/madethis/platform/config/BrowserSessionTest.java backend/src/test/java/org/madethis/platform/FoundationTest.java frontend/e2e/session.spec.ts infra/nginx.conf.template docs/openapi.json
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: protect browser sessions and require same-origin logout proof"
+git add -- .env.example .env.secrets.example .github/workflows/ci.yml AGENTS.md README.md backend/pom.xml backend/src config/project.env docs frontend infra
+git diff --cached --stat
+git diff --cached --check
+git commit -m "docs: teach the source line by line and centralize the Windows build guide"
+git status --short --branch
+git log -2 --oneline
+```
+
+## 7. Read the code
+
+Start with [PlatformApplication.java](../backend/src/main/java/org/madethis/platform/PlatformApplication.java). Java calls `main`. Spring starts the embedded Tomcat web server, creates shared objects and applies migrations. In [Installation.java](../backend/src/main/java/org/madethis/platform/config/Installation.java), read the method signature `PublicIdentity identity(Environment settings, Logo logo)` from left to right. `PublicIdentity` is the return type, `identity` is the method name and the parentheses contain two parameters. `@Bean` asks Spring to keep the result for reuse. `settings.getRequiredProperty("BASE_DOMAIN")` calls a method on the settings object. A missing setting stops startup.
+
+Trace two requests through the running application.
+
+1. **Preview** — [App](../frontend/src/app/app.ts) requests `GET /api/v1/config`. The [browser filter](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) checks the host. [ConfigController](../backend/src/main/java/org/madethis/platform/config/ConfigController.java) returns the prepared public identity. No database query or session is needed to format addresses. Spring separately checks database connectivity for readiness.
+2. **Session** — The [browser test](../frontend/e2e/session.spec.ts) asks the [session controller](../backend/src/main/java/org/madethis/platform/config/BrowserSessionController.java) for a request token. Tomcat sends a cookie that page scripts cannot read. To sign out, the browser sends that cookie automatically and the script supplies `X-CSRF-TOKEN`. The filter checks the exact origin, the session age and the request budget. [Spring Security](../backend/src/main/java/org/madethis/platform/config/HttpSecurityConfiguration.java) checks the token, invalidates the session, clears its cookie and directs the browser to `/`. The [negative tests](../backend/src/test/java/org/madethis/platform/config/BrowserSessionTest.java) change one input at a time.
+
+| Java notation | Read it this way |
+| --- | --- |
+| `Type name = expression;` | Evaluate the right side and store it under a typed name. A semicolon finishes the statement. |
+| `var`, `new`, `this` | Infer a local type at compile time, construct an object, refer to the current instance. |
+| `static`, `final`, `private` | Belongs to the class, cannot be reassigned, accessible only within the declaring class and its nested types. A final reference can still point to a mutable object. |
+| `!`, `&&`, `\|\|` | Negation, both conditions, either condition. The last two can skip evaluation of the right-hand side. |
+| `==` and `.equals(...)` | For objects, compare references with `==`. Strings use `.equals(...)` to compare text. |
+| `condition ? a : b` | Choose a value based on a true or false test. |
+| `request -> ...` and `Type::method` | Pass a small function or refer to a method for later execution. |
+| `Optional<UUID>` and `byte[]` | An account identifier that can be absent, and an array of bytes. |
+
+## 8. Migrations and configuration
+
+Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql) and [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. Read V2 with the notes below.
+
+| V2 lines | What the SQL does |
+| --- | --- |
+| 3–6 | Create `users`. Give each user a unique UUID. Store display casing and generate a lowercase comparison key. |
+| 7–12 | Track verification and an optional encoded password. New accounts are pending. Timestamp defaults use database time. A version number starts at zero. |
+| 14–22 | `CHECK` rejects invalid combinations. A verified timestamp and status must agree. A prefix check alone cannot encode a password. |
+| 24–27 | The unique index includes only verified addresses. If two users verify the same address at once, PostgreSQL prevents duplicate ownership. |
+| 29–37 | Each provider and subject pair identifies one login. `REFERENCES` requires an existing owner. `ON DELETE CASCADE` removes the linked identity when its owner is finally removed. |
+| 39–47 | Store elevated grants separately. The combined primary key prevents duplicate grants. Revoking public access leaves deployment-specific permissions to the operator. |
+| 49–57 | Store a 32-byte digest, owner, purpose, issue time, expiry and optional consumption time. A null consumption time means unused. |
+| 58–68 | `CASE` selects the maximum lifetime. Consumption must happen during that window. The repository also checks the unused state in the same update. |
+| 70–73 | The owner and purpose index supports revocation. The expiry index supports ordered cleanup. |
+
+Strict JSON rejects inline comments. Use these notes beside those files. Generated lockfiles, downloaded tools and the standard Maven Wrapper remain unedited.
+
+| File | How to read it |
+| --- | --- |
+| [package.json](../frontend/package.json) | `scripts` maps npm commands to tools. `dependencies` are used by the app. `devDependencies` cover compilation and testing. The lockfile fixes the actual installed tree. |
+| [angular.json](../frontend/angular.json) | Follow `projects → madethis → architect`. The build starts at `src/main.ts`, copies public assets and loads `src/styles.scss`. Production sets size budgets. Development enables source maps. Serve and test select their respective builders. |
+| [proxy.conf.json](../frontend/proxy.conf.json) | `/api/**` selects backend paths. `target` points to the loopback JVM. `changeOrigin: false` preserves the original browser host for validation. |
+| [OpenAPI](openapi.json) | `paths` lists each method and status. `components` defines cookie schemes, shared errors and the public response schema. A `$ref` reuses a definition. |

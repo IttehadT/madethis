@@ -1,17 +1,39 @@
+<!--
+  This template previews a website and mailbox without submitting an account claim.
+  The form element supports both the Preview button and the Enter key.
+  Angular connects the input to the FormControl declared in address-preview.ts.
+  Binding attributes keep validation messages available to screen readers.
+  The results section reads both computed signals from that component.
+  Inline drawings are decorative. The actual addresses are normal text.
+  Each closing tag ends the region started by the matching opening tag.
+-->
+<!-- Use the heading below as this section's accessible name. -->
 <section class="hero" aria-labelledby="title">
+  <!-- The desktop grid becomes a vertical stack on phones. -->
   <div class="hero-inner">
+    <!-- Keep the introductory copy together. -->
     <div class="intro">
+      <!-- An explicit break keeps the headline on two lines. -->
       <h1 id="title">Your name.<br />Your space.</h1>
+      <!-- Describe the result of the local action. -->
       <p>See how one name looks as your personal website and matching email address.</p>
     </div>
 
     <!-- The illustration is decorative. Address information is always selectable HTML below. -->
+    <!-- The illustration is the CSS background from letter.svg. -->
     <div class="illustration" aria-hidden="true"></div>
 
+    <!-- $event is the native submit event. novalidate leaves feedback to the Angular control. -->
     <form (submit)="showPreview($event)" novalidate>
+      <!-- Wrap the prefix, input and button in a single visible focus area. -->
       <div class="field">
+        <!-- The for value must match the input id so the name can be announced. -->
         <label class="visually-hidden" for="handle">Your name</label>
+        <!-- The encoded @ is decoration and is excluded from the typed value. -->
         <span class="at" aria-hidden="true">&#64;</span>
+        <!-- maxlength limits typing. autocomplete, autocapitalize and spellcheck avoid changing a proposed handle. -->
+        <!-- aria-describedby links the hint. aria-invalid follows touched and invalid together. -->
+        <!-- Input attributes in order: id connects the label, formControl connects the model and placeholder shows a hint. -->
         <input
           id="handle"
           [formControl]="name"
@@ -23,15 +45,22 @@
           aria-describedby="hint"
           [attr.aria-invalid]="name.touched && name.invalid"
         />
+        <!-- A submit button sends the form event to showPreview. -->
         <button type="submit">
+          <!-- Text gives this button its accessible name. -->
           Preview
+          <!-- The line and arrowhead are one decorative SVG path. -->
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
         </button>
       </div>
+      <!-- A polite live region announces changes to the hint. -->
       <div id="hint" aria-live="polite">
+        <!-- Show a warning only after the user has interacted with invalid input. -->
         @if (name.invalid && name.touched) {
+          <!-- Describe the accepted handle shape in words. -->
           Use 3–32 letters, numbers or internal hyphens. Avoid the xn-- prefix.
         } @else {
+          <!-- Explain that the preview cannot reserve a name. -->
           Preview only. No name is reserved.
         }
       </div>
@@ -39,31 +68,50 @@
   </div>
 </section>
 
+<!-- Read both results together after an update. -->
 <!-- One live region announces both related results when the user submits the form. -->
 <section class="results" aria-label="Address preview" aria-live="polite" aria-atomic="true">
+  <!-- Switch the spoken label from Example to Preview after a valid submission. -->
   <span class="visually-hidden">{{ submitted() ? 'Preview' : 'Example' }}</span>
+  <!-- Group the website icon, heading and computed value. -->
   <div class="address">
+    <!-- The web class chooses the blue icon tokens. -->
     <span class="icon web">
+      <!-- The globe uses a 24-unit coordinate system and needs no separate accessible label. -->
       <svg aria-hidden="true" viewBox="0 0 24 24">
+        <!-- Draw the globe's outside edge. -->
         <circle cx="12" cy="12" r="9" />
+        <!-- A narrower ellipse represents a meridian. -->
         <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <!-- A horizontal line marks the equator. -->
         <path d="M3 12h18" />
       </svg>
     </span>
+    <!-- Place the label above its website result. -->
     <div>
+      <!-- Identify the first result as a website. -->
       <h2>Website</h2>
+      <!-- Read the computed website signal as escaped text. -->
       <p>{{ website() }}</p>
     </div>
   </div>
+  <!-- Group the address and its envelope together. -->
   <div class="address">
+    <!-- The mail class selects the violet icon tokens. -->
     <span class="icon mail">
+      <!-- The mail icon repeats the accessible heading visually. -->
       <svg aria-hidden="true" viewBox="0 0 24 24">
+        <!-- The rounded rectangle forms the envelope. -->
         <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+        <!-- This line draws its folded flap. -->
         <path d="m3 7 8 6q1 1 2 0l8-6" />
       </svg>
     </span>
+    <!-- Keep the email label and value in the same group. -->
     <div>
+      <!-- Name the second result. -->
       <h2>Email</h2>
+      <!-- Read the computed mailbox address from the same committed name. -->
       <p>{{ email() }}</p>
     </div>
   </div>

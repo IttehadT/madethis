@@ -25,6 +25,8 @@ Oracle may reclaim idle compute and free accounts have no uptime promise. Resour
 
 ## 2. Local environment and configuration
 
+For repeatable commands on the prepared Windows computer, open the [build and learning guide](BUILD.md). The following sections also cover a fresh checkout and an optional container environment.
+
 ### 2.1 Install prerequisites
 
 Start with Git, Java 21 and the Node.js and npm versions selected in Phase 0. Verify the [stack](PROJECT.md#21-stack) before installation. The Maven Wrapper and Angular workspace pin build tools. Install frontend dependencies with `npm ci` using the committed lockfile. No live account, API keys or payment details are needed locally.
@@ -205,6 +207,12 @@ Set-Location ..
 Flyway upgrades V1 databases to V2 and installs both migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
 
 For the default Testcontainers path, use a shell without `USE_LOCAL_TEST_POSTGRES` and a running Docker engine. Never point either suite at production. In production, the migration owner must be separate from the runtime login. Restrict `platform.user_roles` to reads for the runtime login and keep grant writes with the operator bootstrap. The local database owner can manage the disposable fixtures, so production grants still require a deployment check.
+
+### 2.7 Browser session checks
+
+Run [the backend and browser suites](BUILD.md#3-database-and-backend) after a security change. The preview loads without a session cookie. Tests request a token and verify a protected logout on the same host. Use a consistent host and port for both requests. A browser tab on `localhost` and a tab on `127.0.0.1` have distinct origins. A 403 can indicate a missing or stale proof, a different origin or a rejected host. A 429 indicates the [session budget](PROJECT.md#33-browser-boundary-implemented-in-12). Avoid logging request headers and never copy a real token or cookie into an issue.
+
+Local Tomcat sessions disappear when the backend stops. Keep session persistence, sign-in rotation checks, real TLS cookie delivery and deployment proxy client-address verification in the remaining identity and release checks. Never publish port 8081 to bypass a gateway restriction.
 
 ## 3. Production provisioning
 

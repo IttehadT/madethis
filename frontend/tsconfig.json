@@ -1,32 +1,40 @@
+/*
+ * TypeScript checks our code before the browser runs it.
+ * The application and its tests extend this shared set of compiler settings.
+ * Strict checking catches missing values, unintended types and incomplete branches.
+ * Angular adds checks for HTML expressions and injected dependencies.
+ * At the bottom two project references choose the app and test entry sets.
+ * Comments work here because TypeScript accepts JSON with comments.
+ */
 /* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
 /* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
-  "compileOnSave": false,
-  "compilerOptions": {
-    "strict": true,
-    "noImplicitOverride": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "skipLibCheck": true,
-    "isolatedModules": true,
-    "experimentalDecorators": true,
-    "importHelpers": true,
-    "target": "ES2022",
-    "module": "preserve"
+  "compileOnSave": false, // Angular's build command controls compilation.
+  "compilerOptions": { // Select checks on the TypeScript language.
+    "strict": true, // Enable the strict family of type checks.
+    "noImplicitOverride": true, // Require explicit override when replacing inherited behavior.
+    "noPropertyAccessFromIndexSignature": true, // Require brackets for keys known only from an index signature.
+    "noImplicitReturns": true, // Require a return on every applicable path.
+    "noFallthroughCasesInSwitch": true, // Prevent accidental switch fallthrough.
+    "skipLibCheck": true, // Skip rechecking the type definitions of dependencies.
+    "isolatedModules": true, // Allow files to be compiled independently.
+    "experimentalDecorators": true, // Support Angular decorators on classes and members.
+    "importHelpers": true, // Reuse helper functions emitted by the compiler.
+    "target": "ES2022", // Use the ES2022 JavaScript feature set.
+    "module": "preserve" // Leave modules for Angular's bundler.
   },
   "angularCompilerOptions": {
-    "strictTemplates": true,
-    "enableI18nLegacyMessageIdFormat": false,
-    "strictInjectionParameters": true,
-    "strictInputAccessModifiers": true
+    "strictTemplates": true, // Type-check the template bindings.
+    "enableI18nLegacyMessageIdFormat": false, // Keep only the current translation ID format.
+    "strictInjectionParameters": true, // Check that constructor parameters can be injected.
+    "strictInputAccessModifiers": true // Respect visibility on bound component inputs.
   },
-  "files": [],
-  "references": [
-    {
+  "files": [], // The root project lists no individual source files.
+  "references": [ // Load the two separate compilation targets.
+    { // Compile the application here.
       "path": "./tsconfig.app.json"
     },
-    {
+    { // Compile test sources separately.
       "path": "./tsconfig.spec.json"
     }
   ]

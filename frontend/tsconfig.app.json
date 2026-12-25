@@ -1,14 +1,21 @@
+/*
+ * This file narrows the shared compiler options to the runnable application.
+ * It includes TypeScript under src, including declarations.
+ * It excludes unit test files from the browser project.
+ * Only explicit imports supply library types.
+ * The separate test config adds test globals.
+ */
 /* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
 /* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "types": []
+  "extends": "./tsconfig.json", // Inherit the central strict checks.
+  "compilerOptions": { // Override only the app-specific options.
+    "types": [] // Avoid implicit test globals.
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts" // Read nested TypeScript sources.
   ],
   "exclude": [
-    "src/**/*.spec.ts"
+    "src/**/*.spec.ts" // Leave test cases to the spec project.
   ]
 }

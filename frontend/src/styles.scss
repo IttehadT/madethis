@@ -1,59 +1,79 @@
-@use './styles/theme';
+/*
+ * Angular loads this stylesheet once for the whole site.
+ * The first directive imports the theme values that components share.
+ * Reset default browser spacing before individual views choose their layouts.
+ * Controls should follow their surroundings for fonts and text color.
+ * Keyboard focus remains visible over light and dark surfaces.
+ * SVG icons share stroke settings with the surrounding text.
+ * Visually hidden labels remain available to screen readers.
+ */
+@use './styles/theme'; // Load the semantic palette and preference rules.
 
 // Native controls inherit the page typography and share one visible keyboard focus treatment.
 * {
-  box-sizing: border-box;
+  // The star selector matches all elements.
+  box-sizing: border-box; // Width and height now include border and padding.
 }
-body,
-h1,
-h2,
+body, // Reset default margins on the page,
+h1, // the page title,
+h2, // section headings,
 p {
-  margin: 0;
+  // and paragraphs.
+  margin: 0; // Components choose their own spacing.
 }
 body {
-  background: var(--canvas);
-  color: var(--ink);
-  font: 1rem/1.5 var(--font);
+  // Choose the default reading surface.
+  background: var(--canvas); // Use the page background token.
+  color: var(--ink); // Set default foreground contrast.
+  font: 1rem/1.5 var(--font); // Font size, line height and family share one shorthand.
 }
-button,
+button, // Give buttons the same typography
 input {
-  font: inherit;
-  color: inherit;
+  // as text fields.
+  font: inherit; // Inherit the surrounding font.
+  color: inherit; // Inherit the current text color.
 }
 button {
-  cursor: pointer;
-  background: none;
-  border: 0;
-  padding: 0;
+  // Remove browser button decoration before component styling.
+  cursor: pointer; // Show a pointer on hover.
+  background: none; // Let components supply their own surface.
+  border: 0; // Drop the default frame.
+  padding: 0; // Start without internal spacing.
 }
-button,
+button, // Animate feedback on buttons
 a {
+  // and links.
+  // Both the fill and text use the same duration. A comma separates the two properties.
   transition:
     background-color var(--speed),
     color var(--speed);
 }
 a {
-  color: inherit;
-  text-underline-offset: 0.2em;
+  // Anchor defaults follow surrounding type.
+  color: inherit; // Inherit the local color.
+  text-underline-offset: 0.2em; // Leave room below letter descenders.
 }
 :focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: var(--focus);
+  // Show a strong ring for keyboard navigation.
+  outline: 2px solid transparent; // Retain an outline in forced-color mode.
+  box-shadow: var(--focus); // Use the two-tone theme ring.
 }
 svg {
-  width: 1.25em;
-  height: 1.25em;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  // Scale an inline icon with the text size.
+  width: 1.25em; // Set width in font-relative units.
+  height: 1.25em; // Use the same height.
+  stroke: currentColor; // Follow the surrounding text color.
+  stroke-width: 1.8; // Apply a consistent line thickness.
+  fill: none; // Keep shapes hollow.
+  stroke-linecap: round; // Round open stroke ends.
+  stroke-linejoin: round; // Soften corners.
 }
 .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  // Keep screen-reader descriptions in the document.
+  position: absolute; // Remove them from normal layout.
+  width: 1px; // Limit width.
+  height: 1px; // Limit height.
+  overflow: hidden; // Clip content to this tiny box.
+  clip-path: inset(50%); // Hide the last visible pixel.
+  white-space: nowrap; // Keep words on one line.
 }

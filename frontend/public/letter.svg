@@ -1,58 +1,107 @@
+<!--
+  The address preview loads this illustration as a decorative background.
+  The viewBox uses a coordinate system 600 units wide and 460 high.
+  Definitions at the top are named resources referred to by later shapes.
+  Gradient stops move from offset zero to one. Filters soften shadows.
+  The back panel is drawn first, followed by paper, front folds and a globe badge.
+  Groups share transforms so the envelope and letter tilt together.
+  The configured logo is a separate asset.
+-->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" fill="none">
   <!-- A decorative envelope, separate from the owner's configurable brand mark.
        Back, letter and front folds share a rotated coordinate system. -->
+  <!-- Resources in defs are invisible until used by a drawing. -->
   <defs>
+    <!-- Back panel lighting travels toward the lower edge. -->
     <linearGradient id="back" x2=".4" y2="1">
+      <!-- Set the two ends of the blue transition. -->
       <stop stop-color="#a4dbff"/><stop offset="1" stop-color="#5d75ff"/>
     </linearGradient>
+    <!-- Cool white paper contrasts with the envelope. -->
     <linearGradient id="paper" x2=".3" y2="1">
+      <!-- Stops between zero and one shape the highlight. -->
       <stop stop-color="white"/><stop offset=".48" stop-color="#f2f6ff"/><stop offset="1" stop-color="#afc2ff"/>
     </linearGradient>
+    <!-- The side folds darken toward the bottom. -->
     <linearGradient id="fold" x2=".33" y2="1">
+      <!-- Layer transparency into the lighter fold. -->
       <stop stop-color="#bce7ff" stop-opacity=".95"/><stop offset=".52" stop-color="#629fff" stop-opacity=".93"/>
+      <!-- Finish with the darkest part of the folded paper. -->
       <stop offset="1" stop-color="#314fed" stop-opacity=".96"/>
     </linearGradient>
+    <!-- The front fold uses a more horizontal gradient. -->
     <linearGradient id="front" x2=".95" y2=".8">
+      <!-- Three colors model a ridge in the paper. -->
       <stop stop-color="#c0eaff"/><stop offset=".45" stop-color="#71b4ff"/><stop offset="1" stop-color="#6677ff"/>
     </linearGradient>
+    <!-- Use a light stroke to separate overlapping shapes. -->
     <linearGradient id="edge" x2=".55" y2="1">
+      <!-- Partly transparent edges keep the glass effect. -->
       <stop stop-color="white"/><stop offset=".75" stop-color="#afdfff" stop-opacity=".6"/>
+      <!-- Give the bottom edge a slight violet tint. -->
       <stop offset="1" stop-color="#e4dfff" stop-opacity=".9"/>
     </linearGradient>
+    <!-- The badge uses a warm contrasting palette. -->
     <linearGradient id="badge" x2=".4" y2="1">
+      <!-- Move from yellow highlights toward red. -->
       <stop stop-color="#ffd781"/><stop offset=".45" stop-color="#ff884c"/><stop offset="1" stop-color="#fb4d5a"/>
     </linearGradient>
+    <!-- Expand the filter area so the broad shadow is not cut off. -->
     <filter id="shadow" x="-50%" y="-50%" width="200%" height="220%">
+      <!-- dy moves the shadow down and stdDeviation softens its edges. -->
       <feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="#042992" flood-opacity=".43"/>
     </filter>
+    <!-- Define a smaller shadow for the raised paper. -->
     <filter id="lift" x="-50%" y="-50%" width="200%" height="220%">
+      <!-- The lower blur radius keeps the edge distinct. -->
       <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#153cc7" flood-opacity=".32"/>
     </filter>
+    <!-- Save a reusable four-point highlight as a path. -->
     <path id="spark" d="M0-20C2-5 5-2 20 0 5 2 2 5 0 20-2 5-5 2-20 0-5-2-2-5 0-20Z" fill="white"/>
   </defs>
+  <!-- Child shapes share this thin pale stroke. -->
   <g stroke="#d2f3ff" stroke-width="1.4">
+    <!-- Rotate the ellipse to make an orbit around the letter. -->
     <ellipse cx="313" cy="236" rx="272" ry="127" transform="rotate(-27 313 236)" opacity=".5"/>
+    <!-- Place a dot on the upper arc. -->
     <circle cx="521" cy="84" r="5" fill="white"/>
+    <!-- Add a smaller point of attention on the opposite arc. -->
     <circle cx="96" cy="380" r="5" fill="white"/>
   </g>
+  <!-- Tilt the whole envelope around its center and apply the broad shadow. -->
   <g transform="rotate(-11 306 230)" filter="url(#shadow)">
+    <!-- Draw the back panel. M moves, Q curves and L draws straight segments. -->
     <path d="M138 197Q138 180 153 171L289 82Q306 70 324 82L461 171Q476 182 476 197V350Q476 377 449 377H165Q138 377 138 350Z" fill="url(#back)" stroke="url(#edge)" stroke-width="2"/>
+    <!-- Turn the paper slightly relative to the parent group. -->
     <g transform="rotate(5 306 200)" filter="url(#lift)">
+      <!-- A rounded rectangle forms the sheet. -->
       <rect x="178" y="66" width="254" height="258" rx="25" fill="url(#paper)" stroke="white" stroke-width="2"/>
+      <!-- Center the email symbol on the paper. -->
       <text x="305" y="172" text-anchor="middle" font-family="Arial,sans-serif" fill="#2159f5" font-size="96" font-weight="700">@</text>
+      <!-- Two horizontal strokes suggest lines of writing. -->
       <path d="M233 205H377 M256 225H354" stroke="#c0d2ff" stroke-width="10" stroke-linecap="round"/>
     </g>
+    <!-- Draw the side folds over the bottom of the sheet. -->
     <path d="M138 192Q138 180 148 186L307 289 466 186Q476 180 476 192V350Q476 377 449 377H165Q138 377 138 350Z" fill="url(#fold)" stroke="url(#edge)" stroke-width="2.5"/>
+    <!-- Close the visible envelope with the front flap. -->
     <path d="M143 365L280 270Q306 251 334 270L471 365Q464 377 449 377H165Q150 377 143 365Z" fill="url(#front)" stroke="url(#edge)" stroke-width="2"/>
   </g>
+  <!-- Translate the badge to its own origin before rotating it. -->
   <g transform="translate(456 304) rotate(13)" filter="url(#shadow)">
+    <!-- Round the corners of the colored badge. -->
     <rect x="-59" y="-59" width="118" height="118" rx="35" fill="url(#badge)" stroke="#ffd5be" stroke-width="2"/>
+    <!-- Share the white stroke across the map lines. -->
     <g stroke="white" stroke-width="5">
+      <!-- Combine outline, meridian and latitude paths. -->
       <circle r="33"/><ellipse rx="15" ry="33"/><path d="M-33 0H33M-26-20Q0-13 26-20M-26 20Q0 13 26 20"/>
     </g>
   </g>
+  <!-- Reuse the sparkle with a larger scale. -->
   <use href="#spark" transform="translate(140 120) scale(1.3)"/>
+  <!-- Offset a smaller companion sparkle. -->
   <use href="#spark" transform="translate(112 154) scale(.52)"/>
+  <!-- Balance the right edge. -->
   <use href="#spark" transform="translate(527 213) scale(.9)"/>
+  <!-- Finish the lower highlight beneath the envelope. -->
   <use href="#spark" transform="translate(375 397) scale(.67)"/>
 </svg>

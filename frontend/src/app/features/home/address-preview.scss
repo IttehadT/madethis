@@ -1,214 +1,272 @@
+/*
+ * Styles are scoped to the address preview component.
+ * The first section layers the grid behind the text and envelope.
+ * The inner desktop layout shares available width between two columns.
+ * The form keeps a solid background and one visible focus ring around its controls.
+ * The two computed addresses appear in an equal-width results grid.
+ * At smaller widths results stack first, then the illustration moves above the field.
+ * clamp sets a lower bound, a flexible middle value and an upper bound.
+ */
 // Keep the preview controls on a solid, high-contrast surface inside the color field.
 .hero {
-  isolation: isolate;
-  position: relative;
-  overflow: hidden;
-  margin-inline: clamp(10px, 1.45vw, 32px);
-  border-radius: var(--panel);
-  background: var(--hero);
-  color: var(--white);
+  // The blue panel establishes the drawing area.
+  isolation: isolate; // Keep the negative layer inside this panel.
+  position: relative; // Anchor absolutely positioned children.
+  overflow: hidden; // Clip the dot grid to the rounded corners.
+  margin-inline: clamp(10px, 1.45vw, 32px); // Vary the outside margin with viewport width.
+  border-radius: var(--panel); // Use the shared panel radius.
+  background: var(--hero); // Apply the two-layer blue gradient.
+  color: var(--white); // Default to white text on blue.
   &::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background: radial-gradient(var(--grid-dot) 1.1px, transparent 1.3px) 0 0 / 12px 12px;
-    mask-image: radial-gradient(ellipse 48% 86% at 92% 42%, black 0%, transparent 96%);
+    // Generate a decorative layer without extra HTML.
+    content: ''; // An empty string still creates the pseudo-element.
+    position: absolute; // Remove the grid layer from document flow.
+    z-index: -1; // Place it below the readable content.
+    inset: 0; // Stretch to all four edges.
+    background: radial-gradient(var(--grid-dot) 1.1px, transparent 1.3px) 0 0 / 12px 12px; // Repeat small radial dots.
+    mask-image: radial-gradient(
+      ellipse 48% 86% at 92% 42%,
+      black 0%,
+      transparent 96%
+    ); // Fade the texture away from the text.
   }
 }
 .hero-inner {
-  width: min(var(--content), 100% - 2 * var(--gutter));
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  align-items: center;
-  margin: auto;
-  padding-block: clamp(52px, 7vh, 92px);
+  // Constrain the panel contents separately from its background.
+  width: min(var(--content), 100% - 2 * var(--gutter)); // Match header and result width.
+  display: grid; // Use a two-dimensional layout.
+  grid-template-columns: 1.05fr 1fr; // Give the copy slightly more room than the illustration.
+  align-items: center; // Align items vertically inside each row.
+  margin: auto; // Center the whole grid.
+  padding-block: clamp(52px, 7vh, 92px); // Scale vertical spacing with viewport height.
 }
 h1 {
-  font-size: clamp(3.6rem, 6.6vw, 6rem);
-  letter-spacing: -0.069em;
-  line-height: 1.005;
-  font-weight: 680;
+  // Main headline typography.
+  font-size: clamp(3.6rem, 6.6vw, 6rem); // Scale with screen width between readable limits.
+  letter-spacing: -0.069em; // Reduce the space between large letters.
+  line-height: 1.005; // Keep the two lines close together.
+  font-weight: 680; // Use a bold variable weight.
 }
 .intro p {
-  max-width: 25rem;
-  margin-top: var(--xl);
-  font-size: clamp(1.05rem, 1.45vw, 1.3rem);
-  letter-spacing: -0.015em;
-  line-height: 1.5;
+  // Limit the intro to comfortable line lengths.
+  max-width: 25rem; // Set the maximum copy width.
+  margin-top: var(--xl); // Separate description and headline.
+  font-size: clamp(1.05rem, 1.45vw, 1.3rem); // Scale body text more gently.
+  letter-spacing: -0.015em; // Slightly tighten letter spacing.
+  line-height: 1.5; // Add breathing room between lines.
 }
 .illustration {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  width: 110%;
-  margin-left: -2%;
-  aspect-ratio: 1.3;
-  background: url('/letter.svg') center / contain no-repeat;
+  // Position the decorative envelope without making it interactive.
+  grid-column: 2; // Use the right-hand column.
+  grid-row: 1 / 3; // Span the intro and the form rows.
+  width: 110%; // Let the art extend beyond the column.
+  margin-left: -2%; // Shift it slightly toward the headline.
+  aspect-ratio: 1.3; // Reserve space even before the SVG arrives.
+  background: url('/letter.svg') center / contain no-repeat; // Fit the whole drawing once, centered.
 }
 form {
-  margin-top: var(--xxl);
-  max-width: 31rem;
+  // Keep the field near the description.
+  margin-top: var(--xxl); // Add space before the form.
+  max-width: 31rem; // Limit the desktop input length.
 }
 .field {
-  display: flex;
-  gap: var(--sm);
-  align-items: center;
-  padding: var(--sm) var(--sm) var(--sm) var(--xl);
-  border-radius: var(--tile-radius);
-  background: var(--white);
-  box-shadow: var(--sheet-shadow);
-  color: var(--navy);
+  // The white field groups prefix, input and button.
+  display: flex; // Arrange controls in one row.
+  gap: var(--sm); // Leave a small gap between items.
+  align-items: center; // Center the text and button vertically.
+  padding: var(--sm) var(--sm) var(--sm) var(--xl); // Use more padding on the prefix side.
+  border-radius: var(--tile-radius); // Round the whole control.
+  background: var(--white); // Prefer an opaque surface for typed text.
+  box-shadow: var(--sheet-shadow); // Separate the field from the gradient.
+  color: var(--navy); // Use dark foreground contrast.
   &:focus-within {
-    box-shadow: var(--focus);
+    // & means the field itself. Respond when a child has focus.
+    box-shadow: var(--focus); // Draw the shared keyboard ring around the group.
   }
 }
-.at,
+.at, // Give the prefix and
 input {
-  font-size: clamp(1.25rem, 2vw, 1.6rem);
-  letter-spacing: -0.04em;
+  // the typed characters matching sizes.
+  font-size: clamp(1.25rem, 2vw, 1.6rem); // Scale text without shrinking below a readable size.
+  letter-spacing: -0.04em; // Use consistent tracking for both.
 }
 .at {
-  color: var(--web-icon);
-  font-weight: 650;
+  // Style the decorative prefix.
+  color: var(--web-icon); // Use the website accent.
+  font-weight: 650; // Give the symbol emphasis.
 }
 input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
+  // Allow the editable name to fill the remaining space.
+  flex: 1; // Grow into unused width.
+  min-width: 0; // Allow the field to shrink on small screens.
+  padding: 0; // The wrapper owns padding.
+  background: transparent; // Show the wrapper background.
+  border: 0; // The wrapper owns borders.
   &::placeholder {
-    color: var(--placeholder);
+    // Target only the example text.
+    color: var(--placeholder); // Keep the hint distinct from entered text.
   }
   &:focus-visible {
-    box-shadow: none;
-    outline: none;
+    // The parent already draws a keyboard focus indicator.
+    box-shadow: none; // Avoid a second shadow inside the field.
+    outline: none; // Suppress the duplicate inner outline.
   }
 }
 button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sm);
-  border-radius: var(--radius);
-  background: var(--navy);
-  color: var(--white);
-  padding: var(--lg) var(--xl);
-  font-weight: 600;
+  // Group the label and arrow.
+  display: inline-flex; // Keep both items inline with the field.
+  align-items: center; // Align icon and text.
+  gap: var(--sm); // Separate the arrow from the text.
+  border-radius: var(--radius); // Round the action corners.
+  background: var(--navy); // Use dark contrast against the input.
+  color: var(--white); // Make the action label bright.
+  padding: var(--lg) var(--xl); // Give the button a clear touch target.
+  font-weight: 600; // Emphasize the primary action.
   &:hover {
-    background: var(--web-icon);
+    // Apply feedback while a pointer is over the button.
+    background: var(--web-icon); // Use the blue accent on hover.
   }
 }
 #hint {
-  margin: var(--md) 0 0 var(--xs);
-  font-size: 0.875rem;
-  color: var(--hint);
+  // Reserve visual separation for instructions and errors.
+  margin: var(--md) 0 0 var(--xs); // Space the status below the field.
+  font-size: 0.875rem; // Use slightly smaller secondary text.
+  color: var(--hint); // Keep contrast against the blue surface.
 }
 .results {
-  width: min(var(--content), 100% - 2 * var(--gutter));
-  margin: clamp(36px, 6vh, 72px) auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  // The results form a separate grid below the panel.
+  width: min(var(--content), 100% - 2 * var(--gutter)); // Align the results to the header.
+  margin: clamp(36px, 6vh, 72px) auto; // Center horizontally with flexible vertical margins.
+  display: grid; // Use CSS Grid for the two results.
+  grid-template-columns: repeat(
+    2,
+    minmax(0, 1fr)
+  ); // Two equal tracks may shrink below their text width.
 }
 .address {
-  display: flex;
-  align-items: center;
-  gap: var(--xl);
-  min-width: 0;
-  padding-block: var(--sm);
+  // Group each icon with its label and address.
+  display: flex; // Place the icon beside the text.
+  align-items: center; // Center the icon vertically.
+  gap: var(--xl); // Keep space between the two.
+  min-width: 0; // Allow wide strings to wrap inside the grid.
+  padding-block: var(--sm); // Space the contents vertically.
   &:last-child {
-    border-left: var(--hairline);
-    padding-left: 12%;
+    // The email result comes last.
+    border-left: var(--hairline); // Divide the website and email columns.
+    padding-left: 12%; // Give the second column an inset.
   }
   &:nth-child(2) {
-    padding-right: var(--xl);
+    // The visually hidden announcement is the first child, so the website comes second.
+    padding-right: var(--xl); // Leave room before the central divider.
   }
   h2 {
-    font-size: 0.98rem;
-    font-weight: 500;
-    color: var(--muted);
+    // Style the Website and Email labels.
+    font-size: 0.98rem; // Keep captions near normal reading size.
+    font-weight: 500; // Use a medium weight.
+    color: var(--muted); // Give the result value priority.
   }
   p {
-    font-size: clamp(1.25rem, 1.95vw, 1.65rem);
-    font-weight: 640;
-    letter-spacing: -0.04em;
-    overflow-wrap: anywhere;
+    // Style the computed address.
+    font-size: clamp(1.25rem, 1.95vw, 1.65rem); // Scale the result with the viewport.
+    font-weight: 640; // Emphasize the value.
+    letter-spacing: -0.04em; // Fit longer names comfortably.
+    overflow-wrap: anywhere; // Break even a continuous long string rather than overflow.
   }
 }
 .icon {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  font-size: 1.6rem;
-  border-radius: var(--tile-radius);
+  // Define a fixed icon tile.
+  flex-shrink: 0; // Protect its width when the address is long.
+  display: grid; // Use a one-cell grid.
+  place-items: center; // Center the icon on both axes.
+  width: 64px; // Set the horizontal tile size.
+  height: 64px; // Match the height for a square.
+  font-size: 1.6rem; // Scale the em-based SVG.
+  border-radius: var(--tile-radius); // Reuse the larger tile radius.
 }
 .web {
-  color: var(--web-icon);
-  background: var(--web-tint);
+  // Website icon palette.
+  color: var(--web-icon); // Use a blue stroke.
+  background: var(--web-tint); // Add the matching tint.
 }
 .mail {
-  color: var(--mail-icon);
-  background: var(--mail-tint);
+  // Email icon palette.
+  color: var(--mail-icon); // Use violet outlines.
+  background: var(--mail-tint); // Choose the lighter mail tint.
 }
 @media (max-width: 850px) {
+  // Intermediate layouts need extra room for the names.
   .hero-inner {
-    grid-template-columns: 1.2fr 1fr;
+    // Keep the desktop hero grid for now.
+    grid-template-columns: 1.2fr 1fr; // Give the text side a little more space.
   }
   .results {
-    grid-template-columns: 1fr;
-    gap: var(--lg);
+    // Stack the result blocks earlier than the hero.
+    grid-template-columns: 1fr; // Use a single track.
+    gap: var(--lg); // Separate the stacked addresses.
   }
   .address:last-child {
-    border: 0;
-    padding-left: 0;
+    // Remove the desktop email divider.
+    border: 0; // No vertical line is needed.
+    padding-left: 0; // Align the left edges again.
   }
   .address:nth-child(2) {
-    padding-right: 0;
+    // Reset website spacing too.
+    padding-right: 0; // Recover the full width for its address.
   }
 }
 @media (max-width: 720px) {
+  // Phone layout follows normal HTML reading order.
   .hero-inner {
-    display: block;
-    padding-block: var(--xxl);
+    // Override the desktop grid.
+    display: block; // Stack the intro, drawing and form.
+    padding-block: var(--xxl); // Use smaller panel padding.
   }
   h1 {
-    font-size: clamp(2.65rem, 11.8vw, 4.1rem);
+    // Adapt the headline to narrow screens.
+    font-size: clamp(2.65rem, 11.8vw, 4.1rem); // Keep the headline within its viewport.
   }
   .intro p {
-    margin-top: var(--lg);
-    font-size: 1rem;
+    // Bring the intro closer to the title.
+    margin-top: var(--lg); // Reduce vertical spacing.
+    font-size: 1rem; // Use the default body text size.
   }
   .illustration {
-    width: 100%;
-    height: clamp(150px, 42vw, 218px);
-    margin: var(--sm) auto;
+    // Constrain the mobile illustration.
+    width: 100%; // Use available width.
+    height: clamp(150px, 42vw, 218px); // Set explicit height so the SVG never collapses.
+    margin: var(--sm) auto; // Center with compact spacing.
   }
   form {
-    margin: 0;
-    max-width: none;
+    // Use all space available for typing.
+    margin: 0; // Remove the desktop top gap.
+    max-width: none; // Remove the desktop width cap.
   }
   .field {
-    padding-left: var(--md);
-    gap: var(--xs);
-    border-radius: var(--radius);
+    // Compact the field wrapper.
+    padding-left: var(--md); // Reduce prefix padding.
+    gap: var(--xs); // Tighten spacing between controls.
+    border-radius: var(--radius); // Use smaller corners.
   }
   button {
-    padding: var(--md);
-    font-size: 0.9rem;
-    gap: var(--xs);
+    // Fit the action beside the editable field.
+    padding: var(--md); // Reduce inside padding.
+    font-size: 0.9rem; // Scale the label slightly.
+    gap: var(--xs); // Bring the arrow closer.
   }
   .icon {
-    width: 50px;
-    height: 50px;
-    font-size: 1.25rem;
-    border-radius: var(--radius);
+    // Make room for the long result text.
+    width: 50px; // Shrink the tile width.
+    height: 50px; // Keep the same height as width.
+    font-size: 1.25rem; // Scale the icon down.
+    border-radius: var(--radius); // Match the smaller corner radius.
   }
   .address {
-    gap: var(--lg);
+    // Recover horizontal space in each result.
+    gap: var(--lg); // Reduce icon-to-address distance.
   }
   .results {
-    margin-block: var(--xl);
-    gap: var(--sm);
+    // Keep results visible close to the form.
+    margin-block: var(--xl); // Reduce top and bottom margins.
+    gap: var(--sm); // Shorten the gap between addresses.
   }
 }

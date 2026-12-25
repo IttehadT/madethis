@@ -1,60 +1,69 @@
-name: Foundation
+# GitHub Actions uses this recipe on a push or a pull request.
+# Run all checks in one temporary Linux runner with read-only access.
+# Create disposable settings from examples before starting services.
+# Maven boots PostgreSQL for the Java integration tests via Testcontainers.
+# The Angular checks include a production build and headless Chromium.
+# Compose exercises Nginx and Spring together before cleanup.
+# A checked-in recipe alone provides no evidence of a hosted run.
+name: Foundation # Name the workflow in the Actions tab.
 
 # Public PRs only need read access. The workflow uses isolated test data and
 # never receives a production deployment file, provider key or user content.
-on: [push, pull_request]
+on: [push, pull_request] # Validate branch pushes and proposed changes.
 
-permissions:
-  contents: read
+permissions: # Limit the workflow token.
+  contents: read # Read the source without granting repository writes.
 
-jobs:
-  verify:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v5.0.0
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-      - uses: actions/setup-node@v6.0.0
-        with:
-          node-version: '24.24.0'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+jobs: # Group work into jobs.
+  verify: # A failing step stops subsequent ordinary steps.
+    runs-on: ubuntu-24.04 # Use a fixed Linux runner generation.
+    timeout-minutes: 25 # Limit total execution time.
+    steps: # Run this sequence in order.
+      - uses: actions/checkout@v6.0.1 # Fetch the submitted source snapshot.
+        with: # Provide checkout options.
+          persist-credentials: false # Remove stored credentials after checkout.
+      - uses: actions/setup-java@v5.0.0 # Prepare a compatible Java environment.
+        with: # Select the distribution and cache.
+          distribution: temurin # Match the local JDK provider.
+          java-version: '21' # Use the project's Java major version.
+          cache: maven # Cache downloaded Maven dependencies.
+      - uses: actions/setup-node@v6.0.0 # Select the JavaScript runtime.
+        with: # Supply the pinned release.
+          node-version: '24.24.0' # Match the local Node installation.
+          cache: npm # Reuse the npm package cache.
+          cache-dependency-path: frontend/package-lock.json # Invalidate the key when the dependency lock changes.
 
-      - name: Verify public settings and local isolation
-        run: |
-          cp .env.example .env.local
-          cp .env.secrets.example .env.secrets
-          node --test infra/scripts/local.test.mjs
-          node infra/scripts/local.mjs check
+      - name: Verify public settings and local isolation # Prepare local-only settings.
+        run: | # The pipe preserves newlines in a shell script.
+          cp .env.example .env.local # Use safe runtime defaults.
+          cp .env.secrets.example .env.secrets # Use only the example test password.
+          node --test infra/scripts/local.test.mjs # Check launcher guards.
+          node infra/scripts/local.mjs check # Validate the generated Compose settings.
 
       # No native database override. Testcontainers creates a fresh PostgreSQL 18 instance.
-      - name: Compile and test Spring
-        working-directory: backend
-        run: ./mvnw -B -ntp verify
+      - name: Compile and test Spring # Build the backend and run the database suite.
+        working-directory: backend # Run from the Maven project.
+        run: ./mvnw -B -ntp verify # Batch mode with compact dependency output.
 
-      - name: Check Angular
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run format:check
-          npm run lint
-          npm run test:ci
-          npm run build
-          npx playwright install --with-deps chromium
+      - name: Check Angular # Check the browser project.
+        working-directory: frontend # Use the Angular workspace directory.
+        run: | # Run the following shell commands in sequence.
+          npm ci # Install the locked package tree.
+          npm run format:check # Check formatting without rewriting sources.
+          npm run lint # Check template and TypeScript rules.
+          npm run test:ci # Run component tests once.
+          npm run build # Produce the optimized browser output.
+          npx playwright install --with-deps chromium # Install Chromium and its required Linux libraries.
 
-      - name: Exercise the complete local deployment through Nginx
-        run: |
-          node infra/scripts/local.mjs up
-          TEST_GATEWAY=true npm --prefix frontend run e2e
+      - name: Exercise the complete local deployment through Nginx # Run the assembled stack locally on the runner.
+        run: | # Run all gateway checks from the root.
+          node infra/scripts/local.mjs up # Build containers and wait for health.
+          TEST_GATEWAY=true npm --prefix frontend run e2e # Direct browser traffic through port 8080.
+          # An unknown host must get 421.
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: unknown.test' http://127.0.0.1:8080/)" = 421
+          # Private health must stay hidden.
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/actuator/health)" = 404
 
-      - name: Stop local services
-        if: always() && hashFiles('.env.local') != ''
-        run: node infra/scripts/local.mjs down
+      - name: Stop local services # Release test containers even after failures.
+        if: always() && hashFiles('.env.local') != '' # Attempt cleanup only if the environment file exists.
+        run: node infra/scripts/local.mjs down # Stop the local Compose project.

@@ -1,14 +1,21 @@
+/*
+ * Unit tests share the application's type checking rules.
+ * Vitest supplies functions such as describe and expect.
+ * This reference makes those names visible only during test compilation.
+ * Declarations can be reused alongside test files.
+ * Playwright browser tests use their own runner.
+ */
 /* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
 /* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.json", // Reuse the common compiler options.
   "compilerOptions": {
-    "types": [
-      "vitest/globals"
+    "types": [ // Add one group of ambient names.
+      "vitest/globals" // Use Vitest's published types.
     ]
   },
   "include": [
-    "src/**/*.d.ts",
-    "src/**/*.spec.ts"
+    "src/**/*.d.ts", // Include shared type declarations.
+    "src/**/*.spec.ts" // Collect unit test files.
   ]
 }
