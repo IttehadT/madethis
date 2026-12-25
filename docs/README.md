@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 1 · Browser session protection verified locally.** [Checkpoint 1.3](ROADMAP.md#phase-1-identity) is next. It covers local account notifications, quotas and simulated delivery failures. Start with the [build and learning guide](BUILD.md). The public preview still formats example addresses only. Registration and sign-in are pending. The Phase 0 container checks remain open. No service has been deployed.
+**Phase 1 · Account mail verified locally through 1.3.** [Checkpoint 1.4](ROADMAP.md#phase-1-identity) is next. Build signup, password hashing, confirmation and resend. Login and password recovery follow in 1.5. Start with the [build and learning guide](BUILD.md). The browser currently formats example addresses. Local PostgreSQL and the backend are running independently of cloud hosting. Live delivery and deployment are disabled. The Phase 0 container checks remain open.
 
 ## Where to look
 
@@ -53,6 +53,8 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 1.2 | [Browser session rules](PROJECT.md#33-browser-boundary-implemented-in-12) verified by 22 Maven tests with zero skips, including six new [session tests](../backend/src/test/java/org/madethis/platform/config/BrowserSessionTest.java). Checked exact origin, session invalidation, expiry, denial and throttling against the native setup. | Verify rotation during real sign-in in 1.5 and cookie delivery over deployed HTTPS before release. |
 | 2026-12-25 | 1.2 | Three launcher tests, Compose model validation, formatting, lint, two Angular tests and production build passed. All three Edge tests passed twice, through the Angular proxy and native Nginx. Unknown host returned 421. Private health returned 404 at the gateway. | Container networking and hosted CI remain open. |
 | 2026-12-25 | Teaching | Added [the build guide](BUILD.md) and beginner notes to handwritten source and tests. Moved explanations outside Java text blocks and the CSS gradient after compilation and SQL checks caught misplaced notes. Added a browser regression check for both gradient layers. | Keep examples, commands and the response format current. |
+| 2026-12-25 | 1.3 | [Mail and database tests](BUILD.md#account-mail-checks) passed in Maven verification with 36 tests, zero skips. V3 applied to both native databases. Eight mail integration tests exercised the final-slot race, independent database lock, rollback, cooldowns, expiry of attempt history, private preview and safe logs. Five transport tests covered capture limits and simulated provider replies. | Connect signup and confirmation in 1.4, then login and recovery in 1.5. |
+| 2026-12-25 | 1.3 | Three launcher, two Angular and three Edge tests passed. The restarted backend returned readiness `UP`, preview `200` for a direct local tool, and `403` for missing intent and browser origin. | No live mail, cloud account or deployment used. Verify real sender and OAuth callbacks in 8.8. |
 
 ## Open issues and decisions
 
@@ -60,6 +62,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | --- | --- | --- |
 | 0.4, 0.7, 0.9 | Windows has no Docker engine or installed WSL distribution. A standalone Compose CLI can validate YAML only. | Once a Linux container engine is available, run the default Maven suite without the native switch and exercise the [Compose stack](OPERATIONS.md#23-local-compose) from a fresh checkout. |
 | 0.9, 8.7 | The GitHub source link is derived from provisional metadata. The workflow has no hosted run. | Owner confirms the repository and authorizes publication and a hosted CI check. |
+| 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

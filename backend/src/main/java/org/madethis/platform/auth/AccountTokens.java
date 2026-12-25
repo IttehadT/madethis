@@ -41,6 +41,12 @@ class AccountTokens { // Package access keeps token handling internal to auth.
         Purpose(Duration lifetime) { // This constructor is invoked for each enum value.
             this.lifetime = lifetime; // this.lifetime is the field. The right-hand name is the argument.
         }
+
+        /** The mail template quotes the same duration used for the stored expiry. */
+        String lifetimeText() {
+            return lifetime.toMinutes() % 60 == 0 // A zero remainder means whole hours.
+                    ? lifetime.toHours() + " hours" : lifetime.toMinutes() + " minutes"; // Keep short links precise.
+        }
     }
 
     private final SecureRandom random = new SecureRandom(); // One random generator is reused across calls.

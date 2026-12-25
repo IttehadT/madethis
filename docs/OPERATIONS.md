@@ -17,7 +17,7 @@ Provider terms checked December 25, 2026. Recheck the actual signed-in account a
 | Cloudflare Free DNS/TLS | New zones since 2024-09-01 allow 200 records. Use root, wildcard and necessary mail/DKIM records, keep 25+ reserved headroom and enforce app record cap <= 150 or actual lower. Universal TLS covers apex and first-level wildcard in full setup. |
 | Cloudflare Email Routing | 200 rules per domain and 200 verified destinations per account. App caps <= 150 each or lower available with headroom. One alias per account. Inbound originals forward only to verified destinations. |
 | Cloudflare Workers Free | Account 100,000 requests/day documented. CPU/memory limits also apply to incoming email processing. Use one bounded Worker, monitor quotas and keep route creation disabled if integration cannot run safely within actual allowance. |
-| Resend Free auth email | 100 emails/day, 3,000/month, currently up to 3 domains. App starts 90/day, 2,700/month, reserve 30% for reset/security. Disable paid overages. Account email only. |
+| Resend Free auth email | [Published limits](https://resend.com/docs/knowledge-base/account-quotas-and-limits) of 100 emails per UTC day and 3,000 per month. Cap the app at 90 per UTC day and 2,700 over 31 days, reserving 30% for recovery. Check shared usage and disable paid overages. Account email only. |
 | OCI Email Delivery Always Free | 3,000 sends/month documented. Account daily/rate/approved-domain limits vary. Webmail cap 80/day, 2,400/month or lower actual, 5/day and 30/month per mailbox. Separate auth-email budget. Use only allowed one-to-one correspondence, enforce suppression and quotas. |
 | GitHub Actions | Standard GitHub-hosted runners free for public repo. Private repo has quota. Use standard CPU runners and bounded artifacts/log retention. No paid larger runners, cache/storage overages or paid build services. |
 
@@ -78,6 +78,7 @@ if (-not (Test-Path -LiteralPath .env.secrets)) {
 | CF_EMAIL_ROUTING_TOKEN | Minimum required sender/destination/routing scopes, possibly account scope for verified destinations |
 | MAIL_WORKER_SHARED_SECRET | Dedicated high entropy secret in Worker secret store and backend. Rotate separately |
 | RESEND_API_KEY | Restricted account-notification sending. Not for personal messages |
+| ACCOUNT_MAIL_ENABLED | Production-only switch, off when missing. Only the exact value `true` with a nonblank key enables the adapter. Keep both settings out of local files. |
 | OCI_SMTP_HOST, OCI_SMTP_PORT, OCI_SMTP_USERNAME, OCI_SMTP_PASSWORD | Verified regional TLS submission endpoint and dedicated operator credential for webmail only |
 | OCI_BACKUP_* | Scoped object storage credential/namespace/bucket for backup job |
 | BACKUP_ENCRYPTION_PUBLIC_KEY / restore key | Backup encryption key. Restore private key held separately encrypted/off VM |
@@ -204,7 +205,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Flyway upgrades V1 databases to V2 and installs both migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
+Flyway upgrades V1 and V2 databases to V3 and installs all three migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [identity integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
 
 For the default Testcontainers path, use a shell without `USE_LOCAL_TEST_POSTGRES` and a running Docker engine. Never point either suite at production. In production, the migration owner must be separate from the runtime login. Restrict `platform.user_roles` to reads for the runtime login and keep grant writes with the operator bootstrap. The local database owner can manage the disposable fixtures, so production grants still require a deployment check.
 
@@ -213,6 +214,14 @@ For the default Testcontainers path, use a shell without `USE_LOCAL_TEST_POSTGRE
 Run [the backend and browser suites](BUILD.md#3-database-and-backend) after a security change. The preview loads without a session cookie. Tests request a token and verify a protected logout on the same host. Use a consistent host and port for both requests. A browser tab on `localhost` and a tab on `127.0.0.1` have distinct origins. A 403 can indicate a missing or stale proof, a different origin or a rejected host. A 429 indicates the [session budget](PROJECT.md#33-browser-boundary-implemented-in-12). Avoid logging request headers and never copy a real token or cookie into an issue.
 
 Local Tomcat sessions disappear when the backend stops. Keep session persistence, sign-in rotation checks, real TLS cookie delivery and deployment proxy client-address verification in the remaining identity and release checks. Never publish port 8081 to bypass a gateway restriction.
+
+### 2.8 Account mail checks
+
+The [build guide](BUILD.md#account-mail-checks) covers the dedicated test database and native inbox. Use synthetic data only. The account mail tests require an empty attempt table in the isolated test database and exclusive use of that fixture during the suite. If a previous run crashed, inspect the test database name and contents before recreating any disposable fixtures. Keep the development and production histories intact.
+
+The native inbox requires direct loopback, the exact backend host and an explicit preview header. Anyone with local process access can request it. Use only on a trusted development machine. Keep port 8081 private and never forward `/dev/mail` from a proxy. At most twenty previews are available for thirty minutes. Reads and writes prune expired entries. Restart the Java process to discard all previews immediately. The separate test process has its own queue. Neither registration nor a public mail submission endpoint exists in 1.3.
+
+Use the [budget rules](PROJECT.md#71-transactional-account-email) to diagnose pauses. A reservation left at `RESERVED` after a crash stays charged. `CAPTURED` indicates local capture. `ACCEPTED` means the provider accepted the request. `REJECTED` indicates refusal. `THROTTLED` blocks new reservations until the persisted deadline. Treat `UNKNOWN` as potentially submitted. Never automatically replay an uncertain attempt or log provider bodies, recipients, credentials or links. The next reservation prunes expired budget rows.
 
 ## 3. Production provisioning
 
@@ -249,7 +258,13 @@ Create least-privilege API tokens scoped to zone with required DNS and routing p
 
 Create GitHub OAuth app and Google OAuth/OIDC client with trusted callback to apex, e.g. Spring Security standard `/login/oauth2/code/github` and `/login/oauth2/code/google` at derived HTTPS origin. Configure exact registered callbacks. Request only basic email/profile. GitHub callback limitations may require separate OAuth apps for dev and prod. Google consent settings and verification requirements depend on scopes/account type. Complete provider process and test with allowed accounts before opening public registration. No unverified identity gets publish/DNS/mail/MCP write access.
 
-Set Resend account-only notification domain `notify.<BASE_DOMAIN>` verified through actual DNS records. Verify sender address `accounts@notify.<BASE_DOMAIN>`, SPF, DKIM and return path using provider documentation. Do not give user arbitrary sender access. App-level quotas count mail before sending and conservative reserve, handle provider 429/rejection. Disable paid features. Use separate templates with plain-text alternatives and no tracking. Verify email confirmation/password reset for operator test accounts and provider failure response. Never include tokens in logs or analytics. Test account matching, collision and reauth behavior.
+**Resend operator checklist** — Leave delivery disabled until the owner authorizes the live checks and signup and recovery screens are available.
+
+1. In the dashboard check Settings → Usage, account plan, daily and monthly quotas, other senders and [team-wide rate limits](https://resend.com/docs/api-reference/rate-limit). Account for other sending and receiving activity. Keep the free plan and decline paid overages. Stop if the available allowance cannot support the configured limits.
+2. In Domains add only `notify.<BASE_DOMAIN>`. Follow the [domain verification instructions](https://resend.com/docs/dashboard/domains/introduction) for the displayed SPF, DKIM and return path records. Keep the apex mail route separate. Wait for verification, check alignment and turn off click and open tracking to protect confirmation links.
+3. Under API Keys create a sending-only key restricted to that verified domain. Supply `RESEND_API_KEY` through the production secret store. Only for the controlled test, set `APP_ENV=production` and `ACCOUNT_MAIL_ENABLED=true` and restart the backend with public registration closed. The sender is `accounts@notify.<BASE_DOMAIN>`. No personal webmail uses this key.
+4. Use consenting operator accounts to verify both templates, sender authentication, delivery, confirmation, reset and replay rejection. Inspect only safe request IDs and results. The [sending API](https://resend.com/docs/api-reference/emails/send-email) receives a unique [idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) per attempt. Use simulated errors for quota tests. Check the real client-address policy at the gateway before admitting users.
+5. On incorrect configuration, refusal or unexpected usage, disable `ACCOUNT_MAIL_ENABLED`, restart and review provider status and quotas. Revoke a suspected exposed key. Preserve attempt history. Keep registration closed if verification cannot complete.
 
 ### 3.4 Incoming personal mail
 

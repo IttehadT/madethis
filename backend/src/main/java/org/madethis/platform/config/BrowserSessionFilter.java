@@ -51,6 +51,10 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException { // Let servlet and connection failures reach the container.
         String path = request.getRequestURI(); // The query string is excluded.
+        if (allowsLocalInbox(request)) { // This direct tool request uses the private backend port.
+            chain.doFilter(request, response); // Authorization below checks the same strict condition again.
+            return; // Never extend the set of normal browser hosts with this private port.
+        }
         boolean read = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()); // || means OR.
         // && requires a read and one of the two parenthesized paths.
         if (read && (path.equals("/actuator/health") || path.equals("/actuator/health/readiness"))) {
@@ -104,6 +108,18 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
             return; // The framework never handles a write that failed this preliminary check.
         }
         chain.doFilter(request, response); // Only the next security rules can authorize this request.
+    }
+
+    /** Only the native development process may reveal previews. Browser and proxy traffic fail closed. */
+    boolean allowsLocalInbox(HttpServletRequest request) {
+        return productionOrigin == null && "/dev/mail".equals(request.getRequestURI()) // Exact path in local mode.
+                && "GET".equals(request.getMethod()) && request.getQueryString() == null // Read the entire test inbox.
+                && "127.0.0.1".equals(request.getRemoteAddr()) // Require the actual loopback socket peer.
+                && "127.0.0.1:8081".equals(singleHeader(request, "Host")) // Exclude frontend and proxy hosts.
+                && "preview".equals(singleHeader(request, "X-Local-Inbox")) // Require an explicit tool request.
+                && request.getHeader("Origin") == null && request.getHeader("Sec-Fetch-Site") == null
+                && request.getHeader("Forwarded") == null && request.getHeader("X-Forwarded-For") == null
+                && request.getHeader("X-Forwarded-Host") == null; // Refuse attempts to relay another origin.
     }
 
     /** Return null when a header is missing or repeated. The caller decides whether absence is allowed. */

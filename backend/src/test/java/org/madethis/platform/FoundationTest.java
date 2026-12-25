@@ -33,15 +33,15 @@ class FoundationTest extends PostgresIntegrationTest { // extends inherits the s
 
     @Test // JUnit runs the method below.
     void migrationIsAppliedOnceAndHealthIsPrivate() throws Exception { // throws lets a failed request fail the test.
-        // update: A restart must leave both the namespace and the identity migration applied once.
+        // A restart must leave the namespace, identity and account mail migrations applied once.
         // PostgreSQL encodes major version 18 in this interval.
         assertThat(jdbc.queryForObject("show server_version_num", Integer.class)).isBetween(180000, 189999);
         assertThat(flyway.migrate().migrationsExecuted).isZero(); // Reapplying a migrated schema must do no work.
-        // The SQL text block counts successful history rows. WHERE selects versions 1 and 2.
+        // The SQL text block counts successful history rows for the first three versions.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM flyway_schema_history
-                WHERE version IN ('1', '2') AND success
-                """, Integer.class)).isEqualTo(2); // Read the count as an integer and expect both versions.
+                WHERE version IN ('1', '2', '3') AND success
+                """, Integer.class)).isEqualTo(3); // Each migration must appear exactly once.
 
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk()) // Request readiness from the default loopback peer.
                 .andExpect(jsonPath("$.status").value("UP")); // Check the response body as well as the HTTP status.

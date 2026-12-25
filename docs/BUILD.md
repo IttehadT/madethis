@@ -6,6 +6,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | --- | --- |
 | Start the prepared app | [Open the preview](#1-open-the-preview) |
 | Rebuild or run tests | [Tools](#2-select-local-tools), [Java and PostgreSQL](#3-database-and-backend), [Angular](#4-angular-and-browser-checks) |
+| Test account email without a provider | [Account mail checks](#account-mail-checks) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
 | Review changes and commits | [Git practice](#6-git-practice) |
 | Learn the Java request path | [Read the code](#7-read-the-code) |
@@ -76,6 +77,34 @@ curl.exe -fsS http://127.0.0.1:4200/api/v1/config
 ```
 
 Stop foreground servers with Ctrl+C in their own terminals. To stop this dedicated database after the app and tests have closed, run `.\.local\pg\bin\pg_ctl.exe stop -D .local\pg-data -m fast -w`. Keep the data directory for the next start. Never stop another application's PostgreSQL instance.
+
+### Account mail checks
+
+Run these focused checks from the root with the tools and test PostgreSQL cluster above. `-Dtest` selects one test class. The first checks migration history. The second uses committed synthetic users in `madethis_test` and requires an empty test mail budget. The third intercepts HTTP requests in memory. The full `verify` command in section 3 includes all three and builds the JAR for the preview.
+
+```powershell
+$env:USE_LOCAL_TEST_POSTGRES = 'true'
+Set-Location backend
+.\mvnw.cmd -o -B -ntp -Dtest=FoundationTest test
+.\mvnw.cmd -o -B -ntp -Dtest=AccountMailTest test
+.\mvnw.cmd -o -B -ntp -Dtest=AccountMailSenderTest test
+Set-Location ..
+```
+
+In the separate running backend, check the private tool route with these commands. `-o NUL` discards the body so no link is printed. `-w` reports the status. Expect `UP`, then `200`, `403` and `403`. A new process starts with an empty inbox. Maven tests use their own Java process and never populate the running preview.
+
+```powershell
+curl.exe -fsS http://127.0.0.1:8081/actuator/health/readiness
+curl.exe -sS -o NUL -w "private preview %{http_code} %{size_download} bytes\n" -H "X-Local-Inbox: preview" http://127.0.0.1:8081/dev/mail
+curl.exe -sS -o NUL -w "missing header %{http_code}\n" http://127.0.0.1:8081/dev/mail
+curl.exe -sS -o NUL -w "browser origin %{http_code}\n" -H "Origin: http://127.0.0.1:4200" -H "X-Local-Inbox: preview" http://127.0.0.1:8081/dev/mail
+```
+
+Once signup calls the service in 1.4, this optional local command displays **sensitive test links**. Use only on a private terminal with synthetic accounts. No browser, cloud email account, Docker engine or key is needed. A restart discards all previews. See [inbox restrictions and troubleshooting](OPERATIONS.md#28-account-mail-checks).
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8081/dev/mail' -Headers @{ 'X-Local-Inbox' = 'preview' }
+```
 
 ## 4. Angular and browser checks
 
@@ -163,14 +192,35 @@ git status --short --branch
 git log -2 --oneline
 ```
 
+### Checkpoint 1.3
+
+These commands record the local work on `feature/identity`. Do not replay the commit. Review new files alongside `git diff` because untracked files are absent from that output. The staged check covers them too. Stop before committing if any unexpected file appears. The commit changes local history only.
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff
+git diff --check
+git add -- backend/src README.md docs/BUILD.md docs/OPERATIONS.md docs/PROJECT.md docs/README.md docs/ROADMAP.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: reserve account mail capacity and capture local notifications"
+git status --short --branch
+git log -1 --oneline
+```
+
 ## 7. Read the code
 
 Start with [PlatformApplication.java](../backend/src/main/java/org/madethis/platform/PlatformApplication.java). Java calls `main`. Spring starts the embedded Tomcat web server, creates shared objects and applies migrations. In [Installation.java](../backend/src/main/java/org/madethis/platform/config/Installation.java), read the method signature `PublicIdentity identity(Environment settings, Logo logo)` from left to right. `PublicIdentity` is the return type, `identity` is the method name and the parentheses contain two parameters. `@Bean` asks Spring to keep the result for reuse. `settings.getRequiredProperty("BASE_DOMAIN")` calls a method on the settings object. A missing setting stops startup.
 
-Trace two requests through the running application.
+Trace the two browser requests and the internal account mail call.
 
 1. **Preview** — [App](../frontend/src/app/app.ts) requests `GET /api/v1/config`. The [browser filter](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) checks the host. [ConfigController](../backend/src/main/java/org/madethis/platform/config/ConfigController.java) returns the prepared public identity. No database query or session is needed to format addresses. Spring separately checks database connectivity for readiness.
 2. **Session** — The [browser test](../frontend/e2e/session.spec.ts) asks the [session controller](../backend/src/main/java/org/madethis/platform/config/BrowserSessionController.java) for a request token. Tomcat sends a cookie that page scripts cannot read. To sign out, the browser sends that cookie automatically and the script supplies `X-CSRF-TOKEN`. The filter checks the exact origin, the session age and the request budget. [Spring Security](../backend/src/main/java/org/madethis/platform/config/HttpSecurityConfiguration.java) checks the token, invalidates the session, clears its cookie and directs the browser to `/`. The [negative tests](../backend/src/test/java/org/madethis/platform/config/BrowserSessionTest.java) change one input at a time.
+
+3. **Account email** — Follow [the test](../backend/src/test/java/org/madethis/platform/auth/AccountMailTest.java) into [AccountMailService.request](../backend/src/main/java/org/madethis/platform/auth/AccountMailService.java). In `transactions.execute(transaction -> { ... })`, the braces contain work Spring runs on one database connection. If the work throws an exception, Spring undoes the reservation and token together. On success it commits, then `sender.send(message)` runs. This keeps the database lock out of the network wait.
+
+For example, two people request verification when 62 verification attempts have already used today's allowance. The [repository](../backend/src/main/java/org/madethis/platform/auth/AccountMailRepository.java) makes the second writer wait. After the first commits attempt 63, the second counts 63 and inserts nothing. Recovery can still use the remaining 27 attempts if no other limit has been reached. A separate test intentionally sets a short lock timeout. PostgreSQL code `55P03` proves the second connection had to wait.
 
 | Java notation | Read it this way |
 | --- | --- |
@@ -185,7 +235,7 @@ Trace two requests through the running application.
 
 ## 8. Migrations and configuration
 
-Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql) and [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. Read V2 with the notes below.
+Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql), [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql) and [V3](../backend/src/main/resources/db/migration/V3__account_mail_budget.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. V3 records notification attempts without addresses or message content. Read V2 with the notes below.
 
 | V2 lines | What the SQL does |
 | --- | --- |

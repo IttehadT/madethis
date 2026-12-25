@@ -338,7 +338,20 @@ Each data-loading area needs empty/loading/error/success states. Use semantic bu
 
 ### 7.1 Transactional account email
 
-Dedicated notification sender derived from config. Use an `AccountMailService` with purpose-specific templates. Only verification, reset and important security notices. Resend free transactional quota was checked at 100/day and 3,000/month. Set conservative local atomic counters at 90/day and 2,700/month (rolling/calendar provider alignment verified in implementation) and reserve 30% for password resets/security. Count attempts conservatively, rate-limit per recipient/IP, never retry endlessly. Reject/defer new email verification if quota exhausted with a generic helpful message. Offer OAuth signup, and keep reset capacity. Record only safe delivery status and request identifier, never tokens/body. Do not use the transactional credential for user-supplied arbitrary messages. The account operator must verify domain DNS, sender and current free plan. Local/CI use fake mail or a local mail catcher. No real messages.
+After an account commits, the signup or recovery workflow calls [AccountMailService](../backend/src/main/java/org/madethis/platform/auth/AccountMailService.java) with its ID, purpose and server-observed peer. The service locks the account, reads the stored address, reserves one attempt and writes a token digest in one new transaction. A pending account may receive verification mail. Password recovery requires an active account with a password. Neither callers nor clients can choose a sender, a message body or a separate recipient.
+
+The [repository](../backend/src/main/java/org/madethis/platform/auth/AccountMailRepository.java) serializes writers with a PostgreSQL table lock. The next statement sees previously committed reservations. This simple count is bounded by 2,700 live attempts. Failed, uncertain and unfinished attempts all count. Each reservation removes history older than the rolling window.
+
+| Window | All attempts | Verification ceiling | Protected recovery capacity |
+| --- | ---: | ---: | ---: |
+| Day beginning at midnight UTC | 90 | 63 | 27 |
+| Previous 744 hours (31 days) | 2,700 | 1,890 | 810 |
+
+Recovery can use any remaining capacity up to the overall ceilings. A rolling 31 days covers the longest calendar month even when the provider's billing date changes. These lower caps leave headroom under the [published Resend allowances](https://resend.com/docs/knowledge-base/account-quotas-and-limits). Other users of the provider account can consume that headroom. Verify current account-wide usage before enabling delivery. The single Java process also admits one attempt per normalized address per minute and ten per connected peer per hour. These short cooldowns reset on restart. The shared budget and provider pauses survive it.
+
+After commit, the sender uses `accounts@notify.<BASE_DOMAIN>` and a fixed plain-text and HTML template. A link has a `#verify-email=` or `#reset-password=` fragment, so the initial HTTP request carries no token. The upcoming confirmation screens must remove the fragment from browser history and submit the token only on explicit confirmation. Guest-facing workflows must avoid revealing whether an address exists, including through timing. On global exhaustion, explain that email is temporarily unavailable and offer configured OAuth alternatives when ready.
+
+Local runs and CI use [in-memory capture](../backend/src/main/java/org/madethis/platform/auth/LocalMailCatcher.java). The [Resend adapter](../backend/src/main/java/org/madethis/platform/auth/ResendAccountMailSender.java) requires explicit production settings. It records acceptance only on a successful response with a valid ID. A 429 pauses new reservations using the provider's delay or 60 seconds if missing. Timeout or ambiguous results remain uncertain. No automatic resend occurs. Keep future security notices purpose-specific and personal webmail on its own credential and budget. See [operator checks](OPERATIONS.md#33-login-and-account-mail-setup).
 
 ### 7.2 Private incoming email and forwarding
 
@@ -376,6 +389,7 @@ Use Flyway migrations with PostgreSQL constraints. Every mutable aggregate inclu
 | user_roles | Elevated grants only, unique (user_id, role), operator bootstrap only |
 | auth_identities | user_id, provider, subject, unique (provider, subject), FK |
 | auth_tokens | user_id, hashed token, purpose, expiry, consumed_at, uniqueness and expiry cleanup |
+| account_mail_attempts | Random request ID, purpose, reservation time, status and optional retry deadline. No account, recipient, body or raw secret. |
 | handles | id, user_id, handle, status, desired_mode, applied_mode, hold_until, revision, unique canonical handle, one live claim per owner via partial unique index including pending and suspended claims. After mail-enabled release, keep an ownerless retired record with no contact data |
 | cvs | id, user_id unique, schema_version, draft JSONB, draft_revision, published JSONB nullable, published_revision/time, theme, FK |
 | media | id, user_id, opaque key, MIME type, byte count, dimensions, created_at, status, owner FK, quota |
@@ -397,12 +411,13 @@ Keep each of these operations atomic — claiming a name, saving a draft at an e
 
 [Migration V2](../backend/src/main/resources/db/migration/V2__account_identity.sql) adds four tables to the `platform` schema. These are internal storage rules. Signup, authentication, notification delivery, account deletion and administrator bootstrap each require their own service checks.
 
-| Table | Rule enforced in checkpoint 1.1 |
+| Table | Storage rule |
 | --- | --- |
 | `users` | Pending rows start unverified. Active and suspended rows retain a verification timestamp. The generated comparison key is unique across all verified rows. New IDs default to UUIDs. Account writers maintain `updated_at` and increment `version` on edits. The optional password field accepts the Argon2id encoding prefix. Actual password encoding comes with signup. |
 | `auth_identities` | A lowercase provider key and its exact, case-sensitive subject form the primary key. Different providers can issue the same subject. Only the stored account ID identifies its owner. |
 | `user_roles` | A user starts with zero elevated grants. Only `ADMIN` is recognized. There is no role-writing application endpoint. The production runtime should have read-only access to grants. Only the operator bootstrap may issue them. |
 | `auth_tokens` | One 32-byte SHA-256 digest per random secret. The owner, purpose, creation, expiration and optional consumption timestamps travel together. Expiration and owner indexes support later cleanup and revocation. |
+| `account_mail_attempts` | [Migration V3](../backend/src/main/resources/db/migration/V3__account_mail_budget.sql) adds the shared attempt history. A provider pause is valid only with `THROTTLED`. Deleting an account cannot refund its charge. |
 
 **Email policy** — Trim surrounding whitespace before persistence. Storage accepts printable ASCII without spaces up to 254 characters and requires a nonempty part on either side of a single `@`. Signup must also validate the address and confirm delivery. Preserve casing for delivery, lowercase both parts for comparison, and keep dots and plus tags significant. A [partial unique index](https://www.postgresql.org/docs/18/indexes-partial.html) lets a pending signup coexist with a verified owner. Only one transaction can establish ownership. A conflicting verification must roll back without linking the accounts. Suspension retains ownership.
 
@@ -569,7 +584,7 @@ These are conservative v1 defaults, configurable centrally. Measure with load te
 | Webmail storage | 100 messages or 5 MiB/account, up to 90 days. Max 64 KiB text, 2 MiB raw ingest. No retained attachments |
 | Webmail sending | 5/day and 30/month per mailbox. 80/day and 2,400/month global or lower actual provider allowance |
 | Signup/claim | e.g. 5 signup attempts/IP/hour. 20 availability checks/minute. 5 claim attempts/account/hour |
-| Account email | conservative 90/day and 2,700/month. Reserve reset/security quota. Per-address/IP cooldown |
+| Account email | 90 per UTC day and 2,700 per rolling 31 days. Reserve 30% for recovery. Enforce address and peer cooldowns. |
 | Auth | limit hashing/login attempts per principal and IP. Exponential backoff, no global lockout that enables easy denial |
 | CV writes | 30 saves/minute/account, debounce editor. 250 KiB JSON |
 | MCP | e.g. 30 tool calls/minute/token and user. Tight tool-specific limits |

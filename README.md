@@ -2,7 +2,7 @@
 
 Preview a personal website address and matching email address from one name. The planned service will support automatic claims, external websites, private webmail, CV editing, PDF export, publication and authenticated MCP clients.
 
-**Phase 1 is in progress.** The Angular preview, Spring configuration API and PostgreSQL readiness check work locally. [Account storage](docs/PROJECT.md#81-account-storage), single-use links and [browser session protection](docs/PROJECT.md#33-browser-boundary-implemented-in-12) are in place. Registration and sign-in are still planned. The preview formats examples in the browser without reserving a name, checking availability or sending mail. No public service has been deployed.
+**Phase 1 is in progress.** The Angular preview and Spring API run against local PostgreSQL. [Account storage](docs/PROJECT.md#81-account-storage), [browser sessions](docs/PROJECT.md#33-browser-boundary-implemented-in-12) and [account notifications](docs/PROJECT.md#71-transactional-account-email) work locally. Tests generate single-use links in a [private local inbox](docs/BUILD.md#account-mail-checks). Signup and verification are next in 1.4, followed by login and password recovery in 1.5. The address preview only formats examples. No live mail or public deployment is enabled.
 
 The goal is a free, open-source service. Hosted pages share one wildcard DNS record. External DNS records and email addresses have separate limits, so check their availability before offering either feature. The operator pays for the domain and keeps the deployment within free provider allowances.
 

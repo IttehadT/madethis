@@ -38,6 +38,19 @@ class BrowserSessionTest extends PostgresIntegrationTest { // Reuse the syntheti
     @Autowired MockMvc mvc; // Exercises the real security chain.
     @Autowired ObjectMapper json; // Deserialize the response without exposing its contents in a log.
 
+    @Test
+    void onlyLocalModeAllowsExplicitPreviewRequests() {
+        var request = new MockHttpServletRequest("GET", "/dev/mail"); // Start with a valid native tool read.
+        request.addHeader("Host", "127.0.0.1:8081"); // Connect to the private backend port.
+        request.addHeader("X-Local-Inbox", "preview"); // Signal explicit preview intent.
+        var local = new BrowserSessionFilter("profiles.test", true, Clock.systemUTC()); // Local settings.
+        var production = new BrowserSessionFilter("profiles.example", false, Clock.systemUTC()); // HTTPS settings.
+        assertThat(local.allowsLocalInbox(request)).isTrue(); // Prove this is a valid control request.
+        assertThat(production.allowsLocalInbox(request)).isFalse(); // Production refuses even loopback.
+        request.addHeader("X-Forwarded-For", "192.0.2.2"); // Simulate a proxy on the same host.
+        assertThat(local.allowsLocalInbox(request)).isFalse(); // No forwarding into the test inbox.
+    }
+
     @Test // Start the successful browser flow.
     // throws allows a failed HTTP simulation to fail this example.
     void validLogoutInvalidatesTheSessionAndIgnoresUntrustedRedirects() throws Exception {
