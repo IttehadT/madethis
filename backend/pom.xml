@@ -69,6 +69,12 @@
             <!-- Spring Security provides filters, session handling and CSRF checks. -->
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Spring's Argon2id encoder delegates memory-intensive hashing to this Java library. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.87</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <!-- Actuator supplies private database readiness. -->

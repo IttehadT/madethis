@@ -7,9 +7,21 @@
  */
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core'; // The type describes the object below.
 import { provideHttpClient } from '@angular/common/http'; // Make HTTP requests available to components.
+import { provideRouter } from '@angular/router'; // Load account screens only when visited.
 
 /** Provide the same-origin HTTP client once for this application. */
 export const appConfig: ApplicationConfig = {
   // export lets main.ts import this typed constant.
-  providers: [provideBrowserGlobalErrorListeners(), provideHttpClient()], // Each call contributes application providers.
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideHttpClient(),
+    provideRouter([
+      { path: '', pathMatch: 'full', children: [] }, // The existing preview lives in the application shell.
+      {
+        path: 'account/:screen',
+        loadComponent: () => import('./features/account/account').then((m) => m.Account),
+      },
+      { path: '**', redirectTo: '' }, // Unknown routes have no privileged destination.
+    ]),
+  ],
 };

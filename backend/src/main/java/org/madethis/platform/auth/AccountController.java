@@ -1,0 +1,66 @@
+/*
+ * Angular calls these endpoints using a server session and a fresh CSRF proof.
+ * Each request record lists only the fields the client may provide.
+ * The network peer comes from the servlet container and never from a form.
+ * An accepted email request stays generic even when the address already exists.
+ * A successful confirmation returns an empty body and does not log a visitor in.
+ * Error responses contain a safe status and a title without submitted values.
+ * Account records and encoded passwords are never serialized into responses.
+ */
+package org.madethis.platform.auth; // Spring discovers this controller under the application package.
+
+import jakarta.servlet.http.HttpServletRequest; // Trusted servlet details for the current request.
+import org.springframework.http.HttpStatus; // Named HTTP status codes.
+import org.springframework.http.ProblemDetail; // Standard structured problem responses.
+import org.springframework.http.converter.HttpMessageNotReadableException; // Malformed input gets a generic error.
+import org.springframework.dao.DuplicateKeyException; // Concurrent account collisions are expected conflicts.
+import org.springframework.web.bind.annotation.*; // Map routes, request bodies and safe exceptions.
+import org.springframework.web.server.ResponseStatusException; // A service can signal a controlled failure.
+
+@RestController
+@RequestMapping("/api/v1/auth") // Shared prefix keeps the security allowlist easy to review.
+class AccountController {
+    record Address(String email) {} // Signup and resend require just an address.
+    record Proof(String token, String password) {
+        @Override public String toString() { return "[private proof]"; } // Never stringify a secret.
+    }
+
+    private final RegistrationService registration; // The controller owns no account state.
+
+    AccountController(RegistrationService registration) {
+        this.registration = registration; // Spring injects the tested service.
+    }
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.ACCEPTED) // 202 means queued for processing.
+    void register(@RequestBody Address body, HttpServletRequest request) {
+        registration.request(RegistrationService.Request.REGISTER, body.email(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/resend")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void resend(@RequestBody Address body, HttpServletRequest request) {
+        registration.request(RegistrationService.Request.RESEND, body.email(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT) // 204 means the transaction committed.
+    void confirm(@RequestBody Proof body, HttpServletRequest request) {
+        registration.confirm(body.token(), body.password(), request.getRemoteAddr());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ProblemDetail status(ResponseStatusException problem) {
+        return ProblemDetail.forStatus(problem.getStatusCode()); // Exclude causes and untrusted messages.
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail malformed() {
+        return ProblemDetail.forStatus(HttpStatus.BAD_REQUEST); // JSON parsing details might include credentials.
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    ProblemDetail conflict() {
+        return ProblemDetail.forStatus(HttpStatus.CONFLICT); // Do not identify the existing owner.
+    }
+}

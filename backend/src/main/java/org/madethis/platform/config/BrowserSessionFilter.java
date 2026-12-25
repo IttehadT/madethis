@@ -107,6 +107,11 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
             response.setStatus(403); // Require a session and a header. Spring verifies the actual token next.
             return; // The framework never handles a write that failed this preliminary check.
         }
+        if (!read && path.startsWith("/api/v1/auth/") && !path.equals(BrowserSessionController.LOGOUT)
+                && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 4096)) {
+            response.setStatus(413); // Bound JSON before parsing, including unbounded chunked bodies.
+            return;
+        }
         chain.doFilter(request, response); // Only the next security rules can authorize this request.
     }
 

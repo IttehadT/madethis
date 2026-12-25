@@ -1,0 +1,67 @@
+/*
+ * Account workflows use this repository for identity reads and writes.
+ * Only a pending account may become verified through an email confirmation.
+ * PostgreSQL compares lower-case addresses while retaining the original spelling.
+ * A verified owner always wins over an unconfirmed signup for the same mailbox.
+ * The partial unique index from migration V2 arbitrates competing writes.
+ * SQL parameters keep supplied addresses separate from SQL instructions.
+ * Services own transactions so related token and account changes commit together.
+ */
+package org.madethis.platform.auth; // This type never leaves the account feature.
+
+import java.util.Locale; // Case conversion is independent of the server language.
+import java.util.Optional; // A missing record is an expected result.
+import java.util.UUID; // An opaque database identifier.
+
+import org.springframework.jdbc.core.simple.JdbcClient; // Named parameters and typed result mapping.
+import org.springframework.stereotype.Repository; // Register a Spring persistence component.
+
+@Repository
+class AccountRepository {
+    private final JdbcClient db; // Reuses the connection inside the service transaction.
+
+    AccountRepository(JdbcClient db) {
+        this.db = db; // Spring supplies a client for the configured data source.
+    }
+
+    Optional<UUID> pending(String email, boolean create) {
+        String key = email.toLowerCase(Locale.ROOT); // Match the generated ASCII comparison column.
+        // Serialize signup requests for this address even before a user row exists.
+        db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                .param("key", key).query((row, index) -> true).single(); // Released at transaction end.
+        if (verified(key).isPresent()) return Optional.empty(); // Never overwrite an existing owner.
+        var existing = db.sql("""
+                SELECT id FROM platform.users WHERE email_normalized = :key AND status = 'PENDING'
+                AND password_hash IS NULL ORDER BY created_at DESC LIMIT 1 FOR UPDATE
+                """).param("key", key).query(UUID.class).optional(); // Reuse the same passwordless pending row.
+        if (!create || existing.isPresent()) return existing; // A resend cannot create an account.
+        return db.sql("INSERT INTO platform.users(email) VALUES (:email) RETURNING id")
+                .param("email", email).query(UUID.class).optional(); // No credential exists until confirmation.
+    }
+
+    Optional<UUID> verified(String email) {
+        return db.sql("SELECT id FROM platform.users WHERE email_normalized = :key AND email_verified_at IS NOT NULL")
+                .param("key", email.toLowerCase(Locale.ROOT)).query(UUID.class).optional(); // Includes suspended owners.
+    }
+
+    void activate(UUID id, String encoded) {
+        int changed = db.sql("""
+                UPDATE platform.users SET password_hash = :encoded, status = 'ACTIVE',
+                    email_verified_at = statement_timestamp(), updated_at = statement_timestamp(), version = version + 1
+                WHERE id = :id AND status = 'PENDING' AND password_hash IS NULL
+                """).param("encoded", encoded).param("id", id).update(); // Atomic transition to a verified account.
+        if (changed != 1) throw PasswordPolicy.invalid(); // Roll back token use when the state has changed.
+    }
+
+    void discardUnused(UUID id) {
+        db.sql("""
+                DELETE FROM platform.users u WHERE id = :id AND status = 'PENDING' AND password_hash IS NULL
+                AND NOT EXISTS (SELECT 1 FROM platform.auth_tokens WHERE user_id = u.id)
+                """).param("id", id).update(); // Keep any pending user with a previously issued link.
+    }
+
+    void invalidateLinks(UUID id) {
+        db.sql("DELETE FROM platform.auth_tokens WHERE user_id = :id AND consumed_at IS NULL")
+                .param("id", id).update(); // Outstanding older links can no longer change this account.
+    }
+}

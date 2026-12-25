@@ -257,3 +257,39 @@ Strict JSON rejects inline comments. Use these notes beside those files. Generat
 | [angular.json](../frontend/angular.json) | Follow `projects → madethis → architect`. The build starts at `src/main.ts`, copies public assets and loads `src/styles.scss`. Production sets size budgets. Development enables source maps. Serve and test select their respective builders. |
 | [proxy.conf.json](../frontend/proxy.conf.json) | `/api/**` selects backend paths. `target` points to the loopback JVM. `changeOrigin: false` preserves the original browser host for validation. |
 | [OpenAPI](openapi.json) | `paths` lists each method and status. `components` defines cookie schemes, shared errors and the public response schema. A `$ref` reuses a definition. |
+
+## 9. Phase 1 identity lab
+
+[Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.
+
+```powershell
+# From the repository root with the tools from section 2
+$env:USE_LOCAL_TEST_POSTGRES = 'true'
+Set-Location backend
+.\mvnw.cmd -B -ntp compile
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..\frontend
+$env:EDGE_BROWSER = 'true'
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.ts src/app/app.html src/app/app.scss src/app/app.config.ts src/main.ts e2e/identity.spec.ts
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run e2e
+Set-Location ..
+```
+
+Prettier writes the listed paths. The HTTP smoke tests require the updated backend running. If Node reports `spawn EPERM`, use a local Windows terminal permitted to start child processes.
+
+### Checkpoint 1.4
+
+Local history on `feature/identity`. Review new files and the staged summary before saving this checkpoint. No push.
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git add -- README.md docs backend/pom.xml backend/src frontend/src frontend/e2e infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: verify email before choosing a password"
+git status --short --branch
+```

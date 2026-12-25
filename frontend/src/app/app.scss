@@ -138,11 +138,18 @@ dialog button, // Share a clear action style for dismissal and retry.
   padding: var(--md) var(--xl); // Add vertical and horizontal padding.
   border-radius: var(--round); // Round the ends.
 }
+.join {
+  // One explicit account action keeps the preview free of session requests.
+  color: var(--blue);
+  text-decoration: none;
+}
 @media (max-width: 620px) {
   // Apply the following changes only on narrow viewports.
   header {
     // Reduce top bar space.
     min-height: 72px; // Use a smaller minimum height.
+    flex-wrap: wrap; // Long brands and narrow screens can place navigation on a second line.
+    row-gap: var(--xs);
   }
   .brand {
     // Keep room next to the brand.

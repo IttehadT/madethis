@@ -94,6 +94,8 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         // List public read paths explicitly so new API routes start closed.
                         .requestMatchers(HttpMethod.GET, "/api/v1/config", Installation.LOGO_PATH,
                                 BrowserSessionController.CSRF).permitAll() // Anonymous reads still pass the guard.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/resend",
+                                "/api/v1/auth/confirm").permitAll() // Guests still need origin and CSRF proof.
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
                 .build(); // Return the finished chain. The semicolon ends this multi-line statement.
     }

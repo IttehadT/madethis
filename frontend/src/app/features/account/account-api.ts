@@ -1,0 +1,70 @@
+/*
+ * The account screens share a same-origin JSON client.
+ * Links arrive as a URL fragment, which stays in the browser.
+ * Before Angular starts routing, capture a recognized proof in memory.
+ * Replace the history entry so copying the page URL cannot share the proof.
+ * Each mutation obtains the current session's CSRF token immediately before use.
+ * The browser carries the HttpOnly cookie itself. We never read or store it.
+ * A failed request stays failed until the visitor chooses to submit again.
+ */
+import { HttpClient, HttpErrorResponse } from '@angular/common/http'; // Typed JSON transport and safe failure status.
+import { inject, Injectable } from '@angular/core'; // Share one instance across the feature.
+import { firstValueFrom } from 'rxjs'; // Convert one HTTP response to an awaitable promise.
+
+let proof = ''; // In-memory only. Refreshing requires reopening the original link.
+
+/** Remove a private fragment before any routing or data loading. */
+export function captureLink(): void {
+  const match = /^#(verify-email|reset-password)=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  if (!match) return; // Ordinary navigation contains no secret.
+  proof = match[2]; // Only the URL-safe token belongs in a later POST.
+  history.replaceState(null, '', '/account/' + match[1]); // No automatic confirmation on GET.
+}
+
+@Injectable({ providedIn: 'root' })
+export class AccountApi {
+  private readonly http = inject(HttpClient); // Use the configured same-origin client.
+
+  /** Read a private response without requesting a new session. */
+  get<T>(action: string): Promise<T> {
+    return firstValueFrom(this.http.get<T>('/api/v1/auth/' + action, { timeout: 6000 }));
+  }
+
+  /** A mutation is submitted once with the CSRF proof belonging to its current session. */
+  async post<T = void>(action: string, body: object): Promise<T> {
+    const csrf = await this.get<{ token: string }>('csrf'); // An anonymous browser may start a session here.
+    return firstValueFrom(
+      this.http.post<T>('/api/v1/auth/' + action, body, {
+        headers: { 'X-CSRF-TOKEN': csrf.token },
+        timeout: 10000,
+      }),
+    );
+  }
+
+  /** Only an explicit form submission may release the link to the server. */
+  async redeem(action: string, password: string): Promise<void> {
+    await this.post(action, { token: proof, password });
+    proof = ''; // Discard the secret after success.
+  }
+
+  /** Translate known outcomes to safe instructions without rendering server details. */
+  explain(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return 'Please try again.';
+    switch (error.status) {
+      case 400:
+        return 'Check your details or request a fresh link.';
+      case 401:
+        return 'Check your sign-in details and try again.';
+      case 403:
+        return 'Your session has changed. Sign in again.';
+      case 409:
+        return 'This change is unavailable. Check your account and sign-in methods.';
+      case 429:
+        return 'Too many attempts. Wait a minute and try again.';
+      case 503:
+        return 'Email signup is temporarily unavailable. Please try again later.';
+      default:
+        return 'We could not complete that request. Please try again.';
+    }
+  }
+}

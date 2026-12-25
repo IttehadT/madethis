@@ -1,0 +1,63 @@
+<!--
+  The account route keeps the installation header and footer.
+  A short heading explains the action before any data is requested.
+  Only the mailbox owner sees the form for setting a password.
+  A link preview can render this page without triggering a write.
+  Each form cancels browser navigation and calls the same submit method.
+  The live regions announce success or failure to assistive technology.
+-->
+<section class="account" aria-labelledby="account-title">
+  <div class="sheet">
+    <a class="back" href="/">← Home</a>
+    @if (note()) {
+      <h1 id="account-title">
+        {{ screen === 'verify-email' ? 'Account created' : 'Check your email' }}
+      </h1>
+      <p role="status">{{ note() }}</p>
+      <a href="/account/resend">Request another link</a>
+    } @else if (screen === 'verify-email') {
+      <h1 id="account-title">Set your password</h1>
+      <p>Confirm your email and finish creating your account.</p>
+      <form #verify (submit)="submit($event, verify, 'confirm')" method="post">
+        <label
+          >New password<input
+            type="password"
+            name="password"
+            required
+            minlength="12"
+            maxlength="256"
+            autocomplete="new-password"
+        /></label>
+        <small>Use 12 to 128 characters. Spaces are welcome.</small>
+        <button type="submit" [disabled]="busy()">Verify email</button>
+      </form>
+      <a href="/account/resend">Request another link</a>
+    } @else {
+      <h1 id="account-title">
+        {{ screen === 'resend' ? 'Get a fresh link' : 'Create your account' }}
+      </h1>
+      <p>We’ll email you a link to verify your address and set a password.</p>
+      <form
+        #signup
+        (submit)="submit($event, signup, screen === 'resend' ? 'resend' : 'register')"
+        method="post"
+      >
+        <label
+          >Email address<input
+            type="email"
+            name="email"
+            required
+            maxlength="254"
+            autocomplete="email"
+            placeholder="you@example.com"
+        /></label>
+        <button type="submit" [disabled]="busy()">
+          {{ busy() ? 'Requesting…' : 'Send verification link' }}
+        </button>
+      </form>
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+  </div>
+</section>

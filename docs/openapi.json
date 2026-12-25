@@ -6,6 +6,211 @@
     "description": "Only the application host can use these routes. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/auth/register": {
+      "post": {
+          "summary": "Request an email-first signup",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "Queued for processing"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "email"
+                  ],
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 254
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
+    "/api/v1/auth/resend": {
+      "post": {
+          "summary": "Request another pending confirmation",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "Queued for processing"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "email"
+                  ],
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 254
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
+    "/api/v1/auth/confirm": {
+      "post": {
+          "summary": "Verify and set a first password together",
+          "security": [
+            {
+              "productionSession": []
+            },
+            {
+              "developmentSession": []
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "Success"
+            },
+            "400": {
+              "description": "Invalid input or proof"
+            },
+            "401": {
+              "description": "Authentication required or credentials rejected"
+            },
+            "403": {
+              "$ref": "#/components/responses/SessionDenied"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "429": {
+              "$ref": "#/components/responses/SessionLimited"
+            },
+            "503": {
+              "description": "Temporarily unavailable"
+            }
+          },
+          "parameters": [
+            {
+              "in": "header",
+              "name": "X-CSRF-TOKEN",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "password"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "minLength": 43,
+                      "maxLength": 43
+                    },
+                    "password": {
+                      "type": "string",
+                      "minLength": 12,
+                      "maxLength": 128,
+                      "writeOnly": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "operationId": "getRequestToken",

@@ -11,6 +11,7 @@ import { HttpClient } from '@angular/common/http'; // Angular's client builds th
 import { Component, DestroyRef, inject, signal } from '@angular/core'; // Bring the component and its state helpers into scope.
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'; // Stop listening when this view goes away.
 import { Title } from '@angular/platform-browser'; // Update the text shown in the browser tab.
+import { RouterOutlet } from '@angular/router'; // The account feature renders in this placeholder.
 import { AddressPreview } from './features/home/address-preview'; // Use the local address form as a child component.
 
 /** Only these public fields cross the HTTP boundary. No deployment settings enter the bundle. */
@@ -30,11 +31,12 @@ export interface PublicIdentity {
 @Component({
   // The decorator connects this class to the template and styles.
   selector: 'app-root', // Angular matches this tag in index.html.
-  imports: [AddressPreview], // Make the child element available to app.html.
+  imports: [AddressPreview, RouterOutlet], // Use a lazy account feature alongside the public preview.
   templateUrl: './app.html', // Resolve markup relative to this source file.
   styleUrl: './app.scss', // Keep page layout scoped to App.
 })
 export class App {
+  protected readonly account = location.pathname.startsWith('/account/'); // Account links use full page navigation.
   // Export the type for the entry point and tests.
   private readonly http = inject(HttpClient); // inject obtains the shared HTTP client.
   private readonly title = inject(Title); // readonly keeps the same service reference.
@@ -58,7 +60,9 @@ export class App {
         // Subscribing actually sends the request.
         next: (site) => {
           // The next callback receives a successful reply.
-          this.title.setTitle(site.brandName + ' • Address preview'); // Build the browser title from configured branding.
+          this.title.setTitle(
+            site.brandName + (this.account ? ' • Account' : ' • Address preview'),
+          ); // Use the configured brand.
           this.identity.set(site); // The template can now display the page.
         },
         error: () => this.failed.set(true), // Show retry without exposing server details.

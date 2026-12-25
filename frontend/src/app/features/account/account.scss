@@ -1,0 +1,79 @@
+/*
+ * The account form shares the landing page's theme and glass controls.
+ * A blue field draws attention to one readable, translucent sheet.
+ * Global tokens switch colors and transparency for user preferences.
+ * Grid alignment keeps labels close to the inputs they describe.
+ * Fluid padding leaves room on smaller screens and for zoomed text.
+ * Focus styles are inherited from the global accessibility rules.
+ */
+.account {
+  margin: 0 var(--lg) var(--xxl);
+  padding: clamp(var(--xl), 8vh, 6rem) var(--lg);
+  border-radius: var(--xxl);
+  background: var(--hero);
+}
+.sheet {
+  width: min(100%, 29rem);
+  margin: auto;
+  padding: var(--panel);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  border-radius: var(--xl);
+  box-shadow: var(--sheet-shadow);
+  overflow-wrap: anywhere;
+}
+.sheet,
+form,
+label {
+  display: grid;
+  gap: var(--lg);
+  min-width: 0;
+}
+label {
+  gap: var(--sm);
+  font-weight: 600;
+}
+h1 {
+  font-size: clamp(1.65rem, 4vw, 2.1rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+p,
+small {
+  color: var(--muted);
+}
+a {
+  color: var(--blue);
+  font-weight: 600;
+  width: fit-content;
+}
+.back {
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+input,
+button {
+  border-radius: var(--radius);
+  min-width: 0;
+  padding: var(--md) var(--lg);
+}
+input {
+  background: var(--canvas);
+  border: var(--hairline);
+  font-weight: 400;
+  width: 100%;
+}
+button {
+  background: var(--navy);
+  color: var(--white);
+  font-weight: 600;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+[role='alert'] {
+  border-inline-start: var(--xs) solid var(--blue);
+  padding-inline-start: var(--md);
+  color: var(--ink);
+}

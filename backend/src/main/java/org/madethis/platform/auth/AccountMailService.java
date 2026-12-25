@@ -72,7 +72,7 @@ class AccountMailService {
         // The arrow passes a block of work to Spring. An exception rolls back both database writes.
         Message message = transactions.execute(transaction -> {
             String address = mail.recipient(owner, purpose).orElse(null); // Empty means ineligible.
-            if (address == null || address.indexOf('@') > 64 || !ADDRESS.matcher(address).matches()) {
+            if (!validAddress(address)) { // Even an imported row needs the same check.
                 return null; // Fail closed even if a malformed address was imported directly into storage.
             }
             UUID id = UUID.randomUUID(); // Generate a fresh opaque identifier for this logical attempt.
@@ -89,6 +89,16 @@ class AccountMailService {
         LoggerFactory.getLogger(AccountMailService.class).info("account_mail requestId={} status={}",
                 message.requestId(), receipt.status()); // Do not interpolate an exception, address, peer or link.
         return receipt.status() == Status.CAPTURED || receipt.status() == Status.ACCEPTED; // No claim of delivery.
+    }
+
+    boolean available() {
+        return sender.enabled(); // The HTTP workflow can report an installation-wide outage honestly.
+    }
+
+    /** Signup and notification delivery share one bounded ASCII mailbox policy. */
+    static boolean validAddress(String address) {
+        return address != null && address.length() <= 254 && address.indexOf('@') <= 64
+                && ADDRESS.matcher(address).matches(); // Check the entire value, including the domain.
     }
 
     /** Serialize short-lived checks in this JVM. PostgreSQL owns all limits that must survive restarts. */
