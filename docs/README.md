@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 2.5 complete locally.** The [local gateway exercise](BUILD.md#native-wildcard-check) verifies the public route. See the [lessons](HANDLES.md) and [build guide](BUILD.md). Next is 2.6, confirmed release and holds.
+**Phase 2 complete locally and ready for owner review.** [Search for a name](http://127.0.0.1:4200/) and use [account settings](http://127.0.0.1:4200/account/settings). See the [lessons](HANDLES.md) and [build guide](BUILD.md). Pause for owner review before Phase 5.1, external DNS validation.
 
 ## Where to look
 
@@ -66,6 +66,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-25 | 2.3 | 59 backend checks passed with V7. Four focused ClaimTest cases passed after adding the two-tab race. Fifty verified MockMvc requests against PostgreSQL produced one 201, 49 conflicts and one row. One account racing for two names won once. | Next is 2.4, the owner dashboard. |
 | 2026-12-25 | 2.4 | 61 backend checks passed including owner isolation. Format, lint, three Angular tests and production build passed. Two independent Edge contexts verified signup, prefill, 201/409, persistence after reload and mobile fit. | Next is 2.5, local hosted routing. |
 | 2026-12-25 | 2.5 | 62 backend tests passed. Native Nginx validation, lint and the Edge race with gateway checks passed. Verified unpublished 200 without a cookie, unknown and dashboard 404, nested 421 and spoofed forwarded host 403. No external DNS or TLS used. | Next is 2.6, confirmed release and holds. |
+| 2026-12-25 | 2.6 | 64 backend tests passed with V1–V8, including confirmation, expiry, replay, cleanup, permanent reservation and separate deadlines. Three launcher, three Angular, six native Edge and three gateway tests passed. Three native-only tests skipped behind Nginx. The two-browser exercise verified actual release, withdrawal and the name hold. Format, lint and production build passed. | Pause for owner review before Phase 5.1, external DNS validation. |
 
 ## Open issues and decisions
 
@@ -74,6 +75,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 0.4, 0.7, 0.9 | Windows has no Docker engine or installed WSL distribution. A standalone Compose CLI can validate YAML only. | Once a Linux container engine is available, run the default Maven suite without the native switch and exercise the [Compose stack](OPERATIONS.md#23-local-compose) from a fresh checkout. |
 | 0.9, 8.7 | [The public GitHub repository](https://github.com/IttehadT/madethis) uses the configured author and repository name. | Verify the hosted workflow and repository protections. |
 | 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
+| 2.5–2.6, 5.6, 6.10 | Wildcard checks used native Nginx on loopback. Release currently handles purely hosted names with no provider resources. | Verify deployed DNS and TLS in 8.8. Connect confirmed cleanup in 5.6 and permanent retirement after mailbox activation in 6.10. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

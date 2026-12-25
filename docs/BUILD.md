@@ -6,6 +6,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | --- | --- |
 | Start the prepared app | [Open the preview](#1-open-the-preview) |
 | Rebuild or run tests | [Tools](#2-select-local-tools), [Java and PostgreSQL](#3-database-and-backend), [Angular](#4-angular-and-browser-checks) |
+| Search, claim and release a name | [Phase 2 lab](#10-phase-2-handles-lab) and [wildcard routing](#native-wildcard-check) |
 | Test account email without a provider | [Account mail checks](#account-mail-checks) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
 | Review changes and commits | [Git practice](#6-git-practice) |
@@ -215,7 +216,7 @@ Start with [PlatformApplication.java](../backend/src/main/java/org/madethis/plat
 
 Trace the two browser requests and the internal account mail call.
 
-1. **Preview** — [App](../frontend/src/app/app.ts) requests `GET /api/v1/config`. The [browser filter](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) checks the host. [ConfigController](../backend/src/main/java/org/madethis/platform/config/ConfigController.java) returns the prepared public identity. No database query or session is needed to format addresses. Spring separately checks database connectivity for readiness.
+1. **Search** — [App](../frontend/src/app/app.ts) requests `GET /api/v1/config`. The [browser filter](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) checks the host. [ConfigController](../backend/src/main/java/org/madethis/platform/config/ConfigController.java) returns the prepared public identity. A submitted search then calls [ClaimController](../backend/src/main/java/org/madethis/platform/claim/ClaimController.java) for a database-backed availability check. Spring separately checks database connectivity for readiness.
 2. **Session** — The [browser test](../frontend/e2e/session.spec.ts) asks the [session controller](../backend/src/main/java/org/madethis/platform/config/BrowserSessionController.java) for a request token. Tomcat sends a cookie that page scripts cannot read. To sign out, the browser sends that cookie automatically and the script supplies `X-CSRF-TOKEN`. The filter checks the exact origin, the session age and the request budget. [Spring Security](../backend/src/main/java/org/madethis/platform/config/HttpSecurityConfiguration.java) checks the token, invalidates the session, clears its cookie and directs the browser to `/`. The [negative tests](../backend/src/test/java/org/madethis/platform/config/BrowserSessionTest.java) change one input at a time.
 
 3. **Account email** — Follow [the test](../backend/src/test/java/org/madethis/platform/auth/AccountMailTest.java) into [AccountMailService.request](../backend/src/main/java/org/madethis/platform/auth/AccountMailService.java). In `transactions.execute(transaction -> { ... })`, the braces contain work Spring runs on one database connection. If the work throws an exception, Spring undoes the reservation and token together. On success it commits, then `sender.send(message)` runs. This keeps the database lock out of the network wait.
@@ -235,7 +236,7 @@ For example, two people request verification when 62 verification attempts have 
 
 ## 8. Migrations and configuration
 
-Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql), [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql), [V3](../backend/src/main/resources/db/migration/V3__account_mail_budget.sql), [V4](../backend/src/main/resources/db/migration/V4__account_access.sql) and [V5](../backend/src/main/resources/db/migration/V5__account_settings.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. V3 records notification attempts without addresses or message content. Read V2 with the notes below.
+Flyway stores a checksum for each applied migration. Keep [V1](../backend/src/main/resources/db/migration/V1__platform_schema.sql), [V2](../backend/src/main/resources/db/migration/V2__account_identity.sql), [V3](../backend/src/main/resources/db/migration/V3__account_mail_budget.sql), [V4](../backend/src/main/resources/db/migration/V4__account_access.sql) [V5](../backend/src/main/resources/db/migration/V5__account_settings.sql), [V6](../backend/src/main/resources/db/migration/V6__handle_registry.sql), [V7](../backend/src/main/resources/db/migration/V7__claim_limits.sql) and [V8](../backend/src/main/resources/db/migration/V8__claim_cooldown.sql) byte-for-byte unchanged. Add a new migration for a schema change. V1 creates the `platform` namespace. V3 records notification attempts without addresses or message content. Read V2 with the notes below.
 
 | V2 lines | What the SQL does |
 | --- | --- |
@@ -312,121 +313,6 @@ git diff --cached --check
 git commit -m "feat: verify email before choosing a password"
 git status --short --branch
 ```
-
-### Checkpoint 2.5
-
-```powershell
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs frontend/e2e/handles.lab.ts infra/nginx.conf.template
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: isolate unpublished hosted pages from the main application"
-git status --short --branch
-```
-
-### Native wildcard check
-
-On this prepared Windows checkout, start section 2 from the repository root. Run the section 3 backend and section 4 Angular preview and production build first. Use a free port 8080. This renders the tracked template into the ignored native Nginx folder, changes only the listening address, upstream and compiled asset path for this machine, validates the result and starts a hidden loopback gateway. No external DNS changes are involved.
-
-```powershell
-$gateway = Join-Path $root '.local/nginx-test/nginx-1.30.2'
-$domain = (Invoke-RestMethod 'http://127.0.0.1:4200/api/v1/config').baseDomain
-if ($domain -notmatch '^[a-z0-9.-]+\.test$') { throw 'Expected the local test domain' }
-$browser = (Resolve-Path 'frontend/dist/madethis/browser').Path.Replace('\','/')
-$template = [IO.File]::ReadAllText("$root/infra/nginx.conf.template")
-$conf = $template.Replace('${BASE_DOMAIN}',$domain).Replace('listen 8080','listen 127.0.0.1:8080').Replace('backend:8081','127.0.0.1:8081').Replace('/usr/share/nginx/html',('"' + $browser + '"'))
-$wrapper = "pid logs/handles.pid; events {} http { include mime.types;`n$conf`n}"
-[IO.File]::WriteAllText("$gateway/conf/handles.conf",$wrapper,[Text.UTF8Encoding]::new($false))
-Push-Location $gateway
-try {
-  .\nginx.exe -t -c conf/handles.conf
-  if ($LASTEXITCODE) { throw 'Check the generated config' }
-  Start-Process -FilePath "$gateway/nginx.exe" -WorkingDirectory $gateway -ArgumentList '-c','conf/handles.conf' -WindowStyle Hidden
-} finally { Pop-Location }
-```
-
-To include the gateway in the two-browser exercise, run the following after a fresh sign-in window. The browser signs in through 4200. Playwright sends the derived public Host header to 8080. Expect a neutral document, denied dashboard, denied proxy override and no session cookie. A plain HTTPS link on a local test domain needs separate DNS and TLS. Production routing remains unverified.
-
-```powershell
-Set-Location frontend
-$env:EDGE_BROWSER = 'true'
-$env:TEST_HOSTED = 'true'
-$env:HANDLE_LAB = 'true'
-npm.cmd run e2e
-Remove-Item Env:HANDLE_LAB, Env:TEST_HOSTED
-Set-Location ..
-```
-
-Stop only this gateway after testing. If configuration validation fails, check the generated path and the server's error log before restarting.
-
-```powershell
-Push-Location $gateway
-try { .\nginx.exe -s quit -c conf/handles.conf } finally { Pop-Location }
-```
-
-### Checkpoint 2.4
-
-```powershell
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs frontend/src frontend/e2e frontend/playwright.config.ts infra/nginx.conf.template
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: show private website ownership and claim from the account dashboard"
-git status --short --branch
-```
-
-**Two-browser exercise.** On the native preview in a fresh minute, use a separate terminal with section 2 selected. This creates two disposable local accounts, consumes two local verification attempts and assigns a random test name. The development database keeps the test accounts. The exercise uses the protected native inbox so the gateway suite omits it. Keep the regular identity suite in another minute to respect the shared sign-in budget.
-
-```powershell
-Set-Location frontend
-.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/home e2e playwright.config.ts
-.\node_modules\.bin\prettier.cmd --write src/app/app.html src/app/app.ts
-$env:EDGE_BROWSER = 'true'
-$env:HANDLE_LAB = 'true'
-npm.cmd run e2e
-Remove-Item Env:HANDLE_LAB
-Set-Location ..
-```
-
-Prettier updates formatting only. The Playwright setting selects [handles.lab.ts](../frontend/e2e/handles.lab.ts). Remove it before running section 4 again. If the exercise fails, check readiness, the browser test output and available local verification budget before retrying. Never paste an inbox link in an issue.
-
-### Checkpoint 2.3
-
-```powershell
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs infra/nginx.conf.template
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: assign one hosted handle per verified account atomically"
-git status --short --branch
-```
-
-Run `.\mvnw.cmd -o -B -ntp -Dtest=ClaimTest test` inside `backend` with section 3's test switch to repeat both races. The test creates its own synthetic grants, waits for contenders and removes its fixtures.
-
-### Checkpoint 2.2
-
-```powershell
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- README.md backend/src docs frontend/src frontend/e2e infra/nginx.conf.template
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: check handle availability from the public search form"
-git status --short --branch
-```
-
-In section 4, run `npm.cmd run e2e -- preview.spec.ts` for just the two home tests. Format edited files from `frontend` with `.\node_modules\.bin\prettier.cmd --write src/app/features/home src/app/app.spec.ts e2e/preview.spec.ts`. After restarting Spring, try `curl.exe -fsS 'http://127.0.0.1:4200/api/v1/handles/availability?handle=Samira-01'`. The status depends on local claims.
 
 ### Checkpoint 1.5
 
@@ -532,3 +418,163 @@ git diff --cached --check
 git commit -m "feat: normalize handles and protect system names"
 git status --short --branch
 ```
+
+### Checkpoint 2.2
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- README.md backend/src docs frontend/src frontend/e2e infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: check handle availability from the public search form"
+git status --short --branch
+```
+
+In section 4, run `npm.cmd run e2e -- preview.spec.ts` for just the two home tests. Format edited files from `frontend` with `.\node_modules\.bin\prettier.cmd --write src/app/features/home src/app/app.spec.ts e2e/preview.spec.ts`. After restarting Spring, try `curl.exe -fsS 'http://127.0.0.1:4200/api/v1/handles/availability?handle=Samira-01'`. The status depends on local claims.
+
+### Checkpoint 2.3
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: assign one hosted handle per verified account atomically"
+git status --short --branch
+```
+
+Run `.\mvnw.cmd -o -B -ntp -Dtest=ClaimTest test` inside `backend` with section 3's test switch to repeat both races. The test creates its own synthetic grants, waits for contenders and removes its fixtures.
+
+### Checkpoint 2.4
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src frontend/e2e frontend/playwright.config.ts infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: show private website ownership and claim from the account dashboard"
+git status --short --branch
+```
+
+**Two-browser exercise.** On the native preview in a fresh minute, use a separate terminal with section 2 selected. This creates two disposable local accounts, consumes two local verification attempts, assigns a random test name and releases it. The development database keeps the test accounts. The exercise uses the protected native inbox so the gateway suite omits it. Keep the regular identity suite in another minute to respect the shared sign-in budget.
+
+```powershell
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/features/home e2e playwright.config.ts
+.\node_modules\.bin\prettier.cmd --write src/app/app.html src/app/app.ts
+$env:EDGE_BROWSER = 'true'
+$env:HANDLE_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB
+Set-Location ..
+```
+
+Prettier updates formatting only. The Playwright setting selects [handles.lab.ts](../frontend/e2e/handles.lab.ts). Remove it before running section 4 again. If the exercise fails, check readiness, the browser test output and available local verification budget before retrying. Never paste an inbox link in an issue.
+
+### Checkpoint 2.5
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/e2e/handles.lab.ts infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: isolate unpublished hosted pages from the main application"
+git status --short --branch
+```
+
+### Native wildcard check
+
+On this prepared Windows checkout, start section 2 from the repository root. Run the section 3 backend and section 4 Angular preview and production build first. Use a free port 8080. This renders the tracked template into the ignored native Nginx folder, changes only the listening address, upstream and compiled asset path for this machine, validates the result and starts a hidden loopback gateway. No external DNS changes are involved.
+
+```powershell
+$gateway = Join-Path $root '.local/nginx-test/nginx-1.30.2'
+$domain = (Invoke-RestMethod 'http://127.0.0.1:4200/api/v1/config').baseDomain
+if ($domain -notmatch '^[a-z0-9.-]+\.test$') { throw 'Expected the local test domain' }
+$browser = (Resolve-Path 'frontend/dist/madethis/browser').Path.Replace('\','/')
+$template = [IO.File]::ReadAllText("$root/infra/nginx.conf.template")
+$conf = $template.Replace('${BASE_DOMAIN}',$domain).Replace('listen 8080','listen 127.0.0.1:8080').Replace('backend:8081','127.0.0.1:8081').Replace('/usr/share/nginx/html',('"' + $browser + '"'))
+$wrapper = "pid logs/handles.pid; events {} http { include mime.types;`n$conf`n}"
+[IO.File]::WriteAllText("$gateway/conf/handles.conf",$wrapper,[Text.UTF8Encoding]::new($false))
+Push-Location $gateway
+try {
+  .\nginx.exe -t -c conf/handles.conf
+  if ($LASTEXITCODE) { throw 'Check the generated config' }
+  Start-Process -FilePath "$gateway/nginx.exe" -WorkingDirectory $gateway -ArgumentList '-c','conf/handles.conf' -WindowStyle Hidden
+} finally { Pop-Location }
+```
+
+To include the gateway in the two-browser exercise, run the following after a fresh sign-in window. The browser signs in through 4200. Playwright sends the derived public Host header to 8080. Expect a neutral document, denied dashboard, denied proxy override and no session cookie. A plain HTTPS link on a local test domain needs separate DNS and TLS. Production routing remains unverified.
+
+```powershell
+Set-Location frontend
+$env:EDGE_BROWSER = 'true'
+$env:TEST_HOSTED = 'true'
+$env:HANDLE_LAB = 'true'
+npm.cmd run e2e
+Remove-Item Env:HANDLE_LAB, Env:TEST_HOSTED
+Set-Location ..
+```
+
+Stop only this gateway after testing. If configuration validation fails, check the generated path and the server's error log before restarting.
+
+```powershell
+Push-Location $gateway
+try { .\nginx.exe -s quit -c conf/handles.conf } finally { Pop-Location }
+```
+
+### Checkpoint 2.6
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- README.md backend/src docs frontend/src frontend/e2e infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: require reauthentication and protect released names for thirty days"
+git status --short --branch
+```
+
+The release exercise now confirms the password, checks a mistyped confirmation, cancels, then deliberately releases the newly created test name. Expect the public host to return 404 immediately. The name remains held for 30 days. Use only disposable accounts. The automated SQL time changes run only in the isolated test suite.
+
+The final check used sections 2–4, then the two-browser exercise above. These additional formatting commands ran in `frontend` before lint and the production build.
+
+```powershell
+.\node_modules\.bin\prettier.cmd --write src/app/features/account e2e/handles.lab.ts
+.\node_modules\.bin\prettier.cmd --write src/app/app.scss src/app/features/home e2e/preview.spec.ts
+```
+
+A running JVM retains the previous code. Prefer Ctrl+C in the original terminal followed by section 3's backend command. The automated native restart used the following guarded alternative from the prepared root after section 2. It stops only the known local preview and drops development sessions, then launches the verified JAR. Stop if the process does not match.
+
+```powershell
+$listener = Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue
+if ($listener) {
+  $app = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
+  if ($app.ExecutablePath -ne "$env:JAVA_HOME\bin\java.exe" -or !$app.CommandLine.Contains("$root\.local\platform.jar")) { throw "Different service on 8081" }
+  Stop-Process -Id $app.ProcessId -ErrorAction Stop
+  Wait-Process -Id $app.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
+}
+node infra/scripts/local.mjs backend
+```
+
+When the native gateway is already running, regenerate its file with the same block above, replacing only the `Start-Process` line with `.\nginx.exe -s reload -c conf/handles.conf`. This keeps the named gateway on loopback. Verify readiness and rejection of an unauthenticated release without printing sensitive headers.
+
+```powershell
+curl.exe -fsS http://127.0.0.1:8081/actuator/health/readiness
+curl.exe -sS -o NUL -w 'release without proof %{http_code}' -X POST http://127.0.0.1:8080/api/v1/me/handle/release
+```
+
+Expect `UP` and 403. The gateway checks here do not verify deployed DNS or TLS.

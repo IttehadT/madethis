@@ -46,7 +46,7 @@ class ClaimController {
     @PostMapping("/api/v1/handles") // Spring Security has already checked session, origin and CSRF.
     @ResponseStatus(HttpStatus.CREATED) // A 201 tells the browser this write won.
     ClaimService.Website claim(@AuthenticationPrincipal Member member, @RequestBody Candidate input) {
-        return claims.claim(member.owner(), input.handle()); // Use the principal for the account ID.
+        return claims.claim(member, input.handle()); // Use the principal for the account ID.
     }
 
     @ExceptionHandler({ClaimService.Rejected.class, HttpMessageNotReadableException.class})
@@ -54,7 +54,9 @@ class ClaimController {
         // Never expose a parser message, SQL detail or the winning user's identity.
         String code = failure instanceof ClaimService.Rejected refusal ? refusal.code : "INVALID_HANDLE";
         var status = switch (code) { // Convert a business outcome into its HTTP status.
-            case "INVALID_HANDLE" -> HttpStatus.BAD_REQUEST;
+            case "ACCESS_DENIED" -> HttpStatus.FORBIDDEN;
+            case "REAUTH_REQUIRED" -> HttpStatus.PRECONDITION_REQUIRED;
+            case "INVALID_HANDLE", "CONFIRMATION_REQUIRED" -> HttpStatus.BAD_REQUEST;
             case "CLAIM_LIMIT" -> HttpStatus.TOO_MANY_REQUESTS;
             default -> HttpStatus.CONFLICT;
         };
@@ -87,5 +89,14 @@ class ClaimController {
                         <title>Website status</title></head>
                         <body><main><h1>%s</h1></main></body></html>
                         """.formatted(message)); // Only the two constant strings above can fill this slot.
+    }
+
+    /** A stale dashboard cannot accidentally release a different name. */
+    record Release(String handle, boolean confirmed) {}
+
+    @PostMapping("/api/v1/me/handle/release") // State changes require a same-origin POST and CSRF proof.
+    @ResponseStatus(HttpStatus.NO_CONTENT) // A successful response contains no personal information.
+    void release(@AuthenticationPrincipal Member member, @RequestBody Release input) {
+        claims.release(member, input.handle(), input.confirmed()); // No ownership selector in the body.
     }
 }

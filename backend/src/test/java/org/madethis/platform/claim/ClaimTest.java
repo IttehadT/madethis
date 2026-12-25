@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc; // Browser-like requests wi
 import org.springframework.test.web.servlet.ResultActions; // Keep status and content assertions together.
 
 class ClaimTest extends PostgresIntegrationTest {
+    @Autowired ClaimService claims; // Inspect the same public search result as a guest.
     @Autowired MockMvc mvc; // Include real security filters.
     @Autowired JdbcTemplate db; // Use only the dedicated test database.
     private static final String HOST = "profiles.test:8080"; // Match the test installation.
@@ -48,6 +49,8 @@ class ClaimTest extends PostgresIntegrationTest {
 
     @AfterEach // Never truncate shared data.
     void removeFixtures() {
+        // update: A released fixture is deliberately ownerless. Only remove this test's random name.
+        db.update("DELETE FROM platform.handles WHERE handle=? AND user_id IS NULL", label);
         for (UUID owner : owners) {
             db.update("DELETE FROM platform.handles WHERE user_id=?", owner); // Remove foreign keys first.
             db.update("DELETE FROM platform.users WHERE id=?", owner); // Cascade only the test user's grants.
@@ -170,5 +173,66 @@ class ClaimTest extends PostgresIntegrationTest {
         db.update("UPDATE platform.handles SET desired_mode='HOSTED' WHERE user_id=?",owner.owner());
         db.update("UPDATE platform.users SET status='SUSPENDED' WHERE id=?",owner.owner());
         mvc.perform(get("/").header("Host",host)).andExpect(status().isNotFound()); // Account status matters too.
+    }
+
+    private ResultActions release(Member who, String key, boolean confirmed) throws Exception {
+        var auth = UsernamePasswordAuthenticationToken.authenticated(who, null, List.of()); // Use the actual grant below.
+        return mvc.perform(post("/api/v1/me/handle/release").header("Host", HOST).header("Origin", "http://" + HOST)
+                .with(authentication(auth)).with(csrf().asHeader()) // Deliberately correct origin and request proof.
+                .contentType("application/json").content("{\"handle\":\"" + key + "\",\"confirmed\":" + confirmed + "}"));
+    }
+
+    private void recheck(Member member) {
+        // Simulate only the result of a successful credential check. The browser lab enters a real test password.
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=now() WHERE id=?", member.grant());
+    }
+
+    @Test // Two independent deadlines guard different things. Move each separately instead of sleeping.
+    void releaseNeedsFreshProofAndStartsBothDeadlines() throws Exception {
+        var owner = member(); // First account claims.
+        var other = member(); // Second account tries to release and reuse the same spelling.
+        claim(owner, label).andExpect(status().isCreated());
+        release(owner,label,true).andExpect(status().is(428)); // A login alone is insufficient.
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=now()-interval '6 minutes' WHERE id=?",owner.grant());
+        release(owner,label,true).andExpect(jsonPath("$.code").value("REAUTH_REQUIRED")); // Expired check.
+        recheck(other);
+        release(other,label,true).andExpect(status().isConflict()); // Fresh proof for a different owner.
+        recheck(owner);
+        release(owner,label,false).andExpect(status().isBadRequest()); // Explicit confirmation is required.
+        release(owner,label+"x",true).andExpect(status().isConflict()); // A changed or stale name fails.
+        dashboard(owner,owner.owner()).andExpect(jsonPath("$.website.handle").value(label)); // All failures left it intact.
+        release(owner,label,true).andExpect(status().isNoContent()); // One committed transition.
+        release(owner,label,true).andExpect(status().isConflict()); // A replay cannot restart the timers.
+        dashboard(owner,owner.owner()).andExpect(jsonPath("$.website").isEmpty())
+                .andExpect(jsonPath("$.claimAfter").isNotEmpty()); // Owner sees a deadline without an active website.
+        assertThat(db.queryForObject("""
+                SELECT h.user_id IS NULL AND h.status='HELD' AND h.hold_until=u.claim_after
+                    AND h.hold_until BETWEEN now()+interval '719 hours 59 minutes' AND now()+interval '720 hours'
+                FROM platform.users u,platform.handles h WHERE u.id=? AND h.handle=?
+                """, Boolean.class,owner.owner(),label)).isTrue(); // Check both persisted deadlines and detached ownership.
+        mvc.perform(get("/").header("Host",label+"."+HOST)).andExpect(status().isNotFound()); // Public page withdrawn.
+        claim(owner,label+"b").andExpect(jsonPath("$.code").value("CLAIM_COOLDOWN")); // Different name is blocked too.
+        claim(other,label).andExpect(status().isConflict()); // Another account cannot reuse the old name.
+        db.update("UPDATE platform.users SET claim_after=now() WHERE id=?",owner.owner()); // Expire only the account delay.
+        claim(owner,label+"b").andExpect(status().isCreated()); // Former owner can now choose a different name.
+        assertThat(claims.search(label).available()).isFalse(); // Independent name hold still blocks the old name.
+        db.update("UPDATE platform.handles SET hold_until=now() WHERE handle=?",label); // Finish its wait too.
+        assertThat(claims.search(label).available()).isTrue(); // Public availability agrees with the next write.
+        claim(other,label).andExpect(status().isCreated()); // Fresh identity for a new owner.
+    }
+
+    @Test // An unresolved provider dependency must never be interpreted as completed cleanup.
+    void pendingCleanupAndRetirementDoNotExpireLikeHolds() throws Exception {
+        var owner = member(); // Prepare a normal hosted claim.
+        var other = member();
+        claim(owner,label).andExpect(status().isCreated());
+        recheck(owner);
+        db.update("UPDATE platform.handles SET status='CLEANUP' WHERE handle=?",label); // Simulate unfinished provider work.
+        release(owner,label,true).andExpect(status().isConflict()); // No shortcut around cleanup.
+        claim(other,label).andExpect(status().isConflict()); // The unique row remains occupied.
+        assertThat(claims.search(label).available()).isFalse();
+        db.update("UPDATE platform.handles SET status='RETIRED',user_id=NULL WHERE handle=?",label); // Independent storage rule.
+        claim(other,label).andExpect(status().isConflict()); // Permanently retired rows have no expiry.
+        assertThat(claims.search(label).available()).isFalse();
     }
 }

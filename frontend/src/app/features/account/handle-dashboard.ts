@@ -1,13 +1,14 @@
 /*
- * The signed-in account page contains one private website dashboard.
+ * update: The signed-in account page contains one private website dashboard.
  * Spring identifies the owner from the current session, never a route parameter.
  * A suggested spelling from public search is just a convenience for this tab.
- * Only a deliberate submission may spend a claim attempt.
+ * Only a deliberate submission may claim a name or release the exact current name.
  * The response is a website address with no published content at this stage.
  * Reload authoritative state after a collision or an uncertain network outcome.
  * Reuse the account client's CSRF handling and the settings page styles.
  */
-import { Component, inject, signal } from '@angular/core'; // Angular component metadata and reactive state.
+import { DatePipe } from '@angular/common'; // Format the server deadline in the owner's time zone.
+import { Component, inject, input, output, signal } from '@angular/core'; // Angular component metadata and reactive state.
 import { HttpErrorResponse } from '@angular/common/http'; // Recognize safe status codes.
 import { AccountApi } from './account-api'; // Shared private GET and protected POST operations.
 
@@ -23,15 +24,20 @@ interface Website {
 /** An empty account still has a successful dashboard response. */
 interface Dashboard {
   website: Website | null; // null means no current ownership.
+  claimAfter: string | null; // Only a future deadline prevents a new claim.
   status: 'ACTIVE' | 'SUSPENDED' | 'CLEANUP' | 'UNCLAIMED'; // State of this claim.
 }
 
 @Component({
+  imports: [DatePipe], // Template format for a cooldown deadline.
   selector: 'app-handle-dashboard', // Mounted by the signed-in settings view.
   templateUrl: './handle-dashboard.html', // Native form, status and website link.
   styleUrl: './settings.scss', // Share the same input, button and focus styling.
 })
 export class HandleDashboard {
+  readonly recent = input.required<boolean>(); // A UI hint only. Spring checks this again on the write.
+  readonly expired = output<void>(); // Let settings reload its identity controls after an expired check.
+  protected readonly confirming = signal(false); // A separate confirmation step for an irreversible change.
   private readonly api = inject(AccountApi); // One session-aware client.
   protected readonly state = signal<Dashboard | null>(null); // Never display unowned controls until the GET succeeds.
   protected readonly busy = signal(false); // Block repeated clicks during a request.
@@ -67,12 +73,12 @@ export class HandleDashboard {
     this.error.set(''); // Clear any previous warning.
     try {
       const website = await this.api.post<Website>('claim', { handle }); // The body contains no owner ID.
-      this.state.set({ website, status: 'ACTIVE' }); // A 201 means the hosted claim committed.
+      this.state.set({ website, status: 'ACTIVE', claimAfter: null }); // A 201 means the hosted claim committed.
     } catch (failure) {
       const status = failure instanceof HttpErrorResponse ? failure.status : 0; // A network failure has no HTTP status.
       if (status === 409 || status === 403 || !status || status >= 500) {
         await this.load(); // Another tab or a lost response might have changed ownership.
-        if (!this.state() || this.state()?.website) return; // Display the authoritative read or its failure.
+        if (!this.state() || this.state()?.website || this.state()?.claimAfter) return; // Display the authoritative read or its failure.
       }
       this.error.set(
         status === 400
@@ -85,6 +91,37 @@ export class HandleDashboard {
       ); // Translate only known responses.
     } finally {
       this.busy.set(false); // Restore controls even when the request failed.
+    }
+  }
+
+  /** Require a deliberate second submission of the exact canonical name. No automatic retry. */
+  protected async release(event: Event, typed: string): Promise<void> {
+    event.preventDefault(); // Keep the name out of the address bar.
+    if (this.busy() || !this.recent() || !this.confirming()) return; // Ignore a duplicate or stale click.
+    if (typed !== this.state()?.website?.handle) {
+      this.error.set('Enter the exact website name shown below.'); // Give a local correction without sending.
+      return;
+    }
+    this.busy.set(true); // Keep the form stable until the server responds.
+    this.error.set('');
+    try {
+      await this.api.post('release', { handle: typed, confirmed: true }); // Spring rechecks the grant, owner and name.
+      await this.load(); // Display the committed deadline, never calculate the wait on the client.
+    } catch (failure) {
+      const status = failure instanceof HttpErrorResponse ? failure.status : 0; // No status may mean a lost response.
+      if (status === 428) this.expired.emit(); // Reopen the parent's security check.
+      if (status === 409 || status === 403 || !status || status >= 500) {
+        await this.load(); // Check whether the operation already committed before allowing another attempt.
+        if (!this.state() || this.state()?.claimAfter) return;
+      }
+      this.error.set(
+        status === 409
+          ? 'Release unavailable. Check the current website status.'
+          : this.api.explain(failure),
+      );
+    } finally {
+      this.confirming.set(false); // Require another deliberate review on the next attempt.
+      this.busy.set(false); // Never leave the controls stuck after failure.
     }
   }
 }

@@ -127,7 +127,8 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
             return; // The framework never handles a write that failed this preliminary check.
         }
         // update: Apply the same small JSON limit to handle and account writes.
-        if (!read && (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/handles")) && !path.equals(BrowserSessionController.LOGOUT)
+        if (!read && (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/handles")
+                || path.equals("/api/v1/me/handle/release")) && !path.equals(BrowserSessionController.LOGOUT)
                 && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > 4096)) {
             response.setStatus(413); // Bound JSON before parsing, including unbounded chunked bodies.
             return;

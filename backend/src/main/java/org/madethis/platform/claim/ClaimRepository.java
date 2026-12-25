@@ -9,6 +9,7 @@
  */
 package org.madethis.platform.claim; // Package access keeps SQL behind the service.
 
+import java.time.OffsetDateTime; // PostgreSQL timestamps with time zone map to absolute instants.
 import java.util.UUID; // Internal owner identifier from the authenticated request.
 import org.springframework.jdbc.core.simple.JdbcClient; // Bind named parameters as data.
 import org.springframework.stereotype.Repository; // Register the persistence component.
@@ -39,6 +40,7 @@ class ClaimRepository {
                     claim_attempts=CASE WHEN claim_hour=clock.hour THEN claim_attempts+1 ELSE 1 END
                 FROM (SELECT floor(extract(epoch FROM statement_timestamp())/3600)::bigint AS hour) clock
                 WHERE id=:owner AND status='ACTIVE' AND email_verified_at IS NOT NULL
+                    AND (claim_after IS NULL OR claim_after<=statement_timestamp())
                     AND (claim_hour IS DISTINCT FROM clock.hour OR claim_attempts<5)
                 """).param("owner", owner).update() == 1; // A row count of zero means no permission or budget.
     }
@@ -56,14 +58,19 @@ class ClaimRepository {
                 """).param("owner", owner).param("key", key).update() == 1; // Only one writer can insert.
     }
 
-    /** Internal query projection. A dedicated public record adds the derived URL at the service boundary. */
-    record Owned(String handle, String desiredMode, String appliedMode, String status) {}
+    /** update: One statement keeps the claim and account deadline in the same snapshot. */
+    record Current(String handle, String desiredMode, String appliedMode, String status, OffsetDateTime claimAfter) {}
 
-    java.util.Optional<Owned> owned(UUID owner) {
-        // The ownership predicate runs in PostgreSQL before any columns reach the application.
+    Current current(UUID owner) {
+        // A LEFT JOIN still returns the active account when there is no longer a handle row attached.
+        // CASE hides expired deadlines. The client does not decide when the restriction ends.
         return db.sql("""
-                SELECT handle,desired_mode,applied_mode,status FROM platform.handles WHERE user_id=:owner
-                """).param("owner", owner).query(Owned.class).optional(); // Zero or one thanks to V7.
+                SELECT h.handle,h.desired_mode,h.applied_mode,coalesce(h.status,'UNCLAIMED') AS status,
+                    CASE WHEN u.claim_after>statement_timestamp() THEN u.claim_after END AS claim_after
+                FROM platform.users u LEFT JOIN platform.handles h ON h.user_id=u.id
+                WHERE u.id=:owner AND u.status='ACTIVE'
+                """).param("owner", owner).query(Current.class).optional()
+                .orElseThrow(() -> new ClaimService.Rejected("ACCESS_DENIED")); // Suspension can race a dashboard read.
     }
 
     /** A public lookup is a single boolean, including the owner's active status in the same query. */
@@ -74,5 +81,24 @@ class ClaimRepository {
                     WHERE h.handle=:key AND h.status='ACTIVE' AND u.status='ACTIVE'
                     AND h.desired_mode='HOSTED' AND h.applied_mode='HOSTED')
                 """).param("key", key).query(Boolean.class).single(); // Any mismatch is treated as absent.
+    }
+
+    /**
+     * Complete a purely hosted release in one database statement. No provider resources exist in this mode yet.
+     * A cleanup-pending or external record cannot take this shortcut, even after 30 days.
+     */
+    boolean releaseHosted(UUID owner, String key) {
+        // RETURNING passes the same deadline to the account update without a second clock reading.
+        // The identity lock is already held. The owner and expected name must still match at write time.
+        return db.sql("""
+                WITH released AS (
+                    UPDATE platform.handles SET user_id=NULL, status='HELD', revision=revision+1,
+                        hold_until=statement_timestamp()+interval '720 hours'
+                    WHERE user_id=:owner AND handle=:key AND status='ACTIVE'
+                        AND desired_mode='HOSTED' AND applied_mode='HOSTED'
+                    RETURNING hold_until
+                )
+                UPDATE platform.users SET claim_after=released.hold_until FROM released WHERE id=:owner
+                """).param("owner", owner).param("key", key).update() == 1; // No matching claim means no cooldown.
     }
 }

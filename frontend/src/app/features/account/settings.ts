@@ -52,7 +52,8 @@ export class Settings {
     void this.load();
   } // No credential is requested until the visitor chooses to recheck.
 
-  private async load(): Promise<void> {
+  // update: A rejected release may also require a fresh server check of this browser's permissions.
+  protected async load(): Promise<void> {
     try {
       this.profile.set(await this.api.get<Profile>('me')); // Always use the server's own view of linked accounts.
     } catch (err) {

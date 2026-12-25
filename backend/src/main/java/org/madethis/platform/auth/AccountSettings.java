@@ -42,7 +42,8 @@ class AccountSettings {
         return new ResponseStatusException(HttpStatus.CONFLICT); // No other owner's information in the result.
     }
 
-    private AccountRepository.Login checked(Member member) {
+    // update: AccountSessions reuses this check inside other authenticated write transactions.
+    AccountRepository.Login checked(Member member) {
         if (member == null) throw AccountSessions.denied();
         var account = users.lock(member.owner()); // Always lock the owner before a grant in settings transactions.
         if (!access.touch(member)) throw AccountSessions.denied(); // Recheck after waiting on another mutation.

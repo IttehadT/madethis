@@ -49,7 +49,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 - [x] **2.3** Add transactional claims, account limits and unique database indexes. Run 50 verified accounts against one name. Expect one creation, 49 conflicts and no extra rows. [Lesson](HANDLES.md#23-competing-claims).
 - [x] **2.4** Build the dashboard with ownership, derived links and the neutral hosted state. Add CV controls only when available. Verify a second account cannot manage the first user's name. [Lesson](HANDLES.md#24-the-owner-dashboard).
 - [x] **2.5** Route one validated subdomain label locally. Test unpublished and unknown names, forged proxy headers, nested labels and denied dashboard access on public hosts. [Lesson](HANDLES.md#25-public-host-isolation).
-- [ ] **2.6** Build confirmed release, reauthentication, account cooldown and the name hold. Test that pending cleanup blocks reuse. Extend cleanup for DNS and permanent mail retirement in Phases 5 and 6.
+- [x] **2.6** Build confirmed release, reauthentication, account cooldown and the name hold. Test that pending cleanup blocks reuse. Extend cleanup for DNS and permanent mail retirement in Phases 5 and 6. [Lesson](HANDLES.md#26-confirmed-release).
 
 **Demo** — Race two browsers for a name, show the winner's dashboard and visit the neutral unpublished site.
 

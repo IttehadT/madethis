@@ -28,7 +28,7 @@ Try searching for `Held-01` in [the test](../backend/src/test/java/org/madethis/
 
 Start at [ClaimTest](../backend/src/test/java/org/madethis/platform/claim/ClaimTest.java). Each worker supplies a different authenticated session, an origin and a CSRF proof. The barrier is a meeting point that holds the workers until all 50 are ready. They still share a pool of five database connections.
 
-Inside [claim](../backend/src/main/java/org/madethis/platform/claim/ClaimService.java), a conditional update locks the verified account for this transaction. Expected refusals consume one of five attempts in a UTC hour. Unexpected errors roll back the transaction. The spelling goes through the same policy as search. PostgreSQL [ignores a conflicting insert](https://www.postgresql.org/docs/18/sql-insert.html). The affected row count distinguishes the winner. [V7](../backend/src/main/resources/db/migration/V7__claim_limits.sql) adds a separate index for one owned record per person.
+Inside [claim](../backend/src/main/java/org/madethis/platform/claim/ClaimService.java), the account check locks the verified user row. A conditional update reserves one attempt. Expected refusals consume one of five attempts in a UTC hour. Unexpected errors roll back the transaction. The spelling goes through the same policy as search. PostgreSQL [ignores a conflicting insert](https://www.postgresql.org/docs/18/sql-insert.html). The affected row count distinguishes the winner. [V7](../backend/src/main/resources/db/migration/V7__claim_limits.sql) adds a separate index for one owned record per person.
 
 **Try it.** Which index arbitrates the 50 requests? Which one protects two tabs of one account? Where does the owner ID come from?
 
@@ -36,7 +36,7 @@ Inside [claim](../backend/src/main/java/org/madethis/platform/claim/ClaimService
 
 ## 2.4 The owner dashboard
 
-Open [the dashboard](../frontend/src/app/features/account/handle-dashboard.ts) beside [the browser lab](../frontend/e2e/handles.lab.ts). A signal stores the latest response. At startup `null` means loading. A successful response with `website: null` means this account can choose a name. The template distinguishes those states to prevent a premature claim.
+Open [the dashboard](../frontend/src/app/features/account/handle-dashboard.ts) beside [the browser lab](../frontend/e2e/handles.lab.ts). A signal stores the latest response. At startup `null` means loading. A successful response with `website: null` and `claimAfter: null` lets this account choose a name. The template distinguishes those states to prevent a premature claim.
 
 Search, continue to sign-in and verify an account. The browser may fill the form from tab storage. The server ignores any proposed owner. Only the button sends the POST with CSRF proof. A 201 shows the address. A 409 triggers a fresh read so another tab's successful claim becomes visible. The public address comes from the installation. No CV is published.
 
@@ -53,3 +53,22 @@ For `ira.profiles.test:8080`, only a root read reaches the public handler. Nginx
 **Try it.** What happens to `extra.ira`? Why check the user's state? Can an unpublished website read account settings?
 
 **Answers.** The gateway rejects the nested name. Suspension must immediately hide the page. The public host has no dashboard or API route.
+
+## 2.6 Confirmed release
+
+Use the [two-browser exercise](BUILD.md#native-wildcard-check) with synthetic data. On a disposable account, confirm your identity in **Security check**. Select **Release name**, read the consequences, and enter the exact canonical name. Cancel first to see that nothing changes. A real confirmation cannot be undone. Never test on a name you want to keep.
+
+[The service](../backend/src/main/java/org/madethis/platform/claim/ClaimService.java) locks the active account, rechecks the grant and requires a credential check within five minutes. A login alone leaves that second proof absent. The [release query](../backend/src/main/java/org/madethis/platform/claim/ClaimRepository.java) matches both owner and name. Read `WITH released AS (... RETURNING hold_until)` as a temporary result containing the deadline of the row just changed. Only that result can start the account cooldown. A failed write rolls back both changes.
+
+| Database state | Effect |
+| --- | --- |
+| Active, hosted, no provider resources | Confirmation detaches the owner, removes the public page and starts both waits. |
+| An account with future `claim_after` | The former owner cannot claim any name yet. [V8](../backend/src/main/resources/db/migration/V8__claim_cooldown.sql) stores this separately. |
+| Held spelling | Nobody can claim that name before `hold_until`. After expiry, a new claim receives a new ID. |
+| Cleanup pending or retired | A timeout alone can never free the name. Future provider cleanup and mail activation belong to Phases 5 and 6. |
+
+[The tests](../backend/src/test/java/org/madethis/platform/claim/ClaimTest.java) expire just the account deadline first. The former owner claims another name while the first stays blocked. Next, expiring the name hold lets another account claim the original spelling. Only the isolated test database uses this time shortcut.
+
+**Try it.** Why ask for the exact name? Why is the account deadline separate? Can a second browser reuse the first browser's identity check?
+
+**Answers.** An old form must match the current claim. The ownerless hold protects one spelling while the account cooldown protects every spelling. The extra identity proof belongs to one grant.

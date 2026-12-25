@@ -21,7 +21,7 @@
     <p role="alert">{{ error() }}</p>
   }
   <!-- update: Only a loaded, signed-in profile may mount the handle controls. -->
-  <app-handle-dashboard />
+  <app-handle-dashboard [recent]="user.recent" (expired)="load()" />
   <section>
     <h2>Security check</h2>
     @if (user.recent) {
@@ -29,7 +29,10 @@
         Identity confirmed for this browser. Changes require a check within the last five minutes.
       </p>
     } @else {
-      <p>Confirm your identity to change your email, manage sign-in methods or revoke access.</p>
+      <p>
+        Confirm your identity to release a website name, change your email, manage sign-in methods
+        or revoke access.
+      </p>
       @if (user.password) {
         <form #verify (submit)="submit($event, verify, 'reauth')" method="post">
           <label

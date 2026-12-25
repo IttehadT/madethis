@@ -40,8 +40,8 @@ class FoundationTest extends PostgresIntegrationTest { // extends inherits the s
         // update: Count each successful migration through V6 in the history table.
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM flyway_schema_history
-                WHERE version IN ('1', '2', '3', '4', '5', '6', '7') AND success
-                """, Integer.class)).isEqualTo(7); // Each migration must appear exactly once.
+                WHERE version IN ('1', '2', '3', '4', '5', '6', '7', '8') AND success
+                """, Integer.class)).isEqualTo(8); // Each migration must appear exactly once.
 
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk()) // Request readiness from the default loopback peer.
                 .andExpect(jsonPath("$.status").value("UP")); // Check the response body as well as the HTTP status.

@@ -2,10 +2,61 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account and handle API",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/handle/release": {
+      "post": {
+        "summary": "Release the exact hosted name after confirming identity in this browser",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Release"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "428": {
+            "description": "Fresh verification required"
+          },
+          "429": {
+            "description": "Rate or account limit reached"
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "summary": "Hosted root on one validated public label only",
@@ -955,12 +1006,32 @@
       }
     },
     "schemas": {
+      "Release": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "confirmed"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
       "Dashboard": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "website",
-          "status"
+          "status",
+          "claimAfter"
         ],
         "properties": {
           "website": {
@@ -980,6 +1051,13 @@
               "SUSPENDED",
               "CLEANUP"
             ]
+          },
+          "claimAfter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },

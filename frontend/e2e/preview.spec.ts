@@ -86,6 +86,9 @@ test('mobile rebrand and fallback to a solid appearance after a failed first req
   await expect(page.getByAltText('Example')).toBeVisible(); // Check updated logo text.
   await expect(page.locator('.site')).toHaveCSS('color-scheme', 'dark'); // Check computed dark mode.
   await expect(page.locator('.source')).toHaveCSS('backdrop-filter', 'none'); // Check blur is disabled.
+  // fix: Check the rebranded input at the narrowest width. No clipping of the text field.
+  const width = await page.getByRole('textbox').evaluate((field) => field.clientWidth);
+  expect(width).toBeGreaterThanOrEqual(108); // Leave room for the complete hint beside the suffix.
   await page.getByRole('textbox').fill('z'.repeat(32)); // Try the longest accepted name.
   await page.getByRole('button', { name: 'Search' }).click(); // Preview by clicking this time.
   await expect(page.getByText('z'.repeat(32) + '.names.test', { exact: true })).toBeVisible(); // The full address must fit.

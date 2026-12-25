@@ -49,6 +49,7 @@ h1 {
 }
 .intro p {
   // Limit the intro to comfortable line lengths.
+  text-wrap: balance; // Keep a single word from sitting alone on the last line.
   max-width: 25rem; // Set the maximum copy width.
   margin-top: var(--xl); // Separate description and headline.
   font-size: clamp(1.05rem, 1.45vw, 1.3rem); // Scale body text more gently.
@@ -74,7 +75,7 @@ form {
   display: flex; // Arrange controls in one row.
   gap: var(--sm); // Leave a small gap between items.
   align-items: center; // Center the text and button vertically.
-  padding: var(--sm) var(--sm) var(--sm) var(--xl); // Use more padding on the prefix side.
+  padding: var(--sm) var(--sm) var(--sm) var(--xl); // Use more padding on the input side.
   border-radius: var(--tile-radius); // Round the whole control.
   background: var(--white); // Prefer an opaque surface for typed text.
   box-shadow: var(--sheet-shadow); // Separate the field from the gradient.
@@ -137,7 +138,7 @@ button {
   color: var(--hint); // Keep contrast against the blue surface.
 }
 .results {
-  // The results form a separate grid below the panel.
+  // update: Keep the suggested website beside its next action.
   width: min(var(--content), 100% - 2 * var(--gutter)); // Align the results to the header.
   margin: clamp(36px, 6vh, 72px) auto; // Center horizontally with flexible vertical margins.
   display: grid; // Use CSS Grid for the two results.
@@ -153,7 +154,7 @@ button {
   min-width: 0; // Allow wide strings to wrap inside the grid.
   padding-block: var(--sm); // Space the contents vertically.
   h2 {
-    // Style the Website and Email labels.
+    // update: Identify a sample or checked address.
     font-size: 0.98rem; // Keep captions near normal reading size.
     font-weight: 500; // Use a medium weight.
     color: var(--muted); // Give the result value priority.
@@ -196,7 +197,7 @@ button {
     grid-template-columns: 1.2fr 1fr; // Give the text side a little more space.
   }
   .results {
-    // Stack the result blocks earlier than the hero.
+    // Stack the address and next action earlier than the hero.
     grid-template-columns: 1fr; // Use a single track.
     gap: var(--lg); // Separate the stacked addresses.
   }
@@ -230,7 +231,7 @@ button {
   }
   .field {
     // Compact the field wrapper.
-    padding-left: var(--md); // Reduce prefix padding.
+    padding-left: var(--md); // Reduce input padding.
     gap: var(--xs); // Tighten spacing between controls.
     border-radius: var(--radius); // Use smaller corners.
   }
@@ -258,5 +259,21 @@ button {
     // Keep results visible close to the form.
     margin-block: var(--xl); // Reduce top and bottom margins.
     gap: var(--sm); // Shorten the gap between addresses.
+  }
+}
+
+@media (max-width: 374px) {
+  // fix: Give the editable name a full row with the domain on narrow phones.
+  .field {
+    flex-wrap: wrap; // The button below takes its own line.
+    padding: var(--sm); // Match the inset around the full-width action.
+  }
+  input {
+    padding: var(--sm) var(--xs); // Keep the caret away from the edge.
+    font-size: 1.125rem; // Keep the full placeholder visible at 320px.
+  }
+  button {
+    width: 100%; // Start a second row inside the search field.
+    justify-content: center; // Align the label with the center of the field.
   }
 }

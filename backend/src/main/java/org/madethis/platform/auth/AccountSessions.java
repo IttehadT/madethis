@@ -126,4 +126,15 @@ public class AccountSessions {
             access.revokeAll(owner); // A rollback restores both credentials and access rights.
         });
     }
+
+    /**
+     * Lock the active owner, then refresh the matching live grant inside the caller's transaction.
+     * Return whether this particular browser has proved an existing credential in the last five minutes.
+     */
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.MANDATORY) // Never release the lock early.
+    public boolean lockAndCheck(Member member) {
+        accountSettings.checked(member); // Same lock order as password changes and grant revocations.
+        return access.recent(member); // A normal login alone does not unlock a destructive action.
+    }
 }

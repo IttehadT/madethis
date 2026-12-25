@@ -3,7 +3,7 @@
  * Each signs up through the local inbox using a unique synthetic address.
  * A home search carries a suggestion into the private dashboard.
  * The browser must still wait for a deliberate click before claiming.
- * Check the winner after reload and the other account's safe conflict message.
+ * update: Verify owner isolation, website withdrawal and the post-release hold.
  * Use the native setup with a fresh rate window, separate from the identity suite.
  * All data stays on the local development installation.
  */
@@ -50,10 +50,10 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
     await winner.reload(); // Re-read from PostgreSQL.
     await expect(winner.getByText(/Hosted · Unpublished/)).toBeVisible();
     await expect(winner.getByRole('link', { name: new RegExp(name) })).toBeVisible(); // Derived address.
+    const href = await winner.getByRole('link', { name: new RegExp(name) }).getAttribute('href');
+    const host = new URL(href!).hostname + ':8080'; // Canonical link supplies the configured host.
     // update: Exercise the real local wildcard through Nginx without changing the machine's DNS.
     if (process.env['TEST_HOSTED'] === 'true') {
-      const href = await winner.getByRole('link', { name: new RegExp(name) }).getAttribute('href');
-      const host = new URL(href!).hostname + ':8080'; // Canonical link supplies the actual configured host.
       const gateway = 'http://127.0.0.1:8080'; // Only loopback traffic leaves the test process.
       const read = (path: string, authority = host, extra: Record<string, string> = {}) =>
         request.get(gateway + path, { headers: { Host: authority, ...extra }, maxRedirects: 0 });
@@ -67,6 +67,30 @@ test('two verified visitors race for a name', async ({ page, browser, request, b
       expect((await read('/', 'unknown-' + host)).status()).toBe(404); // Valid but unclaimed spelling.
       expect((await read('/', host, { 'X-Forwarded-Host': 'localhost:8080' })).status()).toBe(403);
     }
+    // A regular sign-in gives ownership but does not unlock the release button.
+    await expect(winner.getByRole('button', { name: 'Release name' })).toHaveCount(0);
+    await winner.getByLabel('Current password').fill(passphrase);
+    await winner.getByRole('button', { name: 'Confirm identity' }).click(); // Check a credential on the same grant.
+    await winner.getByRole('button', { name: 'Release name' }).click();
+    await winner.getByLabel('Type ' + name + ' to confirm').fill('wrong-name'); // A typo must preserve the website.
+    await winner.getByRole('button', { name: 'Confirm release' }).click();
+    await expect(winner.getByRole('alert')).toContainText('exact website name');
+    await winner.getByRole('button', { name: 'Cancel' }).click(); // Back out of the destructive action.
+    await winner.getByRole('button', { name: 'Release name' }).click();
+    await winner.getByLabel('Type ' + name + ' to confirm').fill(name);
+    await winner.getByRole('button', { name: 'Confirm release' }).click(); // Explicit, final consent.
+    await expect(winner.getByText(/Name released/)).toBeVisible();
+    await winner.reload(); // An account deadline survives a full reload.
+    await expect(winner.getByText(/Name released/)).toBeVisible();
+    await expect(winner.getByRole('button', { name: 'Claim name' })).toHaveCount(0);
+    if (process.env['TEST_HOSTED'] === 'true') {
+      const withdrawn = await request.get('http://127.0.0.1:8080/', { headers: { Host: host } });
+      expect(withdrawn.status()).toBe(404); // Same host immediately loses its public document.
+    }
+    await loser.goto('/'); // A fresh public search must still respect the name hold.
+    await loser.getByRole('textbox').fill(name);
+    await loser.getByRole('button', { name: 'Search' }).click();
+    await expect(loser.locator('#hint')).toContainText('is unavailable');
     expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

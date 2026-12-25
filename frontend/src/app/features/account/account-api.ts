@@ -40,6 +40,7 @@ export class AccountApi {
   /** Resolve fixed feature paths before sending a session proof to this installation. */
   private endpoint(action: string): string {
     if (action === 'dashboard') return '/api/v1/me'; // Private website summary.
+    if (action === 'release') return '/api/v1/me/handle/release'; // update: Explicit reauthenticated removal.
     if (action === 'claim') return '/api/v1/handles'; // Claim by authenticated session.
     return '/api/v1/auth/' + action; // Existing credential actions stay under auth.
   }

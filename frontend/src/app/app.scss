@@ -150,6 +150,7 @@ dialog button, // Share a clear action style for dismissal and retry.
     min-height: 72px; // Use a smaller minimum height.
     flex-wrap: wrap; // Long brands and narrow screens can place navigation on a second line.
     row-gap: var(--xs);
+    padding-block: var(--sm); // fix: Keep a wrapped header clear of the top edge and hero.
   }
   .brand {
     // Keep room next to the brand.

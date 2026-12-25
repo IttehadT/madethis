@@ -1,10 +1,10 @@
 <!--
-  This section follows the current account's website state.
+  update: This section follows the current account's website state.
   A missing answer first shows progress, then a retry if the read failed.
   Only an account without a name sees the claim form.
   The link reflects the installation's domain and the saved canonical name.
   Being the owner does not automatically publish personal information.
-  Future tools appear only after their services are available.
+  Releasing requires a recent security check and confirmation of the exact name.
   The shared settings styles handle small screens and keyboard focus.
 -->
 <section aria-labelledby="website-title">
@@ -28,7 +28,50 @@
       </div>
       @if (current.status === 'ACTIVE') {
         <p>Hosted · Unpublished. Visitors cannot see your personal details.</p>
+        <!-- Hide the destructive action until the parent reports a fresh identity check. -->
+        @if (!recent()) {
+          <p>To release this name, complete the security check below.</p>
+        } @else if (confirming()) {
+          <!-- A separate explicit form prevents an accidental click from removing ownership. -->
+          <p id="release-warning">
+            This removes the website immediately. You must wait 30 days to claim any name. After the
+            hold, someone else may claim this name. You cannot undo this.
+          </p>
+          <form (submit)="release($event, confirmation.value)" method="post">
+            <label
+              >Type {{ site.handle }} to confirm
+              <input
+                #confirmation
+                required
+                maxlength="32"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-describedby="release-warning"
+                [disabled]="busy()"
+              />
+            </label>
+            <button
+              type="button"
+              [disabled]="busy()"
+              (click)="confirming.set(false); error.set('')"
+            >
+              Cancel
+            </button>
+            <button type="submit" [disabled]="busy()">Confirm release</button>
+          </form>
+        } @else {
+          <button type="button" [disabled]="busy()" (click)="confirming.set(true)">
+            Release name
+          </button>
+        }
       }
+    } @else if (current.claimAfter) {
+      <!-- The owner sees the wait without an editable form. Only the server decides expiry. -->
+      <p role="status">
+        Name released. You can claim again on {{ current.claimAfter | date: 'medium' }}.
+      </p>
+      <button type="button" (click)="load()">Check again</button>
     } @else {
       <!-- The browser supplies only a proposed spelling. The server checks all rules again. -->
       <p>Choose one name carefully. You can’t rename it. Releasing it starts a 30-day wait.</p>

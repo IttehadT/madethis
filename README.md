@@ -1,8 +1,8 @@
 # madethis
 
-[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. The planned service will support automatic claims, external websites, private webmail, CV editing, PDF export, publication and authenticated MCP clients.
+[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). External DNS, webmail, CV editing, PDF export, publishing and authenticated MCP tools remain planned.
 
-**Phase 2 is underway.** See the [handle lessons](docs/HANDLES.md). [Register](http://127.0.0.1:4200/account/signup) with the private development inbox or [sign in](http://127.0.0.1:4200/account/login) through a simulated provider. Passwords, verification, recovery, linked methods and session controls use Spring and PostgreSQL. See the [learning lab](docs/IDENTITY.md) and [progress tracker](docs/README.md). Production providers and public deployment remain disabled.
+**Phase 2 works locally.** See the [six handle lessons](docs/HANDLES.md) and [local wildcard exercise](docs/BUILD.md#native-wildcard-check). [Register](http://127.0.0.1:4200/account/signup) with the private development inbox or [sign in](http://127.0.0.1:4200/account/login) through a simulated provider. Passwords, verification, recovery, linked methods and session controls use Spring and PostgreSQL. See the [learning lab](docs/IDENTITY.md) and [progress tracker](docs/README.md). Production providers and public deployment remain disabled.
 
 The goal is a free, open-source service. Hosted pages share one wildcard DNS record. External DNS records and email addresses have separate limits, so check their availability before offering either feature. The operator pays for the domain and keeps the deployment within free provider allowances.
 
@@ -57,4 +57,4 @@ Local development must be reproducible without a paid account, live credentials 
 
 Security vulnerabilities must be reported privately through the repository's Security Advisory reporting feature or a maintainer-provided security contact once configured. Do not publicly post live secrets, exploits against production users or private user records. Operators can use an in-app abuse report for public content.
 
-The code and documentation use the [MIT License](LICENSE). Keep its original copyright and permission notices when copying or modifying the project. See [project metadata](config/project.env) for current attribution and deployment branding. Before public release, confirm the public repository address and enable private vulnerability reporting. User CV and private email content are outside the project source-code license. This handoff does not publish a repository or deploy a service.
+The code and documentation use the [MIT License](LICENSE). Keep its original copyright and permission notices when copying or modifying the project. See [project metadata](config/project.env) for current attribution and deployment branding. Before public release, confirm the public repository address and enable private vulnerability reporting. User CV and private email content are outside the project source-code license. The source is public. Application hosting is still local.
