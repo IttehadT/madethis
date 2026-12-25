@@ -8,6 +8,12 @@
 # transport is needed in the final Java runtime.
 # Pin the Java 21 development kit by digest and call this stage build.
 FROM eclipse-temurin:21-jdk-jammy@sha256:22f88be5b263ffcbe2e2d70eeea13478a6010736146194f0bfb7f68d91d5bbf1 AS build
+# fix: The wrapper pins the checksum of Maven's ZIP. Without unzip it fetches
+# a tar.gz instead, whose bytes cannot match that checksum. Install unzip only
+# in this build stage, before copying sources so edits can reuse the layer.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
 # Subsequent relative paths start here.
 WORKDIR /build
 # Copy the Maven project, wrapper and Java sources.

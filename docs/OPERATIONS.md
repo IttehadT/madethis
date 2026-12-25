@@ -289,7 +289,9 @@ Spring Security Authorization Server issuer derived from configured main origin,
 
 ## 4. Build, CI/CD and deploy
 
-### 4.1 CI (on PR and default branch)
+### 4.1 CI on pushes and pull requests
+
+The [Foundation workflow](../.github/workflows/ci.yml) runs on an isolated Ubuntu runner. A passing Spring step tests the runner's Maven installation path. Compose builds the backend again inside a separate JDK image. The [builder](../infra/backend.Dockerfile) needs `unzip` so [the wrapper](../backend/mvnw) fetches the ZIP matching the [pinned checksum](../backend/.mvn/wrapper/maven-wrapper.properties). Keep the checksum enabled. See [the build guide](BUILD.md#checking-the-github-run) for verification.
 
 - Checkout with minimal permissions, pinned actions revisions or supported fixed version, Java 21 and Maven cache, npm install using `npm ci`.
 - Backend formatting/checkstyle or equivalent simple conventions, compiler checks, test and integration tests. Run real PostgreSQL container in CI. Frontend formatter/lint, strict type check, unit, production build. Build docker images with appropriate platform targets. Test actual ARM64 image on VM before release.
