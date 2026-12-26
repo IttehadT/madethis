@@ -1,0 +1,188 @@
+/*
+ * Keep the editor and header edges aligned with the main navigation.
+ * The blue work surface frames the opaque paper, including in dark mode.
+ * Sticky positioning keeps the preview visible beside longer forms.
+ * On a phone a two-way switch chooses exactly one pane at a time.
+ * Focus styling, glass preferences and the accent colors come from global tokens.
+ * Zero-width minimums let long content wrap inside the grid.
+ */
+:host {
+  display: block;
+  width: min(var(--content), 100% - 2 * var(--gutter));
+  margin: var(--lg) auto var(--panel);
+}
+.top,
+.actions,
+.caption,
+.mobile,
+.caption span {
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+}
+.top,
+.caption {
+  justify-content: space-between;
+}
+.top {
+  margin-bottom: var(--xl);
+  flex-wrap: wrap;
+}
+a {
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+a:hover {
+  text-decoration: underline;
+}
+h1,
+h2 {
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+h1 {
+  margin-top: var(--xs);
+  font-size: clamp(1.8rem, 3vw, 2.3rem);
+}
+h2 {
+  font-size: 1.4rem;
+}
+p,
+[role='status'] {
+  font-size: 0.89rem;
+  color: var(--muted);
+}
+p {
+  margin: var(--sm) 0 var(--lg);
+}
+small,
+[role='alert'] {
+  color: var(--cv-error);
+}
+button {
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-radius: var(--round);
+  padding: var(--sm) var(--lg);
+  min-height: 42px;
+  border: var(--hairline);
+}
+button:hover:enabled {
+  border-color: var(--blue);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.primary,
+[aria-pressed='true'] {
+  background: var(--web-icon);
+  border-color: transparent;
+  color: var(--white);
+}
+.mobile {
+  display: none;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: var(--xl);
+  align-items: start;
+}
+.desk {
+  container-type: inline-size;
+  position: sticky;
+  top: var(--md);
+  max-height: calc(100svh - 2 * var(--md));
+  overflow: auto;
+  padding: 0 var(--xl) var(--xl);
+  border-radius: var(--tile-radius);
+  background:
+    radial-gradient(var(--grid-dot) 1px, transparent 1px) 0 0 / 14px 14px,
+    var(--hero);
+}
+.caption {
+  color: var(--white);
+  padding: var(--lg) 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.caption span {
+  gap: var(--sm);
+}
+.controls {
+  min-width: 0;
+}
+section {
+  border: var(--hairline);
+  border-radius: var(--tile-radius);
+  padding: var(--xl);
+  background: var(--canvas);
+}
+label {
+  display: grid;
+  gap: var(--xs);
+  font-size: 0.87rem;
+  font-weight: 600;
+  margin-top: var(--lg);
+  min-width: 0;
+}
+input,
+textarea,
+select {
+  font: 400 1rem/1.45 var(--font);
+  background: var(--canvas);
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  border: var(--hairline);
+  padding: var(--md);
+  border-radius: var(--radius);
+}
+textarea {
+  resize: vertical;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--md);
+}
+@media (max-width: 800px) {
+  .workspace {
+    display: block;
+  }
+  .mobile {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    padding-block: var(--sm);
+  }
+  .mobile button {
+    flex: 1;
+  }
+  .desk {
+    position: static;
+    max-height: none;
+    padding-inline: var(--md);
+  }
+  .workspace:not(.show-preview) .desk,
+  .show-preview .controls {
+    display: none;
+  }
+  .top {
+    margin-bottom: var(--sm);
+  }
+  section {
+    padding: var(--lg);
+  }
+}
+@media (max-width: 500px) {
+  .pair {
+    display: block;
+  }
+}

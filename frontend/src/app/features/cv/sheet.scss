@@ -1,0 +1,46 @@
+/*
+ * The preview represents ink on paper independently of the app's color mode.
+ * Container units scale the text to match the preview pane on smaller screens.
+ * Long text may wrap even if a pasted word contains no spaces.
+ * Explicit newlines in the summary survive the conversion from text to HTML.
+ * Use minimum height so longer documents can extend below the first page.
+ */
+:host {
+  display: block;
+  background: var(--white);
+  color: var(--navy);
+  padding: 8%;
+  font: 400 clamp(0.76rem, 2.5cqi, 1rem)/1.48 var(--font);
+  overflow-wrap: anywhere;
+  box-shadow: var(--sheet-shadow);
+  min-height: 141.42cqi;
+}
+h2 {
+  font-size: 2.15em;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+header {
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 1em;
+}
+p {
+  white-space: pre-line;
+  margin-top: 0.8em;
+}
+.headline {
+  font-size: 1.16em;
+  margin-top: 0.35em;
+}
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1.2em;
+  font-size: 0.94em;
+}
+.contact:not(:empty) {
+  margin-top: 0.7em;
+}
+.hint {
+  color: var(--placeholder);
+}

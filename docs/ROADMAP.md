@@ -116,7 +116,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 
 - [x] **3.1** Define the versioned CV format, typed API models, JSONB migration and size limits. Round-trip an incomplete draft and reject malformed or oversized input. [Lesson](CV.md#31-store-a-private-draft).
 - [x] **3.2** Implement owner-only draft reads and saves with expected revisions. After service tests pass, connect `get_my_cv` and `update_my_cv` to the same paths. Check access scopes and reject stale updates. [Lesson](CV.md#32-protect-saves-across-clients).
-- [ ] **3.3** Build the guided form and shared live preview. Edit personal details offline, validate fields inline and switch between editing and preview on a phone.
+- [x] **3.3** Build the guided form and shared live preview. Edit personal details offline, validate fields inline and switch between editing and preview on a phone. [Lesson](CV.md#33-edit-and-preview).
 - [ ] **3.4** Add education, experience, projects, skills and optional sections. Test keyboard reordering, entry and bullet limits, dates, long text and link restrictions.
 - [ ] **3.5** Implement debounced autosave, ordered requests, retries and unsaved-change warnings. Simulate slow responses and network loss. A previous save cannot clear a later edit.
 - [ ] **3.6** Resolve conflicts across two tabs and an MCP write. Offer explicit reload or merge while preserving unsaved local edits.

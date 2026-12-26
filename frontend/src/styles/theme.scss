@@ -17,6 +17,7 @@
   --edge: #e2e7ef; // Thin boundary color.
   --blue: #135bee; // Interactive accent.
   --white: #fff; // White text on the blue panel.
+  --cv-error: #b42318; // Inline form errors on light surfaces.
   --navy: #0d1932; // Dark button surface.
   --hint: #ecf4ff; // Help text on the hero.
   --placeholder: #646f84; // Hint inside a text input.
@@ -60,6 +61,7 @@
 @mixin dark {
   // Bundle the dark palette into a reusable SCSS mixin.
   color-scheme: dark; // Ask the browser for dark controls.
+  --cv-error: #ffada6; // Maintain contrast against dark form surfaces.
   --canvas: #0d1321; // Dark page background.
   --ink: #f2f6ff; // Light primary text.
   --muted: #b6c4dd; // Secondary text retains contrast.

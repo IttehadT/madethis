@@ -20,6 +20,12 @@
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
+  <!-- update: A private draft belongs to the account even without a website claim. -->
+  <section>
+    <h2>Your CV</h2>
+    <p>Write and preview a private draft. You can start without a website name.</p>
+    <a href="/account/cv">Open CV editor</a>
+  </section>
   <!-- update: Only a loaded, signed-in profile may mount the handle controls. -->
   <!-- The link from the client opens a review. It never approves a DNS change automatically. -->
   @for (request of proposals(); track request.id) {

@@ -21,3 +21,11 @@ Imagine two writers loading revision 4. One commits revision 5. The other receiv
 **Review.** Who supplies the owner? Spring Security. What prevents two first saves? Account locking and a unique index. Does saving require a website? No.
 
 **Evidence** — Four browser API tests passed first. Then 23 backend tests including MCP consent, revisions and database limits passed. Angular lint and production build passed. GitHub's earlier main run 51912519762 succeeded.
+
+## 3.3 Edit and preview
+
+Open [the editor](http://127.0.0.1:4200/account/cv) after signing in. In [Editor](../frontend/src/app/features/cv/editor.ts) a form control emits a new value. The document signal tells [CvSheet](../frontend/src/app/features/cv/sheet.ts) to refresh immediately. The form and preview share one in-memory value. Changing the mobile view does not create another draft. The template interpolates text safely.
+
+**Review.** Where does a keystroke go first? Into the form. Can a draft exist without a website? Yes. Does changing views trigger a save? No.
+
+**Evidence** — Angular lint, production build and Edge passed. The browser verified private saving, reload, inline validation, offline preview and a 390 px mobile view.

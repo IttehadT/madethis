@@ -1,0 +1,29 @@
+<!--
+  Render only information the user has entered. Empty lines collapse naturally.
+  Angular interpolation escapes text, including angle brackets and quotation marks.
+  Contact details are separate from sign-in information.
+  This template never requests private credentials or an account ID.
+  Print styles remove the empty-state guidance.
+-->
+@let cv = document();
+@let person = cv.personal;
+<header>
+  @if (person.fullName) {
+    <h2>{{ person.fullName }}</h2>
+  } @else {
+    <h2 class="hint">Your name</h2>
+  }
+  @if (person.headline) {
+    <p class="headline">{{ person.headline }}</p>
+  }
+  <div class="contact">
+    @for (value of [person.location, person.email, person.phone]; track $index) {
+      @if (value) {
+        <span>{{ value }}</span>
+      }
+    }
+  </div>
+</header>
+@if (person.summary) {
+  <p>{{ person.summary }}</p>
+}

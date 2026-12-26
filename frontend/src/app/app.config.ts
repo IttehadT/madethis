@@ -17,6 +17,11 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideRouter([
       { path: '', pathMatch: 'full', children: [] }, // The existing preview lives in the application shell.
+      // update: Match the editor before the generic account screen. Its code loads only on this route.
+      {
+        path: 'account/cv',
+        loadComponent: () => import('./features/cv/editor').then((m) => m.Editor),
+      },
       {
         path: 'account/:screen',
         loadComponent: () => import('./features/account/account').then((m) => m.Account),

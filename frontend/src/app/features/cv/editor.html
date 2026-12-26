@@ -1,0 +1,118 @@
+<!--
+  The toolbar stays outside the paper so actions never appear on a printout.
+  Angular's @if introduces cv only once the private read succeeds.
+  Two real buttons switch panels on a small display without navigating away.
+  Native labels and maxlength attributes keep field hints close to each input.
+  The preview receives a snapshot on every edit, including while offline.
+  The save indicator is a polite status message for screen reader users.
+-->
+@if (document(); as cv) {
+  <div class="top">
+    <div>
+      <a href="/account/settings">← Account</a>
+      <h1>CV editor</h1>
+    </div>
+    <div class="actions">
+      <span role="status">{{ busy() ? 'Saving…' : dirty() ? 'Unsaved changes' : 'Saved' }}</span>
+      <button
+        type="button"
+        class="primary"
+        (click)="save()"
+        [disabled]="busy() || !dirty() || personal.invalid"
+      >
+        Save draft
+      </button>
+    </div>
+  </div>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <div class="mobile" aria-label="Editor view" role="group">
+    <button type="button" [attr.aria-pressed]="!preview()" (click)="preview.set(false)">
+      Edit
+    </button>
+    <button type="button" [attr.aria-pressed]="preview()" (click)="preview.set(true)">
+      Preview
+    </button>
+  </div>
+  <div class="workspace" [class.show-preview]="preview()">
+    <div class="desk" aria-label="Private CV preview" role="region">
+      <div class="caption">
+        <span
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="10" width="14" height="11" rx="3" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+          </svg>
+          Private preview</span
+        >
+        <span>{{ cv.settings.pageSize }}</span>
+      </div>
+      <app-cv-sheet [document]="cv" />
+    </div>
+    <div class="controls">
+      <section [formGroup]="personal">
+        <h2>Personal details</h2>
+        <p>Start with your name and what you do. Every field is optional while you draft.</p>
+        <label
+          >Full name<input
+            formControlName="fullName"
+            maxlength="120"
+            autocomplete="name"
+            placeholder="Your name"
+        /></label>
+        <label
+          >Headline<input
+            formControlName="headline"
+            maxlength="160"
+            placeholder="Role or area of study"
+        /></label>
+        <label
+          >Location<input formControlName="location" maxlength="120" placeholder="City, country"
+        /></label>
+        <div class="pair">
+          <label
+            >Email<input
+              aria-label="Email"
+              aria-describedby="cv-email-error"
+              type="email"
+              formControlName="email"
+              maxlength="254"
+              autocomplete="email"
+              placeholder="you@example.com"
+            />
+            @if (personal.controls.email.invalid) {
+              <small id="cv-email-error">Enter a complete email address.</small>
+            }
+          </label>
+          <label
+            >Phone<input
+              aria-label="Phone"
+              aria-describedby="cv-phone-error"
+              type="tel"
+              formControlName="phone"
+              maxlength="40"
+              autocomplete="tel"
+              placeholder="+1 555 0100"
+            />
+            @if (personal.controls.phone.invalid) {
+              <small id="cv-phone-error">Use digits, spaces, +, dots, brackets or hyphens.</small>
+            }
+          </label>
+        </div>
+        <label
+          >Summary<textarea
+            formControlName="summary"
+            maxlength="1500"
+            rows="5"
+            placeholder="What have you worked on? What would you like to do next?"
+          ></textarea>
+        </label>
+      </section>
+    </div>
+  </div>
+} @else if (error()) {
+  <p role="alert">{{ error() }}</p>
+  <button type="button" (click)="load()">Try again</button> · <a href="/account/login">Sign in</a>
+} @else {
+  <p role="status">Opening your private CV…</p>
+}
