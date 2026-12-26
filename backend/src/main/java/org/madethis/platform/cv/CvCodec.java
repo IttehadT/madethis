@@ -18,6 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 final class CvCodec {
     static final int LIMIT = 250 * 1024; // KiB uses 1,024 bytes per unit.
     private static final JsonMapper JSON = JsonMapper.builder()
+            // Absent checkboxes default to false on a partial document. check() still rejects explicit null.
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();

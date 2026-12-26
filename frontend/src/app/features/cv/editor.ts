@@ -15,12 +15,13 @@ import { AccountApi } from '../account/account-api';
 import { Entries } from './entries';
 import { merge } from 'rxjs';
 import { CvDocument, Draft, privatePhoto, themes } from './document';
+import { Sharing } from './sharing';
 import { Compare } from './compare';
 import { CvSheet } from './sheet';
 
 @Component({
   selector: 'app-cv-editor',
-  imports: [ReactiveFormsModule, CvSheet, Compare],
+  imports: [ReactiveFormsModule, CvSheet, Compare, Sharing],
   templateUrl: './editor.html',
   styleUrl: './editor.scss',
 })
@@ -43,7 +44,7 @@ export class Editor {
   readonly error = signal('');
   readonly busy = signal(false);
   readonly dirty = signal(false);
-  private revision = 0;
+  revision = 0; // The child must review precisely this saved version.
   readonly base = signal<CvDocument | null>(null);
   readonly paused = signal(false);
   readonly latest = signal<Draft | null>(null);

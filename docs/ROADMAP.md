@@ -130,7 +130,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 
 **Goal** — Only an explicitly approved snapshot becomes public. Covers C02, C06, C08, C10, C13, C14, C15, C16 and C19.
 
-- [ ] **4.1** Show an exact public preview, field and contact selections, indexing choice and consent. Confirm that private data stays excluded by default.
+- [x] **4.1** Show an exact public preview, field and contact selections, indexing choice and consent. Confirm that private data stays excluded by default. [Review visible fields](PUBLISHING.md#41-review-visible-fields).
 - [ ] **4.2** Publish atomically at the expected draft revision. Reject stale, incomplete and external-mode publications. Verify later saves leave the snapshot unchanged and switching to external DNS withdraws it in the same transaction as the mode change.
 - [ ] **4.3** Serve only published fields and referenced assets for an active hosted name. Verify owner boundaries and prevent deleting assets still in use.
 - [ ] **4.4** Render public HTML through Angular on Node using the shared CV renderer and a fixed internal API. Verify titles, canonical URLs, indexing and absence of private data in HTML and hydration data.

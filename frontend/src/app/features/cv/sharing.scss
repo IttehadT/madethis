@@ -1,0 +1,68 @@
+/*
+ * Keep visibility controls separate from the private paper below.
+ * The summary opens with a keyboard or touch and checkboxes use native state.
+ * Each field has enough room to wrap on a small phone.
+ * Use the shared glass surface and a paper-sized preview container.
+ * Color comes from global tokens for light, dark and solid appearances.
+ * The print stylesheet restricts output to the editor's private paper.
+ */
+details {
+  margin-bottom: var(--lg);
+  padding: var(--lg);
+  border: var(--hairline);
+  border-radius: var(--tile-radius);
+  background: var(--glass);
+}
+summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--blue);
+}
+fieldset {
+  margin: var(--lg) 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+legend {
+  font-weight: 600;
+  padding: 0;
+}
+label {
+  display: flex;
+  gap: var(--sm);
+  align-items: center;
+  min-height: 42px;
+  cursor: pointer;
+}
+input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--blue);
+}
+p {
+  color: var(--muted);
+  margin: var(--md) 0;
+  max-width: 70ch;
+}
+button {
+  font-weight: 600;
+  border-radius: var(--round);
+  padding: var(--md) var(--lg);
+  color: var(--white);
+  background: var(--web-icon);
+  margin-top: var(--sm);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.proof {
+  container-type: inline-size;
+  max-width: 44rem;
+  margin: var(--xl) auto;
+}
+.proof app-cv-sheet {
+  min-height: 0;
+}

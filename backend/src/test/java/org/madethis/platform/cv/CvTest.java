@@ -50,6 +50,25 @@ class CvTest extends PostgresIntegrationTest {
                 .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader());
     }
 
+    @Test void previewIncludesOnlyExplicitChoices() throws Exception {
+        var owner=member();
+        var fields="""
+                ,"personal":{"fullName":"Alex","phone":"1234","email":"never@example.test","summary":"Private"},
+                 "projects":[{"name":"Visible"}],"skills":[{"items":"Unlisted"}]
+                """;
+        mvc.perform(save(owner,0,fields)).andExpect(status().isOk());
+        mvc.perform(browser(get(path+"/preview"),owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ready").value(false)).andExpect(jsonPath("$.document.personal.fullName").value(""));
+        mvc.perform(save(owner,1,fields+"""
+                ,"settings":{"publicFields":["personal.fullName","projects"]}
+                """)).andExpect(status().isOk());
+        var body=mvc.perform(browser(get(path+"/preview"),owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ready").value(true)).andExpect(jsonPath("$.revision").value(2))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("Alex","Visible").doesNotContain("1234","never@example.test","Unlisted","Private");
+        assertThat(service.read(owner.owner()).document().personal().phone()).isEqualTo("1234");
+    }
+
     @Test void privateSavesAreRevisionCheckedAndRequireProof() throws Exception {
         var owner=member();
         mvc.perform(browser(get(path),owner)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0));

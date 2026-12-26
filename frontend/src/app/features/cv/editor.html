@@ -44,6 +44,12 @@
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
+    <app-cv-sharing
+      [document]="cv"
+      [revision]="revision"
+      [saving]="dirty() || busy() || uploading()"
+      (changed)="edit($event)"
+    />
     <div class="mobile" aria-label="Editor view" role="group">
       <button type="button" [attr.aria-pressed]="!preview()" (click)="preview.set(false)">
         Edit

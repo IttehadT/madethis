@@ -6,6 +6,30 @@
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/cv/preview": {
+      "get": {
+        "summary": "Review the filtered saved CV privately",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review the filtered saved CV privately"
+          },
+          "403": {
+            "description": "Session or proof missing"
+          },
+          "409": {
+            "description": "Draft or website was changed"
+          }
+        }
+      }
+    },
     "/api/v1/me/media/{id}": {
       "parameters": [
         {

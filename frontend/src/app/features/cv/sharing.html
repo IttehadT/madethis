@@ -1,0 +1,74 @@
+<!--
+  Every checkbox starts from the saved visibility list, empty on a new account.
+  Contacts and indexing are separate decisions. A photo is never implied by a name.
+  The preview uses the same sheet as the private form but receives filtered data.
+  Saving a preference never publishes it.
+  Review and consent disappear whenever the parent supplies a changed document.
+  Keep messages near these controls for keyboard and screen-reader access.
+-->
+<details #panel (toggle)="opened.set(panel.open)">
+  <summary>Public preview and privacy</summary>
+  @if (opened()) {
+    <p>
+      Select the details visitors may see. These choices save privately. Open the preview to check
+      them.
+    </p>
+    <fieldset [disabled]="busy()">
+      <legend>Include on my website</legend>
+      @for (field of fields; track field[0]) {
+        <label
+          ><input
+            #box
+            type="checkbox"
+            [checked]="document().settings.publicFields.includes(field[0])"
+            (change)="choose(field[0], box.checked)"
+          />
+          {{ field[1] }}</label
+        >
+      }
+    </fieldset>
+    <label
+      ><input
+        #index
+        type="checkbox"
+        [checked]="document().settings.indexable"
+        (change)="choose('indexable', index.checked)"
+      />
+      Allow search engines to index this page</label
+    >
+    <button type="button" (click)="review()" [disabled]="saving() || busy()">
+      Review public CV
+    </button>
+    @if (saving()) {
+      <p>Finish saving before reviewing.</p>
+    }
+    @if (message()) {
+      <p role="alert">{{ message() }}</p>
+    }
+    @if (view(); as v) {
+      @if (v.ready) {
+        <div class="proof">
+          <app-cv-sheet
+            [document]="v.document"
+            [photo]="v.photo ? '/api/v1/me/media/' + v.photo : null"
+          />
+        </div>
+        <p>
+          Anyone with the address can read, copy or share these details. Search engines may keep
+          older copies after you withdraw the page. Your login and mailbox stay private.
+        </p>
+        <label
+          ><input
+            type="checkbox"
+            #agree
+            [checked]="confirmed()"
+            (change)="confirmed.set(agree.checked)"
+          />
+          I approve this exact public preview.</label
+        >
+      } @else {
+        <p>Select and fill in your full name and a summary or at least one section.</p>
+      }
+    }
+  }
+</details>

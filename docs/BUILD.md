@@ -1852,3 +1852,35 @@ git diff --cached --check
 git commit -m "test: distinguish throttled session requests from logout redirects"
 git status --short --branch
 ```
+
+## 16. Publishing
+
+This is the local PowerShell work record. Start from the repository root with the tools in section 2 and the disposable database and preview in sections 3–4. Restart the packaged backend after a new Maven build. Use a fresh request window for each browser lab. The local Git commands show which paths were staged. Inspect the diff and branch before using them. Stop on unexpected changes or failures. Commit and branch creation are history, never instructions to repeat them or to publish the branch.
+
+### Checkpoint 4.1
+
+[Review visible fields](PUBLISHING.md#41-review-visible-fields)
+
+```powershell
+git switch -c feature/cv-publishing
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,FoundationTest" verify
+Set-Location ..
+# Restart Spring from section 3 in its own terminal before using the lab.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv playwright.config.ts e2e/share.lab.ts src/app/features/account/account-api.ts
+npm.cmd run lint
+npm.cmd run build
+$env:SHARE_LAB="true"
+try { npm.cmd run e2e } finally { Remove-Item Env:SHARE_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src frontend/src frontend/e2e/share.lab.ts frontend/playwright.config.ts infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: preview explicitly selected saved CV fields before consent"
+git status --short --branch
+```

@@ -41,7 +41,7 @@ export class AccountApi {
   private endpoint(action: string): string {
     // update: Keep account email changes under auth. Only explicit mailbox actions use me.
     if (action === 'media') return '/api/v1/me/media'; // update: A raw File carries a bounded image, never its name.
-    if (action === 'cv') return '/api/v1/me/cv'; // update: Use the same session proof for private draft saves.
+    if (action === 'cv' || action.startsWith('cv/')) return '/api/v1/me/' + action; // update: Use the same session proof for private draft saves.
     if (action === 'public/reports' || action.startsWith('admin/')) return '/api/v1/' + action;
     if (action.startsWith('webmail/')) return '/api/v1/me/' + action.slice(8);
     if (action.startsWith('connections')) return '/api/v1/me/' + action; // update: Session-only MCP controls.

@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 3 private CV editor.** Review the editor before Phase 4. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
+**Phase 4 publishing.** Next is 4.2. See [lessons](PUBLISHING.md) and [commands](BUILD.md#16-publishing). Production remains disabled.
 
 ## Where to look
 
@@ -105,6 +105,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 3.8 | [Switch CV themes](CV.md#38-switch-cv-themes). 22 backend tests, format, lint, build, the Edge CV lab and the authenticated Inspector lab passed. All four themes retained text, passed the 4.5 contrast check on the tested sample and fit desktop and phone previews. | Next is 3.9. |
 | 2026-12-26 | 3.9 | [Print a private CV](CV.md#39-print-a-private-cv). 139 Spring tests, 7 Node tests, 3 Angular tests, format, lint, build, 6 native Edge checks, the CV exercise and 3 gateway checks passed. Three native-only cases skipped at the gateway. All five PDFs passed text, portrait, link, ink, page and margin checks. | Review the editor before Phase 4. |
 | 2026-12-26 | 3.9 follow-up | [Logout diagnostics](BUILD.md#checking-the-logout-response). Eight Spring tests, format, lint, the native session test and three gateway tests passed. Three native-only tests skipped at the gateway. A deliberate local limit check reported HTTP 429 on request 61 with a 53-second delay. | Keep the minute windows separate. Review the editor before Phase 4. |
+| 2026-12-26 | 4.1 | [Review visible fields](PUBLISHING.md#41-review-visible-fields). 12 backend tests, Angular lint, build and the private preview browser lab passed. | Next is 4.2. |
 
 ## Open issues and decisions
 

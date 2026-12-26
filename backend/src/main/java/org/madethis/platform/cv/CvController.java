@@ -26,6 +26,16 @@ class CvController {
         return service.read(member.owner());
     }
 
+    /** Only the signed-in owner can see the proposed projection before approval. */
+    @GetMapping("/cv/preview")
+    Preview preview(@AuthenticationPrincipal Member member) {
+        var draft = service.read(member.owner()); // Never accept an owner or arbitrary CV in the query.
+        var selected = PublicCv.select(draft.document());
+        return new Preview(draft.revision(),selected.document(),selected.photo(),selected.ready());
+    }
+
+    record Preview(long revision,CvDocument document,UUID photo,boolean ready) {}
+
     @PutMapping(value="/cv",consumes="application/json")
     CvService.Draft put(@AuthenticationPrincipal Member member, @RequestBody byte[] input) {
         return service.save(member.owner(),input);
