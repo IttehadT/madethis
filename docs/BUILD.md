@@ -1546,3 +1546,26 @@ git diff --cached --check
 git commit -m "feat: edit private CV details with a responsive live preview"
 git status --short --branch
 ```
+
+### Checkpoint 3.4
+
+[Lesson](CV.md#34-organize-repeated-sections)
+
+```powershell
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv e2e/cv.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+$env:CV_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:CV_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs frontend/src frontend/e2e/cv.lab.ts
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: edit and reorder structured CV sections, links and achievements"
+git status --short --branch
+```

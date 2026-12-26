@@ -7,11 +7,13 @@
  * The mobile layout switches panels without discarding any control or text.
  * No CV content goes into the URL, browser storage or application logs.
  */
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AccountApi } from '../account/account-api';
+import { Entries } from './entries';
+import { merge } from 'rxjs';
 import { CvDocument, Draft } from './document';
 import { CvSheet } from './sheet';
 
@@ -25,6 +27,11 @@ export class Editor {
   private readonly api = inject(AccountApi);
   private readonly fb = inject(NonNullableFormBuilder); // Reset text controls to strings, never null.
   readonly document = signal<CvDocument | null>(null);
+  readonly entries = new Entries();
+  readonly collections = computed(() => [
+    'links' as const,
+    ...(this.document()?.settings.order ?? []),
+  ]);
   readonly preview = signal(false);
   readonly error = signal('');
   readonly busy = signal(false);
@@ -46,14 +53,18 @@ export class Editor {
 
   constructor() {
     // Keep rendering responsive during an outage. Only saving depends on a network.
-    this.personal.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      const current = this.document();
-      if (current)
-        this.edit({
-          ...current,
-          personal: { ...current.personal, ...this.personal.getRawValue() },
-        });
-    });
+    merge(this.personal.valueChanges, this.entries.form.valueChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        const current = this.document();
+        const { links, ...lists } = this.entries.form.getRawValue();
+        if (current)
+          this.edit({
+            ...current,
+            ...lists,
+            personal: { ...current.personal, ...this.personal.getRawValue(), links },
+          });
+      });
     void this.load();
   }
 
@@ -64,6 +75,7 @@ export class Editor {
       const draft = await this.api.get<Draft>('cv');
       this.revision = draft.revision;
       this.personal.patchValue(draft.document.personal, { emitEvent: false });
+      this.entries.load(draft.document);
       this.document.set(draft.document);
       this.dirty.set(false);
     } catch {
@@ -78,10 +90,28 @@ export class Editor {
     this.error.set('');
   }
 
+  /** Swap two neighboring sections. Keep the saved array immutable until the write succeeds. */
+  moveSection(index: number, delta: number): void {
+    const cv = this.document();
+    if (!cv) return;
+    const order = [...cv.settings.order];
+    const to = index + delta;
+    if (to < 0 || to >= order.length) return;
+    [order[index], order[to]] = [order[to], order[index]];
+    this.edit({ ...cv, settings: { ...cv.settings, order } });
+  }
+
   /** Acknowledge only the document sent. Later edits remain visibly unsaved. */
   async save(): Promise<void> {
     const document = this.document();
-    if (!document || this.busy() || !this.dirty() || this.personal.invalid) return;
+    if (
+      !document ||
+      this.busy() ||
+      !this.dirty() ||
+      this.personal.invalid ||
+      this.entries.form.invalid
+    )
+      return;
     this.busy.set(true);
     this.error.set('');
     try {

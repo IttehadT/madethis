@@ -18,7 +18,7 @@
         type="button"
         class="primary"
         (click)="save()"
-        [disabled]="busy() || !dirty() || personal.invalid"
+        [disabled]="busy() || !dirty() || personal.invalid || entries.form.invalid"
       >
         Save draft
       </button>
@@ -108,6 +108,114 @@
           ></textarea>
         </label>
       </section>
+      <!-- A native disclosure keeps the form usable by keyboard. Track controls so focus follows a move. -->
+      @for (key of collections(); track key; let index = $index) {
+        @let list = entries.lists[key];
+        @let title = entries.titles[key];
+        <details>
+          <summary>
+            {{ title }} <span>{{ list.length }}</span>
+            @if (list.invalid) {
+              <small>Check fields</small>
+            }
+          </summary>
+          @if (key !== 'links') {
+            <div class="bar">
+              <button type="button" [disabled]="index === 1" (click)="moveSection(index - 1, -1)">
+                Move section up
+              </button>
+              <button type="button" [disabled]="$last" (click)="moveSection(index - 1, 1)">
+                Move section down
+              </button>
+            </div>
+          }
+          @for (row of list.controls; track row; let i = $index) {
+            <fieldset [formGroup]="row">
+              <legend>{{ title }} {{ i + 1 }}</legend>
+              @for (field of entries.fields[key]; track field[0]) {
+                @let name = field[0];
+                @let isLink = field[2] === 2048;
+                @let controlId = key + '-' + i + '-' + name;
+                <label [for]="controlId"
+                  >{{ field[1] }}
+                  @if (field[2] === 1500) {
+                    <textarea
+                      [id]="controlId"
+                      rows="3"
+                      [formControlName]="name"
+                      [maxlength]="field[2]"
+                    ></textarea>
+                  } @else {
+                    <input
+                      [id]="controlId"
+                      [formControlName]="name"
+                      [maxlength]="field[2]"
+                      [type]="isLink ? 'url' : field[2] === 7 ? 'month' : 'text'"
+                      [placeholder]="isLink ? 'https://' : ''"
+                    />
+                  }
+                </label>
+                @if (isLink && entries.invalid(row, name)) {
+                  <small>Use a complete HTTPS link without a login.</small>
+                }
+              }
+              @if (key === 'experience' || key === 'education') {
+                <label class="toggle"
+                  ><input type="checkbox" formControlName="current" />Currently here</label
+                >
+                @if (row.invalid) {
+                  <small
+                    >Use a valid date range. Leave the end month blank for a current
+                    position.</small
+                  >
+                }
+              }
+              @if (key === 'experience') {
+                @let bullets = entries.lists.experience.at(i).controls.bullets;
+                @for (bullet of bullets.controls; track bullet; let b = $index) {
+                  <label>Bullet {{ b + 1 }}<input [formControl]="bullet" maxlength="300" /></label>
+                  <div class="bar">
+                    <button
+                      type="button"
+                      [disabled]="$first"
+                      (click)="entries.move(bullets, b, -1)"
+                    >
+                      Bullet up
+                    </button>
+                    <button type="button" [disabled]="$last" (click)="entries.move(bullets, b, 1)">
+                      Bullet down
+                    </button>
+                    <button type="button" (click)="bullets.removeAt(b)">Delete bullet</button>
+                  </div>
+                }
+                <button type="button" [disabled]="bullets.length >= 10" (click)="entries.bullet(i)">
+                  Add bullet
+                </button>
+              }
+              <div class="bar">
+                <button
+                  type="button"
+                  [disabled]="$first"
+                  (click)="entries.actions[key].move(i, -1)"
+                >
+                  Move up
+                </button>
+                <button type="button" [disabled]="$last" (click)="entries.actions[key].move(i, 1)">
+                  Move down
+                </button>
+                <button type="button" (click)="list.removeAt(i)">Remove</button>
+              </div>
+            </fieldset>
+          }
+          <button
+            type="button"
+            [disabled]="list.length >= (key === 'links' ? 10 : 25)"
+            (click)="entries.actions[key].add()"
+          >
+            Add {{ title }} entry
+          </button>
+        </details>
+      }
     </div>
   </div>
 } @else if (error()) {

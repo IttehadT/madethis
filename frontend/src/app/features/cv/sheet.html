@@ -22,8 +22,94 @@
         <span>{{ value }}</span>
       }
     }
+    @for (link of person.links; track $index) {
+      @if (safeLink(link.url)) {
+        <a [href]="link.url" rel="noopener noreferrer" target="_blank">{{
+          link.label || link.url
+        }}</a>
+      }
+    }
   </div>
 </header>
 @if (person.summary) {
   <p>{{ person.summary }}</p>
+}
+<!-- Section keys come from the validated order. Empty collections take no space. -->
+@for (key of cv.settings.order; track key) {
+  @if (cv[key].length) {
+    <section>
+      <h3>{{ titles[key] }}</h3>
+      @switch (key) {
+        @case ('experience') {
+          @for (job of cv.experience; track $index) {
+            <article>
+              <h4>{{ join(job.title, job.employer) }}</h4>
+              {{ join(job.location, period(job.start, job.end, job.current)) }}
+              @if (job.description) {
+                <p>{{ job.description }}</p>
+              }
+              @if (job.bullets.length) {
+                <ul>
+                  @for (b of job.bullets; track $index) {
+                    @if (b) {
+                      <li>{{ b }}</li>
+                    }
+                  }
+                </ul>
+              }
+            </article>
+          }
+        }
+        @case ('education') {
+          @for (study of cv.education; track $index) {
+            <article>
+              <h4>{{ join(study.degree, study.institution) }}</h4>
+              {{ join(study.location, period(study.start, study.end, study.current), study.grade) }}
+              @if (study.details) {
+                <p>{{ study.details }}</p>
+              }
+            </article>
+          }
+        }
+        @case ('skills') {
+          @for (skill of cv.skills; track $index) {
+            <article>
+              <strong>{{ skill.category }}</strong> {{ skill.items }}
+            </article>
+          }
+        }
+        @case ('projects') {
+          @for (project of cv.projects; track $index) {
+            <article>
+              <h4>{{ join(project.name, project.role) }}</h4>
+              {{ join(project.date, project.technologies) }}
+              @if (project.description) {
+                <p>{{ project.description }}</p>
+              }
+              @if (safeLink(project.url)) {
+                <a [href]="project.url" rel="noopener noreferrer" target="_blank">View project</a>
+              }
+              @if (safeLink(project.source)) {
+                <a [href]="project.source" rel="noopener noreferrer" target="_blank">Source</a>
+              }
+            </article>
+          }
+        }
+        @case ('additional') {
+          @for (entry of cv.additional; track $index) {
+            <article>
+              <h4>{{ join(entry.title, entry.organization) }}</h4>
+              {{ entry.date }}
+              @if (entry.details) {
+                <p>{{ entry.details }}</p>
+              }
+              @if (safeLink(entry.url)) {
+                <a [href]="entry.url" rel="noopener noreferrer" target="_blank">{{ entry.url }}</a>
+              }
+            </article>
+          }
+        }
+      }
+    </section>
+  }
 }

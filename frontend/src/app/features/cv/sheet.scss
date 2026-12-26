@@ -44,3 +44,28 @@ p {
 .hint {
   color: var(--placeholder);
 }
+// Use relative type so the same layout works on screen and on paper.
+h3 {
+  font-size: 1.08em;
+  letter-spacing: 0.04em;
+  margin: 1.3em 0 0.5em;
+  text-transform: uppercase;
+  border-bottom: 1px solid currentColor;
+}
+h4 {
+  font-size: 1.04em;
+  margin: 0;
+}
+article {
+  margin-top: 0.65em;
+}
+article p,
+ul {
+  margin: 0.2em 0;
+}
+ul {
+  padding-left: 1.2em;
+}
+a + a {
+  margin-left: 1em;
+}

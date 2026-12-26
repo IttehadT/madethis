@@ -186,3 +186,50 @@ textarea {
     display: block;
   }
 }
+// Keep long lists collapsible and actions within a phone screen.
+details {
+  padding: var(--lg);
+  border: var(--hairline);
+  border-radius: var(--tile-radius);
+  margin-top: var(--md);
+}
+summary {
+  cursor: pointer;
+  font-size: 1.06rem;
+  font-weight: 650;
+}
+summary span {
+  color: var(--blue);
+  margin-inline-start: var(--sm);
+}
+details button {
+  padding: var(--xs) var(--md);
+  min-height: 38px;
+  font-size: 0.83rem;
+  margin-top: var(--sm);
+}
+.bar,
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--xs);
+}
+.toggle input {
+  width: auto;
+}
+fieldset {
+  min-width: 0;
+  border: none;
+  border-top: var(--hairline);
+  margin: var(--lg) 0;
+  padding: 0;
+}
+legend {
+  font-weight: 600;
+  color: var(--blue);
+  padding-right: var(--md);
+}
+details > button {
+  color: var(--blue);
+}

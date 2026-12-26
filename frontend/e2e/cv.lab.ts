@@ -42,11 +42,51 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await expect(page.getByText('Enter a complete email address.')).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill('samira@example.test');
   await expect(sheet).toContainText('Samira Khan');
+  // Reorder actual form controls with the keyboard. Invalid months and links block saves.
+  const open = (title: string) => page.locator('summary').filter({ hasText: title }).click();
+  await open('Experience');
+  await button('Add Experience entry').click();
+  await page.getByLabel('Job title').fill('Product designer');
+  await page.getByLabel('Employer').fill('North Studio');
+  await page.getByLabel('Start month').fill('2025-01');
+  await page.getByLabel('End month').fill('2024-01');
+  await expect(button('Save draft')).toBeDisabled();
+  await page.getByLabel('End month').fill('');
+  await page.getByLabel('Currently here').check();
+  for (const [i, text] of ['Designed accessible navigation.', 'Led user research.'].entries()) {
+    await button('Add bullet').click();
+    await page.getByLabel('Bullet ' + (i + 1)).fill(text);
+  }
+  await button('Bullet up').last().press('Enter');
+  await expect(sheet.locator('li').first()).toHaveText('Led user research.');
+  await open('Experience');
+  await open('Projects');
+  await button('Add Projects entry').click();
+  await page.getByLabel('Project name').fill('Course planner');
+  await page.getByLabel('Link', { exact: true }).fill('javascript:alert(1)');
+  await expect(button('Save draft')).toBeDisabled();
+  await expect(sheet.locator('a')).toHaveCount(0);
+  await page.getByLabel('Link', { exact: true }).fill('https://example.org/');
+  await button('Add Projects entry').click();
+  // Wait for the next render before selecting the last field. Otherwise it may still be row one.
+  await expect(page.getByLabel('Project name')).toHaveCount(2);
+  await page.getByLabel('Project name').last().fill('Study guide');
+  await button('Move up').last().press('Enter');
+  await button('Move section up').press('Enter');
+  await expect(page.locator('summary').nth(2)).toContainText('Projects');
+  await button('Move section up').press('Enter');
+  await expect(sheet.locator('h3').first()).toHaveText('Projects');
+  await expect(sheet.locator('h4').first()).toHaveText('Study guide');
+  await button('Remove').first().click();
+  await expect(sheet.locator('h4').first()).toHaveText('Course planner');
+  await open('Projects');
   await button('Save draft').click();
   await expect(page.getByRole('status')).toHaveText('Saved');
   await page.screenshot({ path: '../.local/cv-desktop.png' });
   await page.reload();
   await expect(page.getByLabel('Full name')).toHaveValue('Samira Khan');
+  await expect(sheet).toContainText('Course planner');
+  await expect(sheet).toContainText('Led user research.');
   await context.setOffline(true);
   await page.getByLabel('Headline').fill('Interaction designer');
   await expect(sheet).toContainText('Interaction designer');

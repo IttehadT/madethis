@@ -29,3 +29,11 @@ Open [the editor](http://127.0.0.1:4200/account/cv) after signing in. In [Editor
 **Review.** Where does a keystroke go first? Into the form. Can a draft exist without a website? Yes. Does changing views trigger a save? No.
 
 **Evidence** — Angular lint, production build and Edge passed. The browser verified private saving, reload, inline validation, offline preview and a 390 px mobile view.
+
+## 3.4 Organize repeated sections
+
+[Entries](../frontend/src/app/features/cv/entries.ts) gives each collection a typed FormArray. Moving a project removes its existing form group silently, then inserts it once at the chosen index. A single change reaches the preview. Each role has its own ordered array of up to ten bullet points. Inline checks guard HTTPS links and dates. The [preview template](../frontend/src/app/features/cv/sheet.html) uses text interpolation for all user content.
+
+**Review.** What follows an entry when moved? Its controls and values. Why hide an invalid link? The preview works before server validation. How many entries fit in one major section? Twenty-five.
+
+**Evidence** — Angular lint and build passed. Edge checked reversed dates, rejected links, keyboard moves of bullets, entries and sections, deletion and persistence.

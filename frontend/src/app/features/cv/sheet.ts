@@ -7,9 +7,19 @@
  * The section order comes from the document, independent of the web layout.
  */
 import { Component, input } from '@angular/core';
+import { safeLink, titles } from './entries';
 import { CvDocument } from './document';
 
 @Component({ selector: 'app-cv-sheet', templateUrl: './sheet.html', styleUrl: './sheet.scss' })
 export class CvSheet {
+  readonly safeLink = safeLink;
+  readonly titles = titles;
+  /** Join only nonempty fields so partial drafts never show dangling punctuation. */
+  join(...values: string[]): string {
+    return values.filter((value) => value.trim()).join(' · ');
+  }
+  period(start: string, end: string, current: boolean): string {
+    return [start, current ? 'Present' : end].filter(Boolean).join(' – ');
+  }
   readonly document = input.required<CvDocument>(); // Omitting the document is a template error.
 }
