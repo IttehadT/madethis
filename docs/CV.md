@@ -47,3 +47,13 @@ A network failure leaves the text on screen. Two bounded retries and a manual re
 **Review.** Why cancel the previous timer? To combine keystrokes. What if a response is lost after commit? Recheck the revision. Why warn before closing? The latest changes may still be in memory.
 
 **Evidence** — Lint, build and Edge passed. A delayed response left a second edit intact. The next save used revision +1. Offline editing, a close warning and recovery by retry passed.
+
+## 3.6 Compare two revisions
+
+[Compare](../frontend/src/app/features/cv/compare.ts) keeps three versions in memory. The baseline is the last acknowledged save. The local copy contains the owner's pending edits. The latest GET supplies the other writer's work. A changed phone and changed name can coexist. Changing the same headline requires a choice. Each ordered list is compared as a unit because positions move when entries are deleted or reordered.
+
+Reload explicitly discards the edits in this tab. Applying a merge uses the latest revision and can still get another conflict. No hidden force-save bypasses the check.
+
+**Review.** When do writes pause? On HTTP 409. What if the new GET fails? Local data stays in memory for retry. Why compare three versions? To identify independent edits.
+
+**Evidence** — 19 backend tests passed, including a stale browser write after MCP. Angular lint, build and a two-tab Edge exercise verified review, explicit merge, retained independent changes and discard.

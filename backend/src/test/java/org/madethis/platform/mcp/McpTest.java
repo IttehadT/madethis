@@ -274,6 +274,11 @@ class McpTest extends PostgresIntegrationTest {
         assertThat(call(write,"update_my_cv",input).path("structuredContent").path("revision").asInt()).isOne();
         assertThat(call(write,"update_my_cv",input).toString()).contains("VERSION_CONFLICT","latestRevision");
         assertThat(call(read,"get_my_cv",Map.of()).toString()).contains("Synthetic CV");
+        // A browser that loaded revision zero before the MCP write must review the saved revision.
+        mvc.perform(as(put("/api/v1/me/cv"),user).header("Origin",site.issuer).with(csrf().asHeader())
+                .session(new org.springframework.mock.web.MockHttpSession()).contentType("application/json")
+                .content(json.writeValueAsBytes(input))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.latestRevision").value(1));
         db.update("UPDATE oauth2_authorization SET cv_consent=false WHERE principal_name=?",user.owner().toString());
         assertThat(call(read,"get_my_cv",Map.of()).toString()).contains("RECONNECT_REQUIRED").doesNotContain("Synthetic CV");
     }

@@ -7,217 +7,249 @@
   The save indicator is a polite status message for screen reader users.
 -->
 @if (document(); as cv) {
-  <div class="top">
-    <div>
-      <a href="/account/settings">← Account</a>
-      <h1>CV editor</h1>
+  @if (paused()) {
+    @if (latest(); as fresh) {
+      @if (base(); as original) {
+        <app-cv-compare
+          [local]="cv"
+          [base]="original"
+          [latest]="fresh"
+          (resolved)="resolve($event)"
+        />
+      }
+    } @else if (error()) {
+      <p role="alert">{{ error() }}</p>
+      <button type="button" (click)="review()">Retry comparison</button>
+    } @else {
+      <p role="status">Loading the newer version…</p>
+    }
+  } @else {
+    <div class="top">
+      <div>
+        <a href="/account/settings">← Account</a>
+        <h1>CV editor</h1>
+      </div>
+      <div class="actions">
+        <span role="status">{{ busy() ? 'Saving…' : dirty() ? 'Unsaved changes' : 'Saved' }}</span>
+        <button
+          type="button"
+          class="primary"
+          (click)="save()"
+          [disabled]="busy() || !dirty() || personal.invalid || entries.form.invalid"
+        >
+          {{ error() ? 'Retry save' : 'Save draft' }}
+        </button>
+      </div>
     </div>
-    <div class="actions">
-      <span role="status">{{ busy() ? 'Saving…' : dirty() ? 'Unsaved changes' : 'Saved' }}</span>
-      <button
-        type="button"
-        class="primary"
-        (click)="save()"
-        [disabled]="busy() || !dirty() || personal.invalid || entries.form.invalid"
-      >
-        {{ error() ? 'Retry save' : 'Save draft' }}
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <div class="mobile" aria-label="Editor view" role="group">
+      <button type="button" [attr.aria-pressed]="!preview()" (click)="preview.set(false)">
+        Edit
+      </button>
+      <button type="button" [attr.aria-pressed]="preview()" (click)="preview.set(true)">
+        Preview
       </button>
     </div>
-  </div>
-  @if (error()) {
-    <p role="alert">{{ error() }}</p>
-  }
-  <div class="mobile" aria-label="Editor view" role="group">
-    <button type="button" [attr.aria-pressed]="!preview()" (click)="preview.set(false)">
-      Edit
-    </button>
-    <button type="button" [attr.aria-pressed]="preview()" (click)="preview.set(true)">
-      Preview
-    </button>
-  </div>
-  <div class="workspace" [class.show-preview]="preview()">
-    <div class="desk" aria-label="Private CV preview" role="region">
-      <div class="caption">
-        <span
-          ><svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="5" y="10" width="14" height="11" rx="3" />
-            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-          </svg>
-          Private preview</span
-        >
-        <span>{{ cv.settings.pageSize }}</span>
-      </div>
-      <app-cv-sheet [document]="cv" />
-    </div>
-    <div class="controls">
-      <section [formGroup]="personal">
-        <h2>Personal details</h2>
-        <p>Start with your name and what you do. Every field is optional while you draft.</p>
-        <label
-          >Full name<input
-            formControlName="fullName"
-            maxlength="120"
-            autocomplete="name"
-            placeholder="Your name"
-        /></label>
-        <label
-          >Headline<input
-            formControlName="headline"
-            maxlength="160"
-            placeholder="Role or area of study"
-        /></label>
-        <label
-          >Location<input formControlName="location" maxlength="120" placeholder="City, country"
-        /></label>
-        <div class="pair">
-          <label
-            >Email<input
-              aria-label="Email"
-              aria-describedby="cv-email-error"
-              type="email"
-              formControlName="email"
-              maxlength="254"
-              autocomplete="email"
-              placeholder="you@example.com"
-            />
-            @if (personal.controls.email.invalid) {
-              <small id="cv-email-error">Enter a complete email address.</small>
-            }
-          </label>
-          <label
-            >Phone<input
-              aria-label="Phone"
-              aria-describedby="cv-phone-error"
-              type="tel"
-              formControlName="phone"
-              maxlength="40"
-              autocomplete="tel"
-              placeholder="+1 555 0100"
-            />
-            @if (personal.controls.phone.invalid) {
-              <small id="cv-phone-error">Use digits, spaces, +, dots, brackets or hyphens.</small>
-            }
-          </label>
-        </div>
-        <label
-          >Summary<textarea
-            formControlName="summary"
-            maxlength="1500"
-            rows="5"
-            placeholder="What have you worked on? What would you like to do next?"
-          ></textarea>
-        </label>
-      </section>
-      <!-- A native disclosure keeps the form usable by keyboard. Track controls so focus follows a move. -->
-      @for (key of collections(); track key; let index = $index) {
-        @let list = entries.lists[key];
-        @let title = entries.titles[key];
-        <details>
-          <summary>
-            {{ title }} <span>{{ list.length }}</span>
-            @if (list.invalid) {
-              <small>Check fields</small>
-            }
-          </summary>
-          @if (key !== 'links') {
-            <div class="bar">
-              <button type="button" [disabled]="index === 1" (click)="moveSection(index - 1, -1)">
-                Move section up
-              </button>
-              <button type="button" [disabled]="$last" (click)="moveSection(index - 1, 1)">
-                Move section down
-              </button>
-            </div>
-          }
-          @for (row of list.controls; track row; let i = $index) {
-            <fieldset [formGroup]="row">
-              <legend>{{ title }} {{ i + 1 }}</legend>
-              @for (field of entries.fields[key]; track field[0]) {
-                @let name = field[0];
-                @let isLink = field[2] === 2048;
-                @let controlId = key + '-' + i + '-' + name;
-                <label [for]="controlId"
-                  >{{ field[1] }}
-                  @if (field[2] === 1500) {
-                    <textarea
-                      [id]="controlId"
-                      rows="3"
-                      [formControlName]="name"
-                      [maxlength]="field[2]"
-                    ></textarea>
-                  } @else {
-                    <input
-                      [id]="controlId"
-                      [formControlName]="name"
-                      [maxlength]="field[2]"
-                      [type]="isLink ? 'url' : field[2] === 7 ? 'month' : 'text'"
-                      [placeholder]="isLink ? 'https://' : ''"
-                    />
-                  }
-                </label>
-                @if (isLink && entries.invalid(row, name)) {
-                  <small>Use a complete HTTPS link without a login.</small>
-                }
-              }
-              @if (key === 'experience' || key === 'education') {
-                <label class="toggle"
-                  ><input type="checkbox" formControlName="current" />Currently here</label
-                >
-                @if (row.invalid) {
-                  <small
-                    >Use a valid date range. Leave the end month blank for a current
-                    position.</small
-                  >
-                }
-              }
-              @if (key === 'experience') {
-                @let bullets = entries.lists.experience.at(i).controls.bullets;
-                @for (bullet of bullets.controls; track bullet; let b = $index) {
-                  <label>Bullet {{ b + 1 }}<input [formControl]="bullet" maxlength="300" /></label>
-                  <div class="bar">
-                    <button
-                      type="button"
-                      [disabled]="$first"
-                      (click)="entries.move(bullets, b, -1)"
-                    >
-                      Bullet up
-                    </button>
-                    <button type="button" [disabled]="$last" (click)="entries.move(bullets, b, 1)">
-                      Bullet down
-                    </button>
-                    <button type="button" (click)="bullets.removeAt(b)">Delete bullet</button>
-                  </div>
-                }
-                <button type="button" [disabled]="bullets.length >= 10" (click)="entries.bullet(i)">
-                  Add bullet
-                </button>
-              }
-              <div class="bar">
-                <button
-                  type="button"
-                  [disabled]="$first"
-                  (click)="entries.actions[key].move(i, -1)"
-                >
-                  Move up
-                </button>
-                <button type="button" [disabled]="$last" (click)="entries.actions[key].move(i, 1)">
-                  Move down
-                </button>
-                <button type="button" (click)="list.removeAt(i)">Remove</button>
-              </div>
-            </fieldset>
-          }
-          <button
-            type="button"
-            [disabled]="list.length >= (key === 'links' ? 10 : 25)"
-            (click)="entries.actions[key].add()"
+    <div class="workspace" [class.show-preview]="preview()">
+      <div class="desk" aria-label="Private CV preview" role="region">
+        <div class="caption">
+          <span
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="11" rx="3" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+            </svg>
+            Private preview</span
           >
-            Add {{ title }} entry
-          </button>
-        </details>
-      }
+          <span>{{ cv.settings.pageSize }}</span>
+        </div>
+        <app-cv-sheet [document]="cv" />
+      </div>
+      <div class="controls">
+        <section [formGroup]="personal">
+          <h2>Personal details</h2>
+          <p>Start with your name and what you do. Every field is optional while you draft.</p>
+          <label
+            >Full name<input
+              formControlName="fullName"
+              maxlength="120"
+              autocomplete="name"
+              placeholder="Your name"
+          /></label>
+          <label
+            >Headline<input
+              formControlName="headline"
+              maxlength="160"
+              placeholder="Role or area of study"
+          /></label>
+          <label
+            >Location<input formControlName="location" maxlength="120" placeholder="City, country"
+          /></label>
+          <div class="pair">
+            <label
+              >Email<input
+                aria-label="Email"
+                aria-describedby="cv-email-error"
+                type="email"
+                formControlName="email"
+                maxlength="254"
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+              @if (personal.controls.email.invalid) {
+                <small id="cv-email-error">Enter a complete email address.</small>
+              }
+            </label>
+            <label
+              >Phone<input
+                aria-label="Phone"
+                aria-describedby="cv-phone-error"
+                type="tel"
+                formControlName="phone"
+                maxlength="40"
+                autocomplete="tel"
+                placeholder="+1 555 0100"
+              />
+              @if (personal.controls.phone.invalid) {
+                <small id="cv-phone-error">Use digits, spaces, +, dots, brackets or hyphens.</small>
+              }
+            </label>
+          </div>
+          <label
+            >Summary<textarea
+              formControlName="summary"
+              maxlength="1500"
+              rows="5"
+              placeholder="What have you worked on? What would you like to do next?"
+            ></textarea>
+          </label>
+        </section>
+        <!-- A native disclosure keeps the form usable by keyboard. Track controls so focus follows a move. -->
+        @for (key of collections(); track key; let index = $index) {
+          @let list = entries.lists[key];
+          @let title = entries.titles[key];
+          <details>
+            <summary>
+              {{ title }} <span>{{ list.length }}</span>
+              @if (list.invalid) {
+                <small>Check fields</small>
+              }
+            </summary>
+            @if (key !== 'links') {
+              <div class="bar">
+                <button type="button" [disabled]="index === 1" (click)="moveSection(index - 1, -1)">
+                  Move section up
+                </button>
+                <button type="button" [disabled]="$last" (click)="moveSection(index - 1, 1)">
+                  Move section down
+                </button>
+              </div>
+            }
+            @for (row of list.controls; track row; let i = $index) {
+              <fieldset [formGroup]="row">
+                <legend>{{ title }} {{ i + 1 }}</legend>
+                @for (field of entries.fields[key]; track field[0]) {
+                  @let name = field[0];
+                  @let isLink = field[2] === 2048;
+                  @let controlId = key + '-' + i + '-' + name;
+                  <label [for]="controlId"
+                    >{{ field[1] }}
+                    @if (field[2] === 1500) {
+                      <textarea
+                        [id]="controlId"
+                        rows="3"
+                        [formControlName]="name"
+                        [maxlength]="field[2]"
+                      ></textarea>
+                    } @else {
+                      <input
+                        [id]="controlId"
+                        [formControlName]="name"
+                        [maxlength]="field[2]"
+                        [type]="isLink ? 'url' : field[2] === 7 ? 'month' : 'text'"
+                        [placeholder]="isLink ? 'https://' : ''"
+                      />
+                    }
+                  </label>
+                  @if (isLink && entries.invalid(row, name)) {
+                    <small>Use a complete HTTPS link without a login.</small>
+                  }
+                }
+                @if (key === 'experience' || key === 'education') {
+                  <label class="toggle"
+                    ><input type="checkbox" formControlName="current" />Currently here</label
+                  >
+                  @if (row.invalid) {
+                    <small
+                      >Use a valid date range. Leave the end month blank for a current
+                      position.</small
+                    >
+                  }
+                }
+                @if (key === 'experience') {
+                  @let bullets = entries.lists.experience.at(i).controls.bullets;
+                  @for (bullet of bullets.controls; track bullet; let b = $index) {
+                    <label
+                      >Bullet {{ b + 1 }}<input [formControl]="bullet" maxlength="300"
+                    /></label>
+                    <div class="bar">
+                      <button
+                        type="button"
+                        [disabled]="$first"
+                        (click)="entries.move(bullets, b, -1)"
+                      >
+                        Bullet up
+                      </button>
+                      <button
+                        type="button"
+                        [disabled]="$last"
+                        (click)="entries.move(bullets, b, 1)"
+                      >
+                        Bullet down
+                      </button>
+                      <button type="button" (click)="bullets.removeAt(b)">Delete bullet</button>
+                    </div>
+                  }
+                  <button
+                    type="button"
+                    [disabled]="bullets.length >= 10"
+                    (click)="entries.bullet(i)"
+                  >
+                    Add bullet
+                  </button>
+                }
+                <div class="bar">
+                  <button
+                    type="button"
+                    [disabled]="$first"
+                    (click)="entries.actions[key].move(i, -1)"
+                  >
+                    Move up
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="$last"
+                    (click)="entries.actions[key].move(i, 1)"
+                  >
+                    Move down
+                  </button>
+                  <button type="button" (click)="list.removeAt(i)">Remove</button>
+                </div>
+              </fieldset>
+            }
+            <button
+              type="button"
+              [disabled]="list.length >= (key === 'links' ? 10 : 25)"
+              (click)="entries.actions[key].add()"
+            >
+              Add {{ title }} entry
+            </button>
+          </details>
+        }
+      </div>
     </div>
-  </div>
+  }
 } @else if (error()) {
   <p role="alert">{{ error() }}</p>
   <button type="button" (click)="load()">Try again</button> · <a href="/account/login">Sign in</a>

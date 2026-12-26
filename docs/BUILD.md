@@ -1592,3 +1592,29 @@ git diff --cached --check
 git commit -m "feat: serialize debounced CV saves and recover from offline edits"
 git status --short --branch
 ```
+
+### Checkpoint 3.6
+
+[Lesson](CV.md#36-compare-two-revisions)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,McpTest" test
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv e2e/cv.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+$env:CV_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:CV_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs frontend/src frontend/e2e/cv.lab.ts backend/src/test/java/org/madethis/platform/mcp/McpTest.java
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: review and merge conflicting browser and MCP draft revisions"
+git status --short --branch
+```

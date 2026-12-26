@@ -15,11 +15,12 @@ import { AccountApi } from '../account/account-api';
 import { Entries } from './entries';
 import { merge } from 'rxjs';
 import { CvDocument, Draft } from './document';
+import { Compare } from './compare';
 import { CvSheet } from './sheet';
 
 @Component({
   selector: 'app-cv-editor',
-  imports: [ReactiveFormsModule, CvSheet],
+  imports: [ReactiveFormsModule, CvSheet, Compare],
   templateUrl: './editor.html',
   styleUrl: './editor.scss',
 })
@@ -37,6 +38,9 @@ export class Editor {
   readonly busy = signal(false);
   readonly dirty = signal(false);
   private revision = 0;
+  readonly base = signal<CvDocument | null>(null);
+  readonly paused = signal(false);
+  readonly latest = signal<Draft | null>(null);
   private timer?: ReturnType<typeof setTimeout>; // Only the most recent edit has a pending timer.
   private nextWrite = 0;
   private retries = 0;
@@ -78,14 +82,45 @@ export class Editor {
     this.error.set('');
     try {
       const draft = await this.api.get<Draft>('cv');
-      this.revision = draft.revision;
-      this.personal.patchValue(draft.document.personal, { emitEvent: false });
-      this.entries.load(draft.document);
-      this.document.set(draft.document);
-      this.dirty.set(false);
+      this.install(draft);
     } catch {
       this.error.set('Could not open this draft. Check your connection or sign in again.');
     }
+  }
+
+  /** Set all controls without making a server read look like a new edit. */
+  private install(draft: Draft): void {
+    this.revision = draft.revision;
+    this.base.set(draft.document);
+    this.personal.patchValue(draft.document.personal, { emitEvent: false });
+    this.entries.load(draft.document);
+    this.document.set(draft.document);
+    this.dirty.set(false);
+  }
+
+  /** A rejected revision pauses automatic writes until an explicit comparison finishes. */
+  async review(): Promise<void> {
+    this.paused.set(true);
+    clearTimeout(this.timer);
+    this.error.set('');
+    try {
+      const fresh = await this.api.get<Draft>('cv');
+      this.latest.set(fresh);
+      window.scrollTo(0, 0);
+    } catch {
+      this.error.set('Could not load the newer version. Your edits are still in this tab.');
+    }
+  }
+
+  resolve(document: CvDocument): void {
+    const fresh = this.latest();
+    if (!fresh) return;
+    this.latest.set(null);
+    this.paused.set(false);
+    this.install({ ...fresh, document });
+    this.base.set(fresh.document);
+    // A reload returns the exact saved object. A merge creates a new one.
+    if (document !== fresh.document) this.edit(document);
   }
 
   /** Replace the preview snapshot without modifying the previous request's object. */
@@ -100,7 +135,13 @@ export class Editor {
   /** Delay bursts of typing. Space repeated automatic writes to stay inside the rolling budget. */
   private schedule(delay: number): void {
     clearTimeout(this.timer);
-    if (this.destroy.destroyed || this.personal.invalid || this.entries.form.invalid) return;
+    if (
+      this.paused() ||
+      this.destroy.destroyed ||
+      this.personal.invalid ||
+      this.entries.form.invalid
+    )
+      return;
     this.timer = setTimeout(() => void this.save(), Math.max(delay, this.nextWrite - Date.now()));
   }
 
@@ -128,6 +169,7 @@ export class Editor {
   async save(): Promise<void> {
     const document = this.document();
     if (
+      this.paused() ||
       !document ||
       this.busy() ||
       !this.dirty() ||
@@ -145,14 +187,14 @@ export class Editor {
         document,
       });
       this.revision = saved.revision;
+      this.base.set(saved.document);
       this.retries = 0;
       if (document === this.document()) this.dirty.set(false);
       else this.schedule(800); // A newer edit arrived during the request. Use the newly confirmed revision.
     } catch (failure) {
       const status = failure instanceof HttpErrorResponse ? failure.status : 0;
       if (status === 409) {
-        clearTimeout(this.timer);
-        this.error.set('A newer draft exists. Your edits remain in this tab.');
+        await this.review();
       } else if (status === 429) {
         this.error.set('Save limit reached. Retrying in one minute.');
         this.nextWrite = Date.now() + 60000;

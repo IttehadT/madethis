@@ -119,7 +119,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 - [x] **3.3** Build the guided form and shared live preview. Edit personal details offline, validate fields inline and switch between editing and preview on a phone. [Lesson](CV.md#33-edit-and-preview).
 - [x] **3.4** Add education, experience, projects, skills and optional sections. Test keyboard reordering, entry and bullet limits, dates, long text and link restrictions. [Lesson](CV.md#34-organize-repeated-sections).
 - [x] **3.5** Implement debounced autosave, ordered requests, retries and unsaved-change warnings. Simulate slow responses and network loss. A previous save cannot clear a later edit. [Lesson](CV.md#35-save-without-losing-edits).
-- [ ] **3.6** Resolve conflicts across two tabs and an MCP write. Offer explicit reload or merge while preserving unsaved local edits.
+- [x] **3.6** Resolve conflicts across two tabs and an MCP write. Offer explicit reload or merge while preserving unsaved local edits. [Lesson](CV.md#36-compare-two-revisions).
 - [ ] **3.7** Process one profile photo safely, remove metadata and enforce storage, dimensions and ownership. Test misleading formats and oversized files. Include drafts and media in export, deletion and restore tests.
 - [ ] **3.8** Apply classic, modern, editorial and compact themes using shared tokens. Expose `list_cv_themes` through MCP. Test content, contrast, visibility and responsive layouts independently of the site appearance.
 - [ ] **3.9** Add native print and PDF output for A4 and Letter. Check selectable text, links, page breaks, grayscale, overflow and omission of application controls in Chromium.

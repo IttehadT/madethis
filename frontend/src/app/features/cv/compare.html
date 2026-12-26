@@ -1,0 +1,49 @@
+<!--
+  Show the two private snapshots side by side or stacked on a phone.
+  Each choice is a pair of native buttons with its pressed state exposed.
+  When two writers changed the same group neither button starts selected.
+  A full reload explicitly discards the local edits.
+  Applying a merge sends a fresh revision through the ordinary save path.
+-->
+<h2>Review a newer draft</h2>
+<p>
+  Saving paused. Compare your changes with saved revision {{ latest().revision }}. Choose which
+  version to keep for each difference.
+</p>
+<div class="copies">
+  <div>
+    <h3>This tab</h3>
+    <app-cv-sheet [document]="local()" />
+  </div>
+  <div>
+    <h3>Saved draft</h3>
+    <app-cv-sheet [document]="latest().document" />
+  </div>
+</div>
+@for (row of differences(); track row.name) {
+  <div class="decision" role="group" [attr.aria-label]="row.name">
+    <strong>{{
+      row.name === 'fullName' ? 'Full name' : row.name === 'photoId' ? 'Photo' : row.name
+    }}</strong>
+    <button
+      type="button"
+      [attr.aria-pressed]="choice(row) === 'local'"
+      (click)="choose(row.name, 'local')"
+    >
+      This tab
+    </button>
+    <button
+      type="button"
+      [attr.aria-pressed]="choice(row) === 'saved'"
+      (click)="choose(row.name, 'saved')"
+    >
+      Saved
+    </button>
+  </div>
+}
+<div class="decision">
+  <button type="button" (click)="resolved.emit(latest().document)">
+    Discard local edits and reload
+  </button>
+  <button type="button" class="apply" [disabled]="!ready()" (click)="merge()">Apply merge</button>
+</div>

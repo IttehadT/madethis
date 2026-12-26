@@ -1,0 +1,46 @@
+/*
+ * Both snapshots use the same paper renderer as the editor.
+ * Each paper scrolls independently for large documents.
+ * A pressed control uses the primary surface and the native disabled state.
+ * Narrow viewports wrap actions and stack the two previews.
+ */
+.copies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: var(--xl);
+}
+.copies > div {
+  container-type: inline-size;
+  max-height: 48svh;
+  overflow: auto;
+  padding: var(--lg);
+  background: var(--web-tint);
+  color: var(--navy);
+  border-radius: var(--radius);
+}
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sm);
+  margin-top: var(--md);
+}
+strong {
+  text-transform: capitalize;
+  margin-right: auto;
+}
+button {
+  min-height: 42px;
+  padding: var(--sm) var(--lg);
+  border: var(--hairline);
+  border-radius: var(--round);
+}
+button[aria-pressed='true'],
+.apply {
+  background: var(--web-icon);
+  color: var(--white);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -131,4 +131,33 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await button('Edit').click();
   await expect(page.getByLabel('Headline')).toHaveValue('Interaction designer');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // Competing tabs use the same live session. Preserve a local edit while the other tab wins a write.
+  const other = await context.newPage();
+  await other.goto('/account/cv');
+  await other.getByLabel('Headline').fill('Research lead');
+  await other.getByLabel('Full name').fill('Samira A. Khan');
+  await other.getByRole('button', { name: 'Save draft' }).click();
+  await expect(other.getByRole('status')).toHaveText('Saved');
+  await page.getByLabel('Phone', { exact: true }).fill('+1 555 0111');
+  await page.bringToFront();
+  await page.getByLabel('Headline').fill('Senior designer');
+  // Let the normal debounce initiate the rejected write, even when scrolling a narrow screen.
+  await expect(page.getByRole('heading', { name: 'Review a newer draft' })).toBeVisible();
+  await expect(button('Apply merge')).toBeDisabled();
+  await page
+    .getByRole('group', { name: 'headline' })
+    .getByRole('button', { name: 'This tab' })
+    .click();
+  await button('Apply merge').click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await page.reload();
+  await expect(page.getByLabel('Full name')).toHaveValue('Samira A. Khan');
+  await expect(page.getByLabel('Headline')).toHaveValue('Senior designer');
+  await expect(page.getByLabel('Phone', { exact: true })).toHaveValue('+1 555 0111');
+  await other.bringToFront();
+  await other.getByLabel('Headline').fill('Discard me');
+  await other.getByRole('button', { name: 'Discard local edits and reload' }).click();
+  await expect(other.getByRole('textbox', { name: 'Headline' })).toHaveValue('Senior designer');
+  await other.close();
 });
