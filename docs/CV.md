@@ -67,3 +67,13 @@ In [PhotoStore](../backend/src/main/java/org/madethis/platform/cv/PhotoStore.jav
 **Review.** Why check pixels and bytes? A tiny file may expand dramatically. Why check the revision before removing an old file? Another tab may still own the winning edit. Why queue cleanup? The database and filesystem cannot commit together.
 
 **Evidence** — 17 backend tests passed, including quota, owner, export and removal cases. Lint, Angular build and the WebP browser lab passed. Three encrypted restores, missing-file rejection and the closed release rehearsal passed.
+
+## 3.8 Switch CV themes
+
+The [theme list](../frontend/src/app/features/cv/document.ts) uses `as const`. That tells TypeScript to keep four exact strings as valid choices. The [picker](../frontend/src/app/features/cv/editor.html) passes a choice into `layout`, which makes a copy of the settings with just that value changed. Autosave applies the same revision checks as editing a name.
+
+The [sheet](../frontend/src/app/features/cv/sheet.ts) sets its own data attribute. [Paper tokens](../frontend/src/styles/theme.scss) select ink, type and spacing independently of the site's light or dark preference. In Java, [CvDocument](../backend/src/main/java/org/madethis/platform/cv/CvDocument.java) validates IDs against the list that [McpTools](../backend/src/main/java/org/madethis/platform/mcp/McpTools.java) returns. The tool requires read permission and never loads a person's CV.
+
+**Review.** Why copy settings? An older request must keep its original values. Why attach a theme to each sheet? Two revisions can use different designs. Why test rendered colors? The browser applies inherited values before displaying text.
+
+**Evidence** — 22 backend tests, format, lint, build, the Edge CV lab and the authenticated Inspector lab passed. All four themes retained text, passed the 4.5 contrast check on the tested sample and fit desktop and phone previews.

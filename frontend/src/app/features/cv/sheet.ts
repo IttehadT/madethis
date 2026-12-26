@@ -10,7 +10,16 @@ import { Component, input } from '@angular/core';
 import { safeLink, titles } from './entries';
 import { CvDocument } from './document';
 
-@Component({ selector: 'app-cv-sheet', templateUrl: './sheet.html', styleUrl: './sheet.scss' })
+@Component({
+  selector: 'app-cv-sheet',
+  // Each sheet carries its own theme so a comparison can show two different revisions.
+  host: {
+    '[attr.data-theme]': 'document().settings.theme',
+    '[attr.data-paper]': 'document().settings.pageSize',
+  },
+  templateUrl: './sheet.html',
+  styleUrl: './sheet.scss',
+})
 export class CvSheet {
   readonly safeLink = safeLink;
   readonly titles = titles;

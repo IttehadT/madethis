@@ -158,6 +158,7 @@ test('authorize the Inspector, reserve a name, review DNS and disconnect', async
     'get_my_status',
     'get_my_cv',
     'update_my_cv',
+    'list_cv_themes',
     'claim_handle',
     'request_domain_change',
   ])
@@ -165,6 +166,9 @@ test('authorize the Inspector, reserve a name, review DNS and disconnect', async
   expect(tools).not.toMatch(/webmail|admin_|request_publish/);
   const call = (tool: string, ...args: string[]) =>
     inspect(token, 'tools/call', '--tool-name', tool, ...args);
+  // The same read grant can discover rendering choices before a website exists.
+  const themes = await call('list_cv_themes');
+  for (const id of ['classic', 'modern', 'editorial', 'compact']) expect(themes).toContain(id);
   expect(await call('get_my_status')).toContain('UNCLAIMED');
   expect(await call('claim_handle', '--tool-arg', 'handle=' + name)).toContain(name);
   expect(

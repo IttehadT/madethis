@@ -57,6 +57,7 @@ Open **Settings → Sessions and access → Connect an MCP client**. On the nati
 | Permission | Tool | Input and result |
 | --- | --- | --- |
 | `profile:read` or `handle:claim` | `check_handle` | `{"handle":"my-name"}` returns validity, availability and a normalized handle. |
+| `profile:read` | `list_cv_themes` | `{}` returns the four IDs and descriptions without reading any personal information. |
 | `profile:read` | `get_my_cv` | New approvals can read the full private draft including contact fields and the revision. |
 | `profile:write` | `update_my_cv` | Send the complete document with expectedRevision. Returns just the new revision. A conflict requires a separate read and review. |
 | `profile:read` | `get_my_status` | `{}` returns website status, name, publication, applied mode and DNS state. |

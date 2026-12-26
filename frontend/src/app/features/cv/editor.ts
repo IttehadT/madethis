@@ -14,7 +14,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AccountApi } from '../account/account-api';
 import { Entries } from './entries';
 import { merge } from 'rxjs';
-import { CvDocument, Draft, privatePhoto } from './document';
+import { CvDocument, Draft, privatePhoto, themes } from './document';
 import { Compare } from './compare';
 import { CvSheet } from './sheet';
 
@@ -36,6 +36,7 @@ export class Editor {
     'links' as const,
     ...(this.document()?.settings.order ?? []),
   ]);
+  readonly themes = themes;
   readonly preview = signal(false);
   readonly error = signal('');
   readonly busy = signal(false);
@@ -78,6 +79,12 @@ export class Editor {
       });
     this.destroy.onDestroy(() => clearTimeout(this.timer)); // Never submit after leaving the route.
     void this.load();
+  }
+
+  /** Save a visual choice as a normal draft edit. The spread retains other fields and their order. */
+  layout(choice: Partial<Pick<CvDocument['settings'], 'theme' | 'pageSize'>>): void {
+    const cv = this.document(); // Only a loaded document can be edited.
+    if (cv) this.edit({ ...cv, settings: { ...cv.settings, ...choice } });
   }
 
   /** Stage a processed photo. Only a successful revision-checked save replaces the previous one. */

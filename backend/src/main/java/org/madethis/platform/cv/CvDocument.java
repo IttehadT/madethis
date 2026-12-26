@@ -119,12 +119,22 @@ public record CvDocument(int schemaVersion, Personal personal, List<Education> e
         }
     }
 
+    /** One ordered catalogue for validation and for clients discovering the allowed choices. */
+    public record Theme(String id, String description) {}
+    public static final List<Theme> THEMES = List.of(
+            new Theme("classic","Black ink and ruled headings in a single column."),
+            new Theme("modern","Teal accents with clean sans-serif headings."),
+            new Theme("editorial","Large serif headings on warm white paper."),
+            new Theme("compact","Tighter spacing for longer single-column CVs."));
+
     /** Section order must contain every supported section once. Sharing starts empty. */
     public record Settings(String theme, String pageSize, List<String> order, List<String> publicFields, boolean indexable) {
         public Settings {
             if (theme == null) theme = "classic";
             if (pageSize == null) pageSize = "A4";
-            require(Set.of("classic","modern","editorial","compact").contains(theme));
+            // A record constructor may replace a missing value, so capture the final choice for the lambda.
+            String selected = theme;
+            require(THEMES.stream().anyMatch(choice -> choice.id().equals(selected)));
             require(Set.of("A4","Letter").contains(pageSize));
             order = order == null ? SECTIONS : bounded(order,SECTIONS.size());
             require(order.containsAll(SECTIONS)); // Combined with the size limit, duplicates are impossible.

@@ -233,3 +233,27 @@ legend {
 details > button {
   color: var(--blue);
 }
+// A single compact row lets a phone show the selected theme next to its preview.
+.themes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  padding: var(--xs);
+  border-radius: var(--tile-radius);
+  margin-bottom: var(--lg);
+}
+.themes button {
+  text-transform: capitalize;
+  font-size: clamp(0.75rem, 3.1cqi, 0.9rem);
+  padding: var(--xs) 0;
+  border: none;
+}
+.themes button:hover:not([aria-pressed='true']) {
+  color: var(--blue);
+}
+@media (max-width: 355px) {
+  .themes {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -7,16 +7,16 @@
  */
 :host {
   display: block;
-  background: var(--white);
-  color: var(--navy);
+  background: var(--paper);
+  color: var(--paper-text);
   padding: 8%;
-  font: 400 clamp(0.76rem, 2.5cqi, 1rem)/1.48 var(--font);
+  font: 400 clamp(0.76rem, 2.5cqi, 1rem)/var(--paper-leading) var(--paper-font);
   overflow-wrap: anywhere;
   box-shadow: var(--sheet-shadow);
   min-height: 141.42cqi;
 }
 h2 {
-  font-size: 2.15em;
+  font-size: var(--paper-name);
   line-height: 1.12;
   letter-spacing: -0.04em;
 }
@@ -48,7 +48,7 @@ p {
 h3 {
   font-size: 1.08em;
   letter-spacing: 0.04em;
-  margin: 1.3em 0 0.5em;
+  margin: var(--paper-section) 0 0.5em;
   text-transform: uppercase;
   border-bottom: 1px solid currentColor;
 }
@@ -57,7 +57,7 @@ h4 {
   margin: 0;
 }
 article {
-  margin-top: 0.65em;
+  margin-top: var(--paper-entry);
 }
 article p,
 ul {
@@ -80,4 +80,30 @@ img {
   object-fit: cover;
   border-radius: 50%;
   margin-left: 1em;
+}
+// The accent is also used by underlined links, preserving a non-color cue.
+h2,
+h3 {
+  font-family: var(--paper-heading);
+}
+h2,
+h3,
+a {
+  color: var(--paper-accent);
+}
+:host([data-theme='modern']) h3 {
+  border: none;
+  border-inline-start: 0.2em solid;
+  padding-inline-start: 0.5em;
+  text-transform: none;
+  letter-spacing: normal;
+}
+:host([data-theme='editorial']) h3 {
+  text-transform: none;
+  font-size: 1.35em;
+  letter-spacing: normal;
+  font-style: italic;
+}
+:host([data-theme='compact']) header {
+  padding-bottom: var(--paper-entry);
 }

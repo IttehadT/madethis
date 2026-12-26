@@ -113,3 +113,33 @@
     --speed: 0s; // Make changes immediate.
   }
 }
+// Paper has its own palette, even when the account interface follows a dark OS.
+[data-theme] {
+  color-scheme: light;
+  --paper: var(--white);
+  --paper-text: #191d22;
+  --paper-accent: var(--paper-text);
+  --paper-font: Arial, Helvetica, sans-serif;
+  --paper-heading: var(--paper-font);
+  --paper-leading: 1.48;
+  --paper-section: 1.3em;
+  --paper-entry: 0.65em;
+  --paper-name: 2.15em;
+}
+[data-theme='modern'] {
+  --paper-accent: #00625f;
+  --paper-font: var(--font);
+}
+[data-theme='editorial'] {
+  --paper: #fffbf3;
+  --paper-text: #2b231c;
+  --paper-heading: Georgia, 'Times New Roman', serif;
+  --paper-name: 2.65em;
+}
+[data-theme='compact'] {
+  --paper-text: #101418;
+  --paper-leading: 1.28;
+  --paper-section: 0.85em;
+  --paper-entry: 0.38em;
+  --paper-name: 1.85em;
+}

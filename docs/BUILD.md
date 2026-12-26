@@ -1648,3 +1648,37 @@ git diff --cached --check
 git commit -m "feat: keep processed CV photos private through upload, account erasure and recovery"
 git status --short --branch
 ```
+
+### Checkpoint 3.8
+
+[Lesson](CV.md#38-switch-cv-themes)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,McpTest" verify
+Set-Location ..
+# Restart the Spring preview, then use the local client from section 13.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv e2e/cv.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+$env:CV_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:CV_LAB }
+Set-Location ..
+Set-Location frontend
+npm.cmd run format:check
+npm.cmd run lint
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+$env:MCP_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:MCP_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src frontend/src frontend/e2e/cv.lab.ts frontend/e2e/mcp.lab.ts
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: render four CV themes and share supported choices with MCP clients"
+git status --short --branch
+```

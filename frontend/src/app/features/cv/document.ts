@@ -10,7 +10,9 @@
 /** These keys are also the only names allowed in the section order. */
 export const sections = ['experience', 'education', 'projects', 'skills', 'additional'] as const;
 export type Section = (typeof sections)[number]; // Indexed access forms a union of the five string literals.
-export type Theme = 'classic' | 'modern' | 'editorial' | 'compact';
+/** A literal tuple drives both the picker and TypeScript's set of allowed strings. */
+export const themes = ['classic', 'modern', 'editorial', 'compact'] as const;
+export type Theme = (typeof themes)[number];
 
 /** A start or end month uses YYYY-MM. An empty end may mean an ongoing role. */
 interface Period {

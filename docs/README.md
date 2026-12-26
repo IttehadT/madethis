@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 3 private CV editor.** Next is 3.8. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
+**Phase 3 private CV editor.** Next is 3.9. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
 
 ## Where to look
 
@@ -102,6 +102,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 3.5 | [Save without losing edits](CV.md#35-save-without-losing-edits). Lint, build and Edge passed. A delayed response left a second edit intact. The next save used revision +1. Offline editing, a close warning and recovery by retry passed. | Next is 3.6. |
 | 2026-12-26 | 3.6 | [Compare two revisions](CV.md#36-compare-two-revisions). 19 backend tests passed, including a stale browser write after MCP. Angular lint, build and a two-tab Edge exercise verified review, explicit merge, retained independent changes and discard. | Next is 3.7. |
 | 2026-12-26 | 3.7 | [Protect private photos](CV.md#37-protect-private-photos). 17 backend tests passed, including quota, owner, export and removal cases. Lint, Angular build and the WebP browser lab passed. Three encrypted restores, missing-file rejection and the closed release rehearsal passed. | Next is 3.8. |
+| 2026-12-26 | 3.8 | [Switch CV themes](CV.md#38-switch-cv-themes). 22 backend tests, format, lint, build, the Edge CV lab and the authenticated Inspector lab passed. All four themes retained text, passed the 4.5 contrast check on the tested sample and fit desktop and phone previews. | Next is 3.9. |
 
 ## Open issues and decisions
 

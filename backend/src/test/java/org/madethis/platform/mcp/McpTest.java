@@ -247,7 +247,7 @@ class McpTest extends PostgresIntegrationTest {
     void readToolsRevealOnlyWebsiteFields() throws Exception {
         String bearer=tokens(code(browser(),"profile:read"),false).get("access_token").asString();
         var tools=rpc(bearer,"tools/list",Map.of()).path("tools").toString();
-        assertThat(tools).contains("get_my_status","check_handle","get_my_cv","update_my_cv").doesNotContain("request_publish","webmail","admin_");
+        assertThat(tools).contains("get_my_status","check_handle","get_my_cv","update_my_cv","list_cv_themes").doesNotContain("request_publish","webmail","admin_");
         var status=call(bearer,"get_my_status",Map.of()).path("structuredContent");
         assertThat(status.propertyNames()).containsExactlyInAnyOrder("status","handle","mode","dns","published");
         assertThat(status.path("status").asString()).isEqualTo("UNCLAIMED");
@@ -270,6 +270,11 @@ class McpTest extends PostgresIntegrationTest {
                 "personal",Map.of("headline","Synthetic CV")));
         assertThat(call(read,"update_my_cv",input).toString()).contains("INSUFFICIENT_SCOPE");
         var write=connect(user,"profile:write");
+        // Discovery returns only the four stable choices. A write-only client cannot use read tools.
+        var choices=call(read,"list_cv_themes",Map.of()).path("structuredContent").path("themes");
+        assertThat(choices.size()).isEqualTo(4);
+        assertThat(choices.toString()).contains("classic","modern","editorial","compact","description");
+        assertThat(call(write,"list_cv_themes",Map.of()).toString()).contains("INSUFFICIENT_SCOPE");
         assertThat(call(write,"get_my_cv",Map.of()).toString()).contains("INSUFFICIENT_SCOPE");
         assertThat(call(write,"update_my_cv",input).path("structuredContent").path("revision").asInt()).isOne();
         assertThat(call(write,"update_my_cv",input).toString()).contains("VERSION_CONFLICT","latestRevision");

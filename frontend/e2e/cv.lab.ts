@@ -95,11 +95,43 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await button('Remove').first().click();
   await expect(sheet.locator('h4').first()).toHaveText('Course planner');
   await open('Projects');
-  await button('Save draft').click();
+  // A layout choice must retain every entered character, contact, link and ordering decision.
+  const content = await sheet.textContent();
+  const picker = page.getByRole('group', { name: 'CV theme' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  for (const choice of ['modern', 'compact', 'classic', 'editorial']) {
+    const option = picker.getByRole('button', { name: choice });
+    await option.press('Enter');
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await expect(sheet).toHaveAttribute('data-theme', choice);
+    expect(await sheet.textContent()).toBe(content);
+    // Convert the browser's rendered sRGB colors to relative luminance. Check the least readable pair.
+    const contrast = await sheet.evaluate((paper) => {
+      function luminance(rgb: string): number {
+        const [r, g, b] = Array.from(rgb.matchAll(/\d+/g), ([value]) => {
+          const v = Number(value) / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      const white = luminance(getComputedStyle(paper).backgroundColor);
+      return Math.min(
+        ...[paper, ...paper.querySelectorAll('h2,h3,a,p')].map(
+          (element) => (white + 0.05) / (luminance(getComputedStyle(element).color) + 0.05),
+        ),
+      );
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.getByRole('status')).toHaveText('Saved');
   await page.screenshot({ path: '../.local/cv-desktop.png' });
   await page.reload();
   await expect(page.getByLabel('Full name')).toHaveValue('Samira Khan');
+  await expect(sheet).toHaveAttribute('data-theme', 'editorial');
   await expect(sheet).toContainText('Course planner');
   await expect(sheet.locator('img')).toHaveJSProperty('naturalWidth', 120);
   await expect(sheet).toContainText('Led user research.');
@@ -143,6 +175,13 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await button('Preview').click();
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText('Interaction designer');
+  // Exercise the picker at phone width, where the form is hidden for the preview.
+  for (const choice of ['compact', 'classic', 'editorial', 'modern']) {
+    await picker.getByRole('button', { name: choice }).click();
+    await expect(sheet).toHaveAttribute('data-theme', choice);
+    expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
+  await expect(page.getByRole('status')).toHaveText('Saved');
   await page.screenshot({ path: '../.local/cv-mobile.png' });
   await button('Edit').click();
   await expect(page.getByLabel('Headline')).toHaveValue('Interaction designer');

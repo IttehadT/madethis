@@ -64,6 +64,18 @@
           >
           <span>{{ cv.settings.pageSize }}</span>
         </div>
+        <!-- All four choices use the same paper and document, including on mobile Preview. -->
+        <div class="themes" role="group" aria-label="CV theme">
+          @for (theme of themes; track theme) {
+            <button
+              type="button"
+              [attr.aria-pressed]="cv.settings.theme === theme"
+              (click)="layout({ theme })"
+            >
+              {{ theme }}
+            </button>
+          }
+        </div>
         <app-cv-sheet [photo]="privatePhoto(cv)" [document]="cv" />
       </div>
       <div class="controls">
