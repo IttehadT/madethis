@@ -7,7 +7,7 @@
  * The simulator reports provider acceptance without claiming a public DNS change.
  * Cancel timers when navigation or release removes the panel.
  */
-import { Component, DestroyRef, inject, signal } from '@angular/core'; // Reactive view state and cleanup.
+import { Component, DestroyRef, inject, input, signal } from '@angular/core'; // Reactive view state and cleanup.
 import { HttpErrorResponse } from '@angular/common/http'; // Distinguish capacity and validation problems.
 import { FormsModule } from '@angular/forms'; // Bind the small target form to local fields.
 import { AccountApi } from './account-api'; // Same-origin client with CSRF protection.
@@ -46,6 +46,7 @@ interface Preview {
   styleUrls: ['./settings.scss', './domain-settings.scss'],
 })
 export class DomainSettings {
+  readonly published = input(false); // Initial state comes from the authenticated website dashboard.
   private readonly api = inject(AccountApi);
   private readonly life = inject(DestroyRef); // A late response must not restart a destroyed timer.
   private timer?: ReturnType<typeof setTimeout>;

@@ -50,6 +50,7 @@ class PrivacyStore {
         db.update("INSERT INTO platform.deletions(owner_id) VALUES (?)",owner); // Same commit as revocation.
         // update: Erase CV access even when DNS or mail withdrawal keeps an account shell.
         db.update("DELETE FROM platform.cvs WHERE user_id=?",owner);
+        db.update("DELETE FROM platform.publications WHERE user_id=?",owner); // Release the public reference first.
         db.update("DELETE FROM platform.media WHERE user_id=?",owner); // A trigger queues private file deletion.
         db.update("DELETE FROM platform.access_grants WHERE user_id=?",owner); // Includes OAuth and pending changes.
         db.update("DELETE FROM platform.auth_tokens WHERE user_id=?",owner); // Invalidate old recovery links.

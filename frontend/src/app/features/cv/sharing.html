@@ -6,13 +6,35 @@
   Review and consent disappear whenever the parent supplies a changed document.
   Keep messages near these controls for keyboard and screen-reader access.
 -->
-<details #panel (toggle)="opened.set(panel.open)">
+<details #panel (toggle)="toggle(panel.open)">
   <summary>Public preview and privacy</summary>
   @if (opened()) {
     <p>
       Select the details visitors may see. These choices save privately. Open the preview to check
       them.
     </p>
+    @if (site(); as current) {
+      <strong>{{ current.handle }} · {{ current.published ? 'Published' : 'Unpublished' }}</strong>
+      @if (current.published) {
+        <label
+          ><input
+            type="checkbox"
+            #remove
+            [checked]="withdrawing()"
+            (change)="withdrawing.set(remove.checked)"
+          />
+          Remove the public copy</label
+        >
+        <button type="button" [disabled]="!withdrawing() || busy()" (click)="decide(false)">
+          Unpublish
+        </button>
+      }
+    } @else if (!busy()) {
+      <p>
+        Claim a website and use hosted mode in <a href="/account/settings">account settings</a> to
+        publish.
+      </p>
+    }
     <fieldset [disabled]="busy()">
       <legend>Include on my website</legend>
       @for (field of fields; track field[0]) {
@@ -66,6 +88,11 @@
           />
           I approve this exact public preview.</label
         >
+        @if (v.target; as target) {
+          <button type="button" [disabled]="!confirmed() || busy()" (click)="decide(true)">
+            {{ target.published ? 'Replace public CV' : 'Publish CV' }}
+          </button>
+        }
       } @else {
         <p>Select and fill in your full name and a summary or at least one section.</p>
       }

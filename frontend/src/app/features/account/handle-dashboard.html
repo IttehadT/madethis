@@ -39,7 +39,7 @@
       }
       @if (current.status === 'ACTIVE') {
         <!-- update: This panel owns live routing status and keeps pending choices separate. -->
-        <app-domain-settings />
+        <app-domain-settings [published]="site.published" />
         <app-webmail [recent]="recent()" />
       }
       @if (current.status === 'ACTIVE' || (current.status === 'CLEANUP' && cleanupFailed())) {

@@ -563,7 +563,7 @@ If another owner wins the race, return 409 with a safe problem body. The respons
 }
 ```
 
-Return 200 with the normalized document and revision 1. Flush any pending edit before publication. On `POST /api/v1/me/cv/publish`, send `{"expectedRevision":1}` after the user confirms the visible fields. Only display name and the project are visible for this example. If another tab already saved revision 2, respond with 409, `VERSION_CONFLICT` and the latest revision. Keep the local edits available for review. Use the same revision check for MCP. An unpublish must succeed without requiring a fresh draft.
+Return 200 with the normalized document and revision 1. Flush any pending edit before publication. On `POST /api/v1/me/cv/publish`, send `{"expectedRevision":1,"key":"<review key>","confirmed":true}` after the user confirms the visible fields. Get the current website key from the private `GET /api/v1/me/cv/preview` response. The key rotates with each publication decision. For withdrawal use the same confirmation with a null revision. Only display name and the project are visible for this example. If another tab already saved revision 2, respond with 409, `VERSION_CONFLICT` and the latest revision. Keep the local edits available for review. Use the same revision check for MCP. An unpublish must succeed without requiring a fresh draft.
 
 **Queue a message.** First post the inner draft to `/api/v1/me/mail/preview`. Check the returned sender, recipient and revision, review the text and confirm expected personal correspondence. Send `POST /api/v1/me/mail/send` with a fresh `Idempotency-Key` header for each deliberate send.
 

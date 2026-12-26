@@ -19,7 +19,11 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 @RequestMapping("/api/v1/me")
 class CvController {
     private final CvService service;
-    CvController(CvService service) { this.service = service; }
+    private final PublicationService publishing;
+    CvController(CvService service,PublicationService publishing) {
+        this.service = service;
+        this.publishing = publishing;
+    }
 
     @GetMapping("/cv")
     CvService.Draft get(@AuthenticationPrincipal Member member) {
@@ -28,13 +32,20 @@ class CvController {
 
     /** Only the signed-in owner can see the proposed projection before approval. */
     @GetMapping("/cv/preview")
-    Preview preview(@AuthenticationPrincipal Member member) {
-        var draft = service.read(member.owner()); // Never accept an owner or arbitrary CV in the query.
-        var selected = PublicCv.select(draft.document());
-        return new Preview(draft.revision(),selected.document(),selected.photo(),selected.ready());
+    PublicationService.Preview preview(@AuthenticationPrincipal Member member) {
+        return publishing.review(member);
     }
 
-    record Preview(long revision,CvDocument document,UUID photo,boolean ready) {}
+    // Separate paths make a withdrawal unambiguous even if the request body is malformed.
+    @PostMapping(value="/cv/publish",consumes="application/json")
+    PublicationService.Target publish(@AuthenticationPrincipal Member member,@RequestBody PublicationService.Decision decision) {
+        return publishing.decide(member,decision,true);
+    }
+
+    @PostMapping(value="/cv/unpublish",consumes="application/json")
+    PublicationService.Target withdraw(@AuthenticationPrincipal Member member,@RequestBody PublicationService.Decision decision) {
+        return publishing.decide(member,decision,false);
+    }
 
     @PutMapping(value="/cv",consumes="application/json")
     CvService.Draft put(@AuthenticationPrincipal Member member, @RequestBody byte[] input) {
@@ -67,7 +78,7 @@ class CvController {
     ResponseEntity<Error> failure(Exception failure) {
         var problem = failure instanceof CvService.Problem p ? p : new CvService.Problem("INVALID_CV",null);
         int status = switch (problem.getMessage()) {
-            case "VERSION_CONFLICT","PHOTO_UNAVAILABLE" -> 409;
+            case "SITE_CHANGED","VERSION_CONFLICT","PHOTO_UNAVAILABLE" -> 409;
             case "PHOTO_NOT_FOUND" -> 404;
             case "PHOTO_BUSY","PHOTO_LIMIT" -> 429;
             case "PHOTO_STORAGE" -> 503;

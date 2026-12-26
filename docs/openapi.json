@@ -6,6 +6,122 @@
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/cv/unpublish": {
+      "post": {
+        "summary": "Withdraw the reviewed public copy",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdraw the reviewed public copy"
+          },
+          "403": {
+            "description": "Session or proof missing"
+          },
+          "409": {
+            "description": "Draft or website was changed"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedRevision": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "confirmed": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "key",
+                  "expectedRevision",
+                  "confirmed"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/cv/publish": {
+      "post": {
+        "summary": "Publish the approved saved revision",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Publish the approved saved revision"
+          },
+          "403": {
+            "description": "Session or proof missing"
+          },
+          "409": {
+            "description": "Draft or website was changed"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "confirmed": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "key",
+                  "expectedRevision",
+                  "confirmed"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/cv/preview": {
       "get": {
         "summary": "Review the filtered saved CV privately",

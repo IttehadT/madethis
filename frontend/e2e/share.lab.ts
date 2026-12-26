@@ -60,4 +60,11 @@ test('review only approved saved fields before sharing a CV', async ({
   await expect(proof).toHaveCount(0);
   await button('Review public CV').click();
   await expect(check('I approve this exact public preview.')).not.toBeChecked();
+  await expect(button('Publish CV')).toBeDisabled();
+  await check('I approve this exact public preview.').check();
+  await button('Publish CV').click();
+  await expect(sharing).toContainText('Website published.');
+  await check('Remove the public copy').check();
+  await button('Unpublish').click();
+  await expect(sharing).toContainText('Website unpublished.');
 });

@@ -22,7 +22,7 @@
     <div aria-live="polite">
       @switch (info.state) {
         @case ('HOSTED') {
-          <p>Hosted · Unpublished. Visitors cannot see your personal details.</p>
+          <p>Hosted · {{ published() ? 'Published' : 'Unpublished' }}</p>
         }
         @case ('PENDING') {
           <p>Change pending · {{ info.attempts }} of 5 attempts used.</p>

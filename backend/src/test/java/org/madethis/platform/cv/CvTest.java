@@ -50,6 +50,38 @@ class CvTest extends PostgresIntegrationTest {
                 .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader());
     }
 
+    @Autowired PublicationService publications;
+
+    // Only a verified owner with a hosted website can approve the current revision.
+    @Test void publishingFreezesARevisionAndWithdrawsOnExternalSwitch() {
+        var actor=member();
+        UUID owner=actor.owner();
+        db.update("INSERT INTO platform.handles(handle,user_id) VALUES ('public-example',?)",owner);
+        var key=publications.review(actor).target().key();
+        var approve=new PublicationService.Decision(key,1L,true);
+        service.save(owner,payload(0,"""
+            ,"personal":{"fullName":"Alex","summary":"First","email":"secret@example.test"},
+             "settings":{"publicFields":["personal.fullName","personal.summary"]}
+            """));
+        assertThatThrownBy(()->publications.decide(actor,new PublicationService.Decision(key,0L,true),true))
+                .hasMessage("VERSION_CONFLICT");
+        assertThatThrownBy(()->publications.decide(actor,new PublicationService.Decision(key,1L,false),true))
+                .hasMessage("CONFIRMATION_REQUIRED");
+        assertThat(publications.decide(actor,approve,true).published()).isTrue();
+        assertThatThrownBy(()->publications.decide(actor,approve,true)).hasMessage("SITE_CHANGED");
+        service.save(owner,payload(1,"")); // A subsequent blank draft must leave the published copy intact.
+        assertThat(db.queryForObject("SELECT snapshot::text FROM platform.publications WHERE user_id=?",String.class,owner))
+                .contains("First").doesNotContain("secret@example.test");
+        db.update("UPDATE platform.handles SET desired_mode='EXTERNAL' WHERE user_id=?",owner);
+        assertThat(publications.review(actor).target()).isNull();
+        assertThatThrownBy(()->publications.decide(actor,approve,true)).hasMessage("SITE_CHANGED");
+        db.update("UPDATE platform.handles SET desired_mode='HOSTED' WHERE user_id=?",owner);
+        var current=publications.review(actor).target();
+        assertThat(current.published()).isFalse();
+        assertThatThrownBy(()->publications.decide(actor,new PublicationService.Decision(current.key(),2L,true),true))
+                .hasMessage("INCOMPLETE_CV");
+    }
+
     @Test void previewIncludesOnlyExplicitChoices() throws Exception {
         var owner=member();
         var fields="""

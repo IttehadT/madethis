@@ -84,12 +84,12 @@ public class ClaimService {
         if (!names.insert(owner, key)) { // A prior search may already be stale.
             throw new Rejected(names.current(owner).handle() != null ? "ALREADY_CLAIMED" : "HANDLE_TAKEN");
         }
-        return website(key, "HOSTED", "HOSTED"); // The new address has no published snapshot.
+        return website(key, "HOSTED", "HOSTED", false); // The new address has no published snapshot.
     }
 
-    private Website website(String key, String desired, String applied) {
+    private Website website(String key, String desired, String applied, boolean published) {
         String url = "https://" + key + "." + site.baseDomain(); // Never accept a URL from a form.
-        return new Website(key, url, desired, applied, false); // Publication requires the later snapshot workflow.
+        return new Website(key, url, desired, applied, published); // The publication row is authoritative.
     }
 
     /** A signed-in member always gets a dashboard. A null website means no current claim. */
@@ -98,7 +98,7 @@ public class ClaimService {
     /** Only the authenticated owner can see their own mode and publication state. */
     public Dashboard dashboard(UUID owner) {
         var row = names.current(owner); // Read the handle and cooldown in the same snapshot.
-        Website site = row.handle() == null ? null : website(row.handle(), row.desiredMode(), row.appliedMode());
+        Website site = row.handle() == null ? null : website(row.handle(), row.desiredMode(), row.appliedMode(), row.published());
         return new Dashboard(site, row.status(), row.claimAfter()); // Never expose a previous owner's name.
     }
 

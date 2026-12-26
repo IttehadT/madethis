@@ -83,7 +83,7 @@ public class CvService {
         if (next != null && !photos.owns(owner,next)) throw new Problem("INVALID_CV",null);
         if (!store.save(owner,current,json)) throw new Problem("SAVE_LIMIT",null);
         // This happens after the revision check so a stale tab can never delete the winner's photo.
-        if(old != null && !old.equals(next)) photos.discard(owner,old);
+        if(old != null && !old.equals(next) && !photos.published(old)) photos.discard(owner,old);
         return new Draft(current + 1,change.document());
     }
 }

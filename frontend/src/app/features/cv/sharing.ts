@@ -12,8 +12,16 @@ import { AccountApi } from '../account/account-api';
 import { CvDocument, Draft } from './document';
 import { CvSheet } from './sheet';
 
+/** A server-issued key changes whenever the current approval becomes stale. */
+interface Target {
+  key: string;
+  handle: string;
+  published: boolean;
+}
+
 /** The photo key is available to this authenticated view only. */
 interface Review extends Draft {
+  target: Target | null;
   photo: string | null;
   ready: boolean;
 }
@@ -46,6 +54,8 @@ export class Sharing {
     ['additional', 'Additional'],
   ] as const;
   readonly opened = signal(false); // Closed panels should not duplicate the editor's form labels.
+  readonly site = signal<Target | null>(null);
+  readonly withdrawing = signal(false);
   readonly message = signal('');
   readonly busy = signal(false);
   readonly confirmed = signal(false);
@@ -59,6 +69,59 @@ export class Sharing {
       ? result.preview
       : null;
   });
+
+  /** Load the live website separately so withdrawal still works with unfinished edits. */
+  async toggle(open: boolean): Promise<void> {
+    this.opened.set(open);
+    this.reviewed.set(null);
+    this.confirmed.set(false);
+    this.withdrawing.set(false);
+    if (!open || this.busy()) return;
+    this.busy.set(true);
+    try {
+      this.site.set((await this.api.get<Review>('cv/preview')).target);
+    } catch (error) {
+      this.message.set(this.api.explain(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Send the observed version and decision only. Spring reconstructs the public document. */
+  async decide(publish: boolean): Promise<void> {
+    const review = this.view();
+    const target = publish ? review?.target : this.site();
+    if (
+      !target ||
+      this.busy() ||
+      (publish ? !this.confirmed() || !review?.ready : !this.withdrawing())
+    )
+      return;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      const site = await this.api.post<Target>(publish ? 'cv/publish' : 'cv/unpublish', {
+        key: target.key,
+        expectedRevision: publish ? review?.revision : null,
+        confirmed: true,
+      });
+      this.site.set(site);
+      this.message.set(
+        site.published
+          ? 'Website published. Future edits stay private until you replace this copy.'
+          : 'Website unpublished. Your private draft is unchanged.',
+      );
+    } catch (error) {
+      this.message.set(
+        this.api.explain(error) + ' Review the current website before trying again.',
+      );
+    } finally {
+      this.reviewed.set(null);
+      this.confirmed.set(false);
+      this.withdrawing.set(false);
+      this.busy.set(false);
+    }
+  }
 
   /** Toggle one setting without touching the rest of the form. */
   choose(field: string, checked: boolean): void {
@@ -87,6 +150,7 @@ export class Sharing {
         this.message.set('The draft changed. Review the latest saved version first.');
         return;
       }
+      this.site.set(preview.target);
       this.reviewed.set({ source, preview });
     } catch (error) {
       this.message.set(this.api.explain(error));

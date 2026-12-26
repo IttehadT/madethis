@@ -1884,3 +1884,30 @@ git diff --cached --check
 git commit -m "feat: preview explicitly selected saved CV fields before consent"
 git status --short --branch
 ```
+
+### Checkpoint 4.2
+
+[Publish a saved revision](PUBLISHING.md#42-publish-a-saved-revision)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,FoundationTest,ClaimTest,DnsFlowTest" verify
+Set-Location ..
+# Restart Spring from section 3 in its own terminal before using the lab.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv playwright.config.ts e2e/share.lab.ts src/app/features/account/domain-settings.ts src/app/features/account/domain-settings.html src/app/features/account/handle-dashboard.html
+npm.cmd run lint
+npm.cmd run build
+$env:SHARE_LAB="true"
+try { npm.cmd run e2e } finally { Remove-Item Env:SHARE_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src frontend/src frontend/e2e/share.lab.ts infra
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: publish an approved revision and withdraw it on website changes"
+git status --short --branch
+```

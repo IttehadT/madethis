@@ -90,12 +90,18 @@ class PhotoStore {
         return db.queryForList("SELECT id FROM platform.media WHERE user_id=? ORDER BY id LIMIT 10",UUID.class,owner);
     }
 
+    boolean published(UUID id) {
+        return Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM platform.publications WHERE photo_id=?)",
+                Boolean.class,id));
+    }
+
     void discard(UUID owner, UUID id) {
-        // Requests cannot delete an active draft reference. Phase 4 adds the snapshot reference here.
+        // Both editable and published references pin a file until it is safe to remove.
         int removed=db.update("""
                 DELETE FROM platform.media m WHERE m.user_id=? AND m.id=?
                   AND NOT EXISTS (SELECT 1 FROM platform.cvs c WHERE c.user_id=m.user_id
                     AND c.draft#>>'{personal,photoId}'=m.id::text)
+                  AND NOT EXISTS (SELECT 1 FROM platform.publications p WHERE p.photo_id=m.id)
                 """,owner,id);
         if(removed==0) throw new CvService.Problem("PHOTO_UNAVAILABLE",null);
     }
@@ -106,11 +112,13 @@ class PhotoStore {
                 SELECT m.id FROM platform.media m JOIN platform.users u ON u.id=m.user_id
                 WHERE m.created_at < now()-interval '24 hours' AND NOT EXISTS(
                   SELECT 1 FROM platform.cvs c WHERE c.user_id=m.user_id AND c.draft#>>'{personal,photoId}'=m.id::text)
+                  AND NOT EXISTS (SELECT 1 FROM platform.publications p WHERE p.photo_id=m.id)
                 ORDER BY m.created_at LIMIT 50 FOR UPDATE OF u SKIP LOCKED
                 """,UUID.class);
         for (UUID id:expired) db.update("""
                 DELETE FROM platform.media m WHERE m.id=? AND NOT EXISTS (
                   SELECT 1 FROM platform.cvs c WHERE c.user_id=m.user_id AND c.draft#>>'{personal,photoId}'=m.id::text)
+                  AND NOT EXISTS (SELECT 1 FROM platform.publications p WHERE p.photo_id=m.id)
                 """,id);
         for (UUID id:db.queryForList("SELECT id FROM platform.media_removals LIMIT 100 FOR UPDATE SKIP LOCKED",UUID.class)) {
             if(removeFile(id))db.update("DELETE FROM platform.media_removals WHERE id=?",id);

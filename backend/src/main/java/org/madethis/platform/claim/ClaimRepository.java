@@ -59,14 +59,15 @@ public class ClaimRepository {
     }
 
     /** update: One statement keeps the claim and account deadline in the same snapshot. */
-    record Current(String handle, String desiredMode, String appliedMode, String status, OffsetDateTime claimAfter) {}
+    record Current(String handle, String desiredMode, String appliedMode, String status, OffsetDateTime claimAfter, boolean published) {}
 
     Current current(UUID owner) {
         // A LEFT JOIN still returns the active account when there is no longer a handle row attached.
         // CASE hides expired deadlines. The client does not decide when the restriction ends.
         return db.sql("""
                 SELECT h.handle,h.desired_mode,h.applied_mode,coalesce(h.status,'UNCLAIMED') AS status,
-                    CASE WHEN u.claim_after>statement_timestamp() THEN u.claim_after END AS claim_after
+                    CASE WHEN u.claim_after>statement_timestamp() THEN u.claim_after END AS claim_after,
+                    EXISTS(SELECT 1 FROM platform.publications p WHERE p.handle_id=h.id) AS published
                 FROM platform.users u LEFT JOIN platform.handles h ON h.user_id=u.id
                 WHERE u.id=:owner AND u.status='ACTIVE'
                 """).param("owner", owner).query(Current.class).optional()
