@@ -82,6 +82,34 @@ class CvTest extends PostgresIntegrationTest {
                 .hasMessage("INCOMPLETE_CV");
     }
 
+    @Test void hostedReadsUseOnlyCurrentConsentAndPinnedPhoto() throws Exception {
+        var actor=member();
+        UUID owner=actor.owner();
+        String hostName="artist.profiles.test:8080",internal="/internal/public-cv";
+        db.update("INSERT INTO platform.handles(handle,user_id) VALUES ('artist',?)",owner);
+        var photo=service.upload(owner,png(20),"image/png");
+        service.save(owner,payload(0,"""
+            ,"personal":{"fullName":"Alex","summary":"Public project","location":"Hidden","photoId":"%s"},
+             "settings":{"publicFields":["personal.fullName","personal.summary","personal.photoId"]}
+            """.formatted(photo)));
+        var key=publications.review(actor).target().key();
+        var live=publications.decide(actor,new PublicationService.Decision(key,1L,true),true);
+        var body=mvc.perform(get(internal).header("Host",hostName)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("Public project").doesNotContain("Hidden",owner.toString(),photo.toString());
+        var asset=publications.page("artist").photo();
+        service.save(owner,payload(1,"")); // Changing the draft cannot remove a published photo.
+        assertThatThrownBy(()->service.discard(owner,photo)).hasMessage("PHOTO_UNAVAILABLE");
+        mvc.perform(get(asset).header("Host",hostName)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get(asset).header("Host","another.profiles.test:8080")).andExpect(status().isNotFound());
+        mvc.perform(get(internal).header("Host",host)).andExpect(status().isForbidden());
+        mvc.perform(get(internal).header("Host",hostName).header("Forwarded","host=bad")).andExpect(status().isForbidden());
+        publications.decide(actor,new PublicationService.Decision(live.key(),null,true),false);
+        mvc.perform(get(asset).header("Host",hostName)).andExpect(status().isNotFound());
+        assertThat(publications.page("artist").document()).isNull();
+    }
+
     @Test void previewIncludesOnlyExplicitChoices() throws Exception {
         var owner=member();
         var fields="""

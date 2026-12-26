@@ -21,3 +21,13 @@ A [publication](../backend/src/main/java/org/madethis/platform/cv/PublicationSer
 **Review.** What is a transaction? Changes that succeed or roll back together. Can a stale preview replace a newer draft? No. Does returning to hosted mode publish again? No.
 
 **Evidence** — 37 backend tests and the browser publish and unpublish exercise passed. Angular lint and build passed.
+
+## 4.3 Protect public reads
+
+[HostedController](../backend/src/main/java/org/madethis/platform/cv/HostedController.java) receives the validated label as a server request attribute. The internal lookup returns only the selected document and an optional portrait URL. A visitor with the same photo URL on another host gets 404.
+
+[PublicationStore](../backend/src/main/java/org/madethis/platform/cv/PublicationStore.java) joins the current handle, active account and public copy. The public image path uses the rotating publication ID. Changing the private draft keeps the old approved portrait available. Withdrawal disables the public link immediately.
+
+**Review.** Why check the host twice? The gateway and application each protect their own boundary. What authorizes a photo? A matching active publication. Can a guest fetch the private API? No.
+
+**Evidence** — 30 backend checks passed, including an isolated anonymous read, a cross-host denial and image withdrawal.

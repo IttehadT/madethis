@@ -78,9 +78,11 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
             return; // Do not read an untrusted session on this path.
         }
 
-        // update: A public host gets exactly one read-only route. Never fall through to session handling.
+        // Public requests must never fall through to session handling, even with a cookie.
         if (!hosts.contains(host)) {
-            String key = read && path.equals("/") ? hostedLabel(host) : null; // No writes, assets or API paths.
+            boolean visible = path.equals("/") || path.equals("/internal/public-cv")
+                    || path.matches("/api/v1/public/assets/[a-f0-9-]{36}");
+            String key = read && visible ? hostedLabel(host) : null; // Only one validated label may select a site.
             if (key == null) {
                 response.setStatus(403); // Includes malformed, reserved, nested and foreign hosts.
                 return;

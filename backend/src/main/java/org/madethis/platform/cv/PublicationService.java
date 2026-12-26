@@ -21,10 +21,33 @@ public class PublicationService {
     private final CvStore drafts;
     private final PublicationStore sites;
 
-    PublicationService(AccountSessions sessions,CvStore drafts,PublicationStore sites) {
+    private final PhotoStore photos;
+
+    PublicationService(AccountSessions sessions,CvStore drafts,PublicationStore sites,PhotoStore photos) {
+        this.photos=photos;
         this.sessions=sessions;
         this.drafts=drafts;
         this.sites=sites;
+    }
+
+    /** The internal renderer gets only approved content and an optional public asset path. */
+    public record Page(CvDocument document,String photo) {}
+
+    @Transactional(readOnly=true)
+    public Page page(String handle) {
+        var current=sites.hosted(handle);
+        if(current==null) return null; // Unknown, suspended or external.
+        if(current.snapshot()==null) return new Page(null,null); // The name exists but has no approved CV.
+        var url=current.photo()==null ? null : "/api/v1/public/assets/"+current.publication();
+        return new Page(CvCodec.decode(current.snapshot()),url);
+    }
+
+    /** Check the host and current publication on every image request. Old links immediately expire. */
+    @Transactional(readOnly=true)
+    public byte[] portrait(String handle,UUID id) {
+        var current=sites.hosted(handle);
+        if(current==null || current.photo()==null || !id.equals(current.publication())) return null;
+        return photos.read(current.owner(),current.photo());
     }
 
     public record Target(UUID key,String handle,boolean published) {}

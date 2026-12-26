@@ -72,7 +72,7 @@ class CvController {
         service.discard(member.owner(),id);
     }
 
-    record Error(String code, Long latestRevision) {}
+    record Error(String code, Long latestRevision) {} // No submitted values.
 
     @ExceptionHandler({CvService.Problem.class,HttpMessageNotReadableException.class})
     ResponseEntity<Error> failure(Exception failure) {

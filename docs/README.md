@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 4 publishing.** Next is 4.3. See [lessons](PUBLISHING.md) and [commands](BUILD.md#16-publishing). Production remains disabled.
+**Phase 4 publishing.** Next is 4.4. See [lessons](PUBLISHING.md) and [commands](BUILD.md#16-publishing). Production remains disabled.
 
 ## Where to look
 
@@ -107,6 +107,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 3.9 follow-up | [Logout diagnostics](BUILD.md#checking-the-logout-response). Eight Spring tests, format, lint, the native session test and three gateway tests passed. Three native-only tests skipped at the gateway. A deliberate local limit check reported HTTP 429 on request 61 with a 53-second delay. | Keep the minute windows separate. Review the editor before Phase 4. |
 | 2026-12-26 | 4.1 | [Review visible fields](PUBLISHING.md#41-review-visible-fields). 12 backend tests, Angular lint, build and the private preview browser lab passed. | Next is 4.2. |
 | 2026-12-26 | 4.2 | [Publish a saved revision](PUBLISHING.md#42-publish-a-saved-revision). 37 backend tests and the browser publish and unpublish exercise passed. Angular lint and build passed. | Next is 4.3. |
+| 2026-12-26 | 4.3 | [Protect public reads](PUBLISHING.md#43-protect-public-reads). 30 backend checks passed, including an isolated anonymous read, a cross-host denial and image withdrawal. | Next is 4.4. |
 
 ## Open issues and decisions
 

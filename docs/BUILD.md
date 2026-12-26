@@ -1911,3 +1911,23 @@ git diff --cached --check
 git commit -m "feat: publish an approved revision and withdraw it on website changes"
 git status --short --branch
 ```
+
+### Checkpoint 4.3
+
+[Protect public reads](PUBLISHING.md#43-protect-public-reads)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,FoundationTest,ClaimTest,BrowserSessionTest" verify
+Set-Location ..
+
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: bind anonymous content and portraits to the active website"
+git status --short --branch
+```

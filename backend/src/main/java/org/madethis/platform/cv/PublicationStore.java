@@ -19,6 +19,22 @@ class PublicationStore {
 
     PublicationStore(JdbcTemplate db) { this.db=db; }
 
+    // This internal row can include keys for storage, but is never serialized as the HTTP response.
+    record Hosted(UUID owner,UUID publication,UUID photo,String snapshot) {}
+
+    Hosted hosted(String handle) {
+        // An active hosted name without a publication has a null snapshot. All other states are unavailable.
+        return db.query("""
+                SELECT h.user_id,p.id,p.photo_id,p.snapshot::text
+                FROM platform.handles h JOIN platform.users u ON u.id=h.user_id
+                LEFT JOIN platform.publications p ON p.handle_id=h.id AND p.user_id=h.user_id
+                WHERE h.handle=? AND h.status='ACTIVE' AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL
+                  AND h.desired_mode='HOSTED' AND h.applied_mode='HOSTED'
+                  AND NOT EXISTS(SELECT 1 FROM platform.dns_jobs j WHERE j.handle_id=h.id)
+                """,(row,n)->new Hosted(row.getObject(1,UUID.class),row.getObject(2,UUID.class),
+                        row.getObject(3,UUID.class),row.getString(4)),handle).stream().findFirst().orElse(null);
+    }
+
     // Lock the website while deciding whether this exact consent still applies.
     PublicationService.Target target(UUID owner) {
         return db.query("""
