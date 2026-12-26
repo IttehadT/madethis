@@ -12,6 +12,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | Try the private Inbox and local relay | [Webmail commands](#12-phase-6-webmail-lab) and [walkthrough](WEBMAIL.md) |
 | Test account email without a provider | [Account mail checks](#account-mail-checks) |
 | Create and test a private CV, including PDF export | [Phase 3 commands](#15-cv-editor) and [nine lessons](CV.md) |
+| Check publishing and the complete local release | [Publishing](#16-publishing) and [local acceptance](#17-local-acceptance) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
 | Review changes and commits | [Git practice](#6-git-practice) |
 | Learn the Java request path | [Read the code](#7-read-the-code) |
@@ -2107,5 +2108,199 @@ git add -- docs backend/src/test frontend/src frontend/e2e frontend/renderer inf
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: connect guest reporting and protect withdrawn CVs during recovery"
+git status --short --branch
+```
+
+## 17. Local acceptance
+
+[Results and screenshots](ACCEPTANCE.md) · [Owner checkpoints](ROADMAP.md#owner-setup-and-live-verification)
+
+Use section 2 in every terminal. Use the disposable PostgreSQL test database from section 3. Keep the native Spring, Angular and renderer previews in separate terminals. Rebuild and restart as in sections 3–4 and checkpoint 4.4. Browser labs create synthetic accounts. Separate test batches by a fresh minute. The development mail catcher enforces the same ten-attempt peer limit as the application. A fresh native JVM clears the short cooldown and private capture inbox but preserves the shared PostgreSQL budget. Never use production credentials or reset database quotas for tests.
+
+### Application and browser exercises
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+if ($LASTEXITCODE) {throw 'Backend verification failed'}
+Set-Location ..
+node --test infra/scripts/local.test.mjs infra/email-worker/worker.test.mjs
+if ($LASTEXITCODE) {throw 'Node tests failed'}
+# Use the verified standalone Compose from 8.5 when the Docker CLI is absent.
+@'
+import {localSettings} from './infra/scripts/local.mjs';
+import {execFileSync} from 'node:child_process';
+const env = {...process.env,...localSettings()};
+env.DB_NAME=env.DB_URL.split('/').at(-1);
+execFileSync('.local/docker-compose.exe',['-f','infra/compose.yml','config','--quiet'],{env,stdio:'inherit'});
+console.log('Validated the local Compose file.');
+'@ | node --input-type=module -
+if ($LASTEXITCODE) {throw 'Local Compose configuration failed'}
+Set-Location frontend
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run test:ci
+npm.cmd run build
+# After restarting the native preview in separate terminals
+npm.cmd run e2e
+Set-Location ..
+```
+
+Run the [4.4 gateway block](#checkpoint-44) for publication. Repeat once with `HANDLE_LAB` and `DNS_LAB` both set to `true` in place of `SHARE_LAB`, retaining `TEST_HOSTED`. In a fresh terminal repeat using only `TEST_GATEWAY` to run the three gateway cases. Use separate PowerShell processes to avoid carrying switches between batches. The 3.9 PDF inspection follows the CV exercise. Repeat the 4.6 recovery exercise and section 14 deployment rehearsal separately.
+
+```powershell
+# Select a single lab per invocation from MCP_LAB, CV_LAB, SAFETY_LAB or MAIL_LAB.
+$lab = 'CV_LAB'
+Set-Location frontend
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+Set-Item -Path "Env:$lab" -Value 'true'
+try { npm.cmd run e2e } finally { Remove-Item -LiteralPath "Env:$lab" }
+Set-Location ..
+```
+
+### Accessibility sample
+
+This native browser sample intercepts only public configuration on loopback. It checks text tokens against the active canvas in each mode. The entire site still needs human review.
+
+```powershell
+Set-Location frontend
+@'
+import assert from 'node:assert/strict';
+import {chromium} from '@playwright/test';
+const browser = await chromium.launch({channel:'msedge'});
+const luminance = hex => {
+  const digits = hex.slice(1);
+  const bytes = (digits.length===3 ? [...digits].map(x=>x+x).join('') : digits).match(/../g);
+  return bytes.reduce((value,byte,i)=>{
+    const c=parseInt(byte,16)/255;
+    return value+[0.2126,0.7152,0.0722][i]*(c<=0.04045 ? c/12.92 : ((c+0.055)/1.055)**2.4);
+  },0);
+};
+try {
+  const page=await browser.newPage({viewport:{width:375,height:820}});
+  for(const colorMode of ['light','dark','system']){
+    for(const colorScheme of ['light','dark']){
+      await page.route('**/api/v1/config',async r=>{
+        const response=await r.fetch();
+        await r.fulfill({json:{...await response.json(),colorMode,glassMode:'solid'}});
+      });
+      await page.emulateMedia({colorScheme,reducedMotion:'reduce'});
+      await page.goto('http://127.0.0.1:4200/');
+      await page.getByRole('button',{name:'How it works'}).waitFor();
+      const [scheme,blur,canvas,...text]=await page.locator('.site').evaluate(el=>{
+        const s=getComputedStyle(el);
+        return [s.colorScheme,...['--glass-blur','--canvas','--ink','--muted'].map(key=>s.getPropertyValue(key).trim())];
+      });
+      assert.equal(scheme,colorMode==='system'?colorScheme:colorMode);
+      assert.equal(blur,'none');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      for(const c of text){
+        const pair=[luminance(canvas),luminance(c)].sort((a,b)=>a-b);
+        const ratio=(pair[1]+.05)/(pair[0]+.05);
+        console.log(colorMode,colorScheme,c,ratio.toFixed(2));
+        assert.ok(ratio>=4.5);
+      }
+      await page.unrouteAll();
+    }
+  }
+} finally {await browser.close()}
+'@ | node --input-type=module -
+if ($LASTEXITCODE) {throw 'Color checks failed'}
+Set-Location ..
+```
+
+### Dependencies and repository hygiene
+
+Review any missing metadata in the corresponding JAR or original dependency before redistributing. The npm advisory query sends public dependency metadata to the registry. The Git inspection lists paths only. A grep exit status of one means no pattern matched.
+
+```powershell
+Set-Location frontend
+npm.cmd ls --depth=0
+npm.cmd audit --omit=dev --audit-level=high --fetch-retries=1 --fetch-timeout=15000
+node -e "const p=Object.values(require('./package-lock.json').packages).filter(x=>!x.dev);console.log([...new Set(p.map(x=>x.license))]);"
+Set-Location ..
+git ls-files -- '*.env' '.env*' '*.key' '*.pem' '*.dump' '*.p12'
+git grep -Il -E '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gh[pousr]_[[:alnum:]]{30,}|AKIA[A-Z0-9]{16})' -- .
+@'
+from pathlib import Path
+from zipfile import ZipFile
+import xml.etree.ElementTree as ET
+from collections import Counter
+
+repo = Path('.local/m2')
+def licenses(p,depth=0):
+    if not p.is_file() or depth>10: return ['Review metadata']
+    x=ET.parse(p)
+    found = [l.text.strip() for l in x.findall('{*}licenses/{*}license/{*}name') if l.text]
+    if found:return found
+    parent=x.find('{*}parent')
+    if parent is None:return ['Review metadata']
+    group,artifact,version=[parent.findtext('{*}'+k) for k in ['groupId','artifactId','version']]
+    return licenses(repo/group.replace('.','/')/artifact/version/(artifact+'-'+version+'.pom'),depth+1)
+
+with ZipFile('backend/target/platform-0.1.0.jar') as boot:
+    jars={Path(f).name for f in boot.namelist() if f.startswith('BOOT-INF/lib/') and f.endswith('.jar')}
+mapping={x.name:x for x in repo.rglob('*.jar') if x.name in jars}
+stats=Counter()
+for key in sorted(jars):
+    labels=licenses(mapping[key].with_suffix('.pom')) if key in mapping else ['Review metadata']
+    if 'Review metadata' in labels: print(key)
+    stats.update(labels)
+print(len(jars),'JARs',stats)
+'@ | py.exe -
+@'
+from zipfile import ZipFile
+from io import BytesIO
+with ZipFile("backend/target/platform-0.1.0.jar") as jar:
+    path=next(x for x in jar.namelist() if "jarmode-tools" in x)
+    with ZipFile(BytesIO(jar.read(path))) as nested:
+        for x in nested.namelist():
+            if 'LICENSE' in x: print(x,nested.read(x)[:135])
+'@ | py.exe -
+```
+
+### Publication history
+
+These commands record authorized Git operations. Review changed paths and stop on any unexpected history. Never repeat a push without authorization. The [first run](https://github.com/IttehadT/madethis/actions/runs/51942647025) checked the 17 commits through `b382700`. The follow-up verifies a simultaneous three-writer save and includes the acceptance evidence. There is no deployment step.
+
+```powershell
+git status --short --branch
+git diff --check
+git log --oneline origin/main..HEAD
+git ls-remote --heads origin refs/heads/main
+# Database restart check committed separately before the first push
+git add -- .github/workflows/ci.yml
+git diff --cached --check
+git commit -m "ci: verify private readiness and migration history across a Compose database restart"
+# For the acceptance follow-up, use only the reviewed test, screenshots and documentation
+git add -- backend/src/test/java/org/madethis/platform/mcp/McpTest.java README.md SECURITY.md CONTRIBUTING.md docs
+git diff --cached --stat
+git diff --cached --check
+git commit -m "test: verify competing CV edits and document phase acceptance and hosting readiness"
+```
+
+The following verification and push were performed separately for each checkpoint. Follow the exact returned URL until the run completes, including cleanup. Only then fast-forward the local main branch.
+
+```powershell
+$ErrorActionPreference='Stop'
+$release = git rev-parse HEAD
+if ((git branch --show-current) -ne 'feature/cv-publishing' -or (git status --porcelain)) {throw 'Check the release branch'}
+git merge-base --is-ancestor origin/main $release
+if ($LASTEXITCODE) {throw 'Unexpected divergence'}
+git diff --check origin/main..HEAD
+if ($LASTEXITCODE) {throw 'Diff needs attention'}
+git rev-list --count origin/main..HEAD
+git push origin feature/cv-publishing:refs/heads/main
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+$remote = git ls-remote --heads origin main
+if (($remote -split '\s+')[0] -ne $release) {throw 'Unexpected remote tip'}
+$remote
+$release = git rev-parse HEAD
+$uri = "https://api.github.com/repos/IttehadT/madethis/actions/runs?head_sha=$release"
+$runs = curl.exe -fsSL --max-time 20 $uri | ConvertFrom-Json
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+$runs.workflow_runs | Select-Object html_url,head_sha,status,conclusion | Format-List
+git switch main
+git merge --ff-only --quiet feature/cv-publishing
 git status --short --branch
 ```

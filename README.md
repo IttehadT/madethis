@@ -1,5 +1,7 @@
 # madethis
 
+**Local build complete through 8.6.** See the [tested features and screenshots](docs/ACCEPTANCE.md), [setup commands](docs/BUILD.md), [contribution guide](CONTRIBUTING.md) and [security reporting process](SECURITY.md). Public registration and provider connections remain closed. The [hosting plan](docs/OPERATIONS.md#hosting-decision-for-this-installation) keeps the existing registrar and targets one ARM64 host.
+
 [Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). Use **Public preview and privacy** in the CV editor to select exactly what to share on a claimed hosted name. Review the saved copy and explicitly approve it. Publishing, replacement and withdrawal use the [local wildcard setup](docs/BUILD.md#native-wildcard-check).
 
 **Create a private CV.** Sign in and [open the editor](http://127.0.0.1:4200/account/cv) with or without a website name. Add sections and an optional photo. Try the four themes, choose A4 or Letter, then select **Print / PDF** and **Save as PDF** in the browser. On a phone, open **Preview** to see the print controls. The file includes the personal details visible in this private preview. Check it before sharing. The [nine lessons](docs/CV.md) and [build guide](docs/BUILD.md#15-cv-editor) cover verification, autosave, merging and recovery.
@@ -32,7 +34,7 @@ The goal is a free, open-source service. Hosted pages share one wildcard DNS rec
 
 Use the [PowerShell setup](docs/OPERATIONS.md#22-public-metadata-and-secret-configuration) to create `.env.local` and `.env.secrets` from the examples. Keep the testing password local. Edit [config/project.env](config/project.env) to change the public identity. Leaving `BRAND_LOGO` blank displays the configured brand as text. The launcher derives a `.test` domain and rejects conflicting settings.
 
-For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, start the [Compose stack](docs/OPERATIONS.md#23-local-compose) with `node infra/scripts/local.mjs up`. [GitHub Actions verified](docs/BUILD.md#checking-the-github-run) Testcontainers and the full stack through Phase 1. Phases 2, 5, 6 and 7 have been tested locally.
+For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, start the [Compose stack](docs/OPERATIONS.md#23-local-compose) with `node infra/scripts/local.mjs up`. [GitHub Actions verified](docs/BUILD.md#checking-the-github-run) Testcontainers, the full local stack and [database recovery through Phase 4](https://github.com/IttehadT/madethis/actions/runs/51942647025).
 
 ## Technology
 

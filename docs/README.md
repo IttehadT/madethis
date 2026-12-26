@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 4 publishing.** Next is local acceptance in 8.6. See [lessons](PUBLISHING.md) and [commands](BUILD.md#16-publishing). Production remains disabled.
+**Phases 0–7 and local checks through 8.6 are complete.** [Acceptance evidence and screenshots](ACCEPTANCE.md) · [Build guide](BUILD.md#17-local-acceptance). The next step is [8.7, closed hosting preparation](OPERATIONS.md#hosting-decision-for-this-installation). Production remains disabled.
 
 ## Where to look
 
@@ -111,13 +111,14 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 4.4 | [Render the approved website](PUBLISHING.md#44-render-the-approved-website). Angular build and lint, the Nginx publishing exercise, closed rebrand and rollback rehearsal, and four ARM64 archive builds passed. Container execution remains unverified. | Next is 4.5. |
 | 2026-12-26 | 4.5 | [Review connected client requests](PUBLISHING.md#45-review-connected-client-requests). 36 Spring tests, Angular lint and build passed. Inspector requested publication and withdrawal, the browser approved both, and disconnection denied further access. Tests covered rejection, CSRF, expiry, revocation, replay, export and erasure. | Next is 4.6. |
 | 2026-12-26 | 4.6 | [Report and recover public pages](PUBLISHING.md#46-report-and-recover-public-pages). 143 backend, 7 Node and 3 Angular tests passed. The gateway exercise covered replacement, indexing consent, escaping, guest reporting and removal. Three encrypted restores passed. Confirmed readable text at four widths and verified ARM64 media permissions. | Next is local acceptance in 8.6. |
+| 2026-12-26 | 0.4 | [GitHub Actions](https://github.com/IttehadT/madethis/actions/runs/51942647025) passed the four-container run, including readiness 200 → 503 → 200 and persistent migration history. | Verified on Ubuntu. |
+| 2026-12-26 | 8.6 | [Local acceptance](ACCEPTANCE.md). Verified 144 backend, 7 Node and 3 Angular tests, native and gateway browsers, six feature labs, five PDFs and three isolated restores. | Owner setup and live checks 8.7–8.13. |
 
 ## Open issues and decisions
 
 | Related item | What remains unresolved | How we will resolve it |
 | --- | --- | --- |
-| 0.4 | The outage and recovery exercise used native PostgreSQL. The GitHub job starts a healthy stack and tears it down. | Restart the [Compose database](OPERATIONS.md#23-local-compose) with its volume intact. Verify retained data and private readiness returning 503 during an outage and 200 after recovery. |
-| 8.7 | [The public GitHub repository](https://github.com/IttehadT/madethis) has a passing workflow on `main`. | Verify repository protections and reporting settings before release. |
+| 8.7 | GitHub reports that `main` is unprotected. A working private disclosure route is unconfirmed. | Owner to check repository rules, private reporting and the [security policy](../SECURITY.md) before launch. |
 | 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
 | 5.6, 6.10, 8.8 | DNS checks used a local provider and mocked Cloudflare responses. | Verify the [live canary](OPERATIONS.md#external-dns-operator-checks) with the owner in 8.8. |
 | 6, 8.8 | Real mail routing, encrypted storage, external forwarding, SMTP approval and feedback remain unverified. | Follow [owner checks](OPERATIONS.md#webmail-operator-checks). Keep live flags off. [Oracle](https://docs.oracle.com/en-us/iaas/Content/Email/Concepts/overview.htm) cautions about personal correspondence. Check permission and free limits first. |

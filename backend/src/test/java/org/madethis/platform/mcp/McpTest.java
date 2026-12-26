@@ -262,6 +262,53 @@ class McpTest extends PostgresIntegrationTest {
         return tokens(code(user,scope),false).get("access_token").asString();
     }
 
+    /** C09. Two tabs and one scoped tool all loaded the same empty draft before any writes. */
+    @Test
+    void browserTabsAndMcpCompeteForTheSameRevision() throws Exception {
+        var user=browser();
+        var writer=connect(user,"profile:write");
+        var ready=new java.util.concurrent.CountDownLatch(3);
+        var start=new java.util.concurrent.CountDownLatch(1);
+        try (var pool=java.util.concurrent.Executors.newFixedThreadPool(3)) {
+            var writes=List.of("First tab","Second tab","Connected client").stream().map(label->pool.submit(()->{
+                var input=Map.<String,Object>of("expectedRevision",0,"document",Map.of("schemaVersion",1,
+                        "personal",Map.of("headline",label)));
+                ready.countDown(); // All callers have made their own edits to revision zero.
+                start.await();
+                if(label.equals("Connected client")) {
+                    var result=call(writer,"update_my_cv",input);
+                    if(result.has("structuredContent")) {
+                        assertThat(result.path("structuredContent").path("revision").asInt()).isOne();
+                        return label;
+                    }
+                    assertThat(result.toString()).contains("VERSION_CONFLICT","latestRevision");
+                    return "";
+                }
+                var response=mvc.perform(as(put("/api/v1/me/cv"),user).header("Origin",site.issuer)
+                        .with(csrf().asHeader()).session(new org.springframework.mock.web.MockHttpSession())
+                        .contentType("application/json").content(json.writeValueAsBytes(input)))
+                        .andReturn().getResponse();
+                if(response.getStatus()==200) return label;
+                assertThat(response.getStatus()).isEqualTo(409);
+                assertThat(json.readTree(response.getContentAsByteArray()).path("latestRevision").asInt()).isOne();
+                return "";
+            })).toList();
+            try {
+                assertThat(ready.await(10,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            } finally {
+                start.countDown(); // Release other threads even if the readiness assertion fails.
+            }
+            var winners=new java.util.ArrayList<String>();
+            for(var write:writes) {
+                String result=write.get(20,java.util.concurrent.TimeUnit.SECONDS);
+                if(!result.isEmpty()) winners.add(result);
+            }
+            assertThat(winners).hasSize(1);
+            mvc.perform(as(get("/api/v1/me/cv"),user)).andExpect(jsonPath("$.revision").value(1))
+                    .andExpect(jsonPath("$.document.personal.headline").value(winners.getFirst()));
+        }
+    }
+
     @Test
     void privateDraftRequiresNewConsentAndCannotOverwriteAnotherRevision() throws Exception {
         var user=browser();
@@ -371,7 +418,7 @@ class McpTest extends PostgresIntegrationTest {
     private MockHttpServletRequestBuilder publicationDecision(Member user,String action,Map<String,?> body) {
         return as(post("/api/v1/me/cv/"+action),user).header("Origin",site.issuer).contentType("application/json")
                 .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader())
-                .content(new tools.jackson.databind.ObjectMapper().writeValueAsBytes(body));
+                .content(json.writeValueAsBytes(body));
     }
 
     private static final String ACTIONS="/api/v1/me/connections/actions";

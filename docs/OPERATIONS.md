@@ -206,7 +206,7 @@ Set-Location backend
 Set-Location ..
 ```
 
-Flyway upgrades earlier databases to V5 and installs all five migrations on an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [identity integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
+The original identity checkpoint used V5. The current application applies migrations through V26 to an empty database. Leave applied migration files unchanged. Make future schema changes in a higher version. The [identity integration tests](../backend/src/test/java/org/madethis/platform/auth/IdentityStorageTest.java) arrange independent synthetic users in `madethis_test`, release two real transactions together and assert a single winner. The tests commit and remove only their own fixture IDs. Keep at least two database connections available for the barrier.
 
 For the default Testcontainers path, use a shell without `USE_LOCAL_TEST_POSTGRES` and a running Docker engine. Never point either suite at production. In production, the migration owner must be separate from the runtime login. Restrict `platform.user_roles` to reads for the runtime login and keep grant writes with the operator bootstrap. The local database owner can manage the disposable fixtures, so production grants still require a deployment check.
 
@@ -227,6 +227,14 @@ Use the [budget rules](PROJECT.md#71-transactional-account-email) to diagnose pa
 ## 3. Production provisioning
 
 The operator needs registrar access, eligible home-region capacity in a verified Oracle account, Cloudflare Free, a GitHub source repository, both OAuth registrations, a verified Resend domain and regional OCI Email Delivery access for live sending. No production actions are authorized by this document.
+
+### Hosting decision for this installation
+
+**Keep the registration at Ola.cv.** The owner controls the existing name. [Ola.cv explains nameserver changes](https://www.ola.cv/post/change-nameservers-cv) and warns that redirects and records managed there stop working after delegation. Export the full zone, redirects, mail records and DNSSEC state before a change. Recreate the required behavior in the destination, check DNSSEC and rollback steps with the registrar, then follow [Cloudflare's full setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) only once the origin, records, certificates and owner approval are ready. A registrar transfer is unnecessary. Keep the domain in [project.env](../config/project.env) as the only configured source. Use its derived test suffix for rehearsals.
+
+**Plan A is Oracle Cloud.** First confirm available Always Free capacity in the home region, storage, backup headroom, outbound network access and a sustainable spend limit. [Oracle's resource guide](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) describes the possibility of capacity shortages. Confirm these on the actual account before provisioning. The four images target Linux ARM64. Retain both data volumes. The first release profile runs with provider integrations and scheduling closed. Keep external traffic off during the restore and rollback exercises.
+
+**If capacity is unavailable**, use an existing compatible private ARM64 host if it meets the same storage, network, backup and cost constraints, or wait for free capacity. [Vercel documents temporary instance storage](https://vercel.com/kb/guide/docker-on-vercel-vs-render). A Vercel frontend would still need an independently operated backend, durable PostgreSQL and photos, background work and host routing. Splitting the stack would require separate design and security review. Keep this release together.
 
 ### 3.1 Server
 
@@ -314,7 +322,7 @@ Spring Security Authorization Server issuer derived from configured main origin,
 
 ### 4.1 CI on pushes and pull requests
 
-The [Foundation workflow](../.github/workflows/ci.yml) runs on an isolated Ubuntu runner. A passing Spring step tests the runner's Maven installation path. Compose builds the backend again inside a separate JDK image. The [builder](../infra/backend.Dockerfile) needs `unzip` so [the wrapper](../backend/mvnw) fetches the ZIP matching the [pinned checksum](../backend/.mvn/wrapper/maven-wrapper.properties). Keep the checksum enabled. See [the build guide](BUILD.md#checking-the-github-run) for verification.
+The [Foundation workflow](../.github/workflows/ci.yml) runs on an isolated Ubuntu runner. After the browser checks, it records the database identifier and migration history, stops only the disposable Compose database, checks that private readiness changes from 200 to 503, restarts PostgreSQL and requires the original history and readiness 200. A passing Spring step tests the runner's Maven installation path. Compose builds the backend again inside a separate JDK image. The [builder](../infra/backend.Dockerfile) needs `unzip` so [the wrapper](../backend/mvnw) fetches the ZIP matching the [pinned checksum](../backend/.mvn/wrapper/maven-wrapper.properties). Keep the checksum enabled. See [the build guide](BUILD.md#checking-the-github-run) for verification.
 
 - Checkout with minimal permissions, pinned actions revisions or supported fixed version, Java 21 and Maven cache, npm install using `npm ci`.
 - Backend formatting/checkstyle or equivalent simple conventions, compiler checks, test and integration tests. Run real PostgreSQL container in CI. Frontend formatter/lint, strict type check, unit, production build. Build docker images with appropriate platform targets. Test actual ARM64 image on VM before release.
