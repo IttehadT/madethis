@@ -25,6 +25,8 @@ class PrivacyStore {
                 SELECT jsonb_build_object(
                   'photos',?::jsonb,'cv',(SELECT jsonb_build_object('revision',c.draft_revision,'document',c.draft)
                       FROM platform.cvs c WHERE c.user_id=u.id),
+                  'publication',(SELECT jsonb_build_object('document',p.snapshot,'photoId',p.photo_id,
+                      'revision',p.revision,'publishedAt',p.published_at) FROM platform.publications p WHERE p.user_id=u.id),
                   'email',u.email,'createdAt',u.created_at,'hasPassword',u.password_hash IS NOT NULL,
                   'signInMethods',ARRAY(SELECT provider FROM platform.auth_identities
                                        WHERE user_id=u.id ORDER BY provider LIMIT 10),

@@ -2007,3 +2007,30 @@ git diff --cached --check
 git commit -m "feat: render approved CVs with isolated Angular server rendering and wildcard routing"
 git status --short --branch
 ```
+
+### Checkpoint 4.5
+
+[Review connected client requests](PUBLISHING.md#45-review-connected-client-requests)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,McpTest,FoundationTest,SafetyTest" verify
+Set-Location ..
+# Restart Spring from section 3 in its own terminal before using the lab.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv playwright.config.ts e2e/share.lab.ts e2e/mcp.lab.ts src/app/features/account/account.html
+npm.cmd run lint
+npm.cmd run build
+$env:MCP_LAB="true"
+try { npm.cmd run e2e } finally { Remove-Item Env:MCP_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs README.md backend/src frontend/src frontend/e2e infra
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: require live client consent and owner review for publication requests"
+git status --short --branch
+```

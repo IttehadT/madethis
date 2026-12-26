@@ -64,7 +64,59 @@ class PublicationStore {
             throw new CvService.Problem("SITE_CHANGED",null);
     }
 
+    // Expose the request ID to the browser. Only this repository needs the private grant reference.
+    record Request(UUID connection, PublicationService.Proposal proposal) {}
+
+    Request pending(UUID owner) {
+        return db.query("""
+                SELECT r.connection,r.id,r.publish,r.revision,least(r.expires_at,g.expires_at) AS expiry
+                FROM platform.mcp_publish_requests r
+                JOIN platform.handles h ON h.user_id=r.user_id AND h.publication_key=r.publication_key
+                JOIN platform.access_grants g ON g.id=r.connection AND g.user_id=r.user_id
+                JOIN oauth2_authorization a ON a.connection=g.id
+                LEFT JOIN platform.cvs c ON c.user_id=r.user_id
+                WHERE r.user_id=? AND g.kind='MCP' AND (NOT r.publish OR c.draft_revision=r.revision)
+                  AND 'publish:request'=ANY(string_to_array(a.authorized_scopes,','))
+                  AND least(r.expires_at,g.expires_at)>statement_timestamp()
+                FOR UPDATE OF r
+                """,(row,n)->new Request(row.getObject(1,UUID.class),
+                        new PublicationService.Proposal(row.getObject(2,UUID.class),row.getBoolean(3),
+                                row.getObject(4,Long.class),row.getTimestamp(5).toInstant())),owner)
+                .stream().findFirst().orElse(null);
+    }
+
+    PublicationService.Proposal create(UUID owner,UUID grant,UUID key,boolean publish,Long revision) {
+        if(pending(owner)!=null) throw new CvService.Problem("REQUEST_PENDING",null);
+        // The owner lock serializes proposals with edits. Discard only an obsolete or expired row.
+        clear(owner);
+        db.update("""
+                INSERT INTO platform.mcp_publish_requests(user_id,connection,publication_key,publish,revision)
+                VALUES (?,?,?,?,?)
+                """,owner,grant,key,publish,revision);
+        var active=pending(owner);
+        if(active==null) throw new CvService.Problem("REQUEST_UNAVAILABLE",null);
+        return active.proposal();
+    }
+
+    void consume(UUID owner,UUID request) {
+        // Check the clock again after waiting for locks. A failed transaction rolls back the delete.
+        if(db.update("""
+                DELETE FROM platform.mcp_publish_requests
+                WHERE user_id=? AND id=? AND expires_at>statement_timestamp()
+                """,owner,request)!=1) throw new CvService.Problem("REQUEST_UNAVAILABLE",null);
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000)
+    void expire() {
+        db.update("DELETE FROM platform.mcp_publish_requests WHERE expires_at<=statement_timestamp()");
+    }
+
+    private void clear(UUID owner) {
+        db.update("DELETE FROM platform.mcp_publish_requests WHERE user_id=?",owner);
+    }
+
     void rotate(UUID owner) {
+        clear(owner); // Even a manual decision invalidates every earlier proposal.
         db.update("UPDATE platform.handles SET publication_key=gen_random_uuid() WHERE user_id=?",owner);
     }
 }

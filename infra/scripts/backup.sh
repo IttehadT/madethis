@@ -92,7 +92,7 @@ fi
 pg_dump --snapshot="$snapshot" -Fc --no-owner --no-privileges --lock-wait-timeout=5s \
     --exclude-table-data=platform.access_grants --exclude-table-data=platform.auth_tokens \
     --exclude-table-data=platform.pending_email_changes --exclude-table-data=public.oauth2_authorization \
-    --exclude-table-data=platform.mcp_dns_requests --exclude-table-data=platform.user_roles \
+    --exclude-table-data=platform.mcp_publish_requests --exclude-table-data=platform.mcp_dns_requests --exclude-table-data=platform.user_roles \
     --file="$work/database.dump"
 printf 'COMMIT;\n\\q\n' >&"$writer"
 pg_restore --list "$work/database.dump" >/dev/null

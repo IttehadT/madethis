@@ -6,7 +6,7 @@
   Review and consent disappear whenever the parent supplies a changed document.
   Keep messages near these controls for keyboard and screen-reader access.
 -->
-<details #panel (toggle)="toggle(panel.open)">
+<details id="public-sharing" #panel (toggle)="toggle(panel.open)">
   <summary>Public preview and privacy</summary>
   @if (opened()) {
     <p>
@@ -15,6 +15,17 @@
     </p>
     @if (site(); as current) {
       <strong>{{ current.handle }} · {{ current.published ? 'Published' : 'Unpublished' }}</strong>
+      @if (pending(); as proposal) {
+        <p role="status">
+          A connected client asked to
+          {{
+            proposal.publish ? 'publish revision ' + proposal.revision : 'remove the public copy'
+          }}. Only you can confirm below. This request expires at {{ proposal.expiresAt }}.
+        </p>
+        <button type="button" [disabled]="busy()" (click)="decline(proposal.id)">
+          Decline request
+        </button>
+      }
       @if (current.published) {
         <label
           ><input

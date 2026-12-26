@@ -247,7 +247,7 @@ class McpTest extends PostgresIntegrationTest {
     void readToolsRevealOnlyWebsiteFields() throws Exception {
         String bearer=tokens(code(browser(),"profile:read"),false).get("access_token").asString();
         var tools=rpc(bearer,"tools/list",Map.of()).path("tools").toString();
-        assertThat(tools).contains("get_my_status","check_handle","get_my_cv","update_my_cv","list_cv_themes").doesNotContain("request_publish","webmail","admin_");
+        assertThat(tools).contains("get_my_status","check_handle","get_my_cv","update_my_cv","list_cv_themes","request_publish","request_unpublish").doesNotContain("webmail","admin_");
         var status=call(bearer,"get_my_status",Map.of()).path("structuredContent");
         assertThat(status.propertyNames()).containsExactlyInAnyOrder("status","handle","mode","dns","published");
         assertThat(status.path("status").asString()).isEqualTo("UNCLAIMED");
@@ -324,6 +324,54 @@ class McpTest extends PostgresIntegrationTest {
             assertThat(results).filteredOn(result->result.has("structuredContent")).hasSize(1);
             assertThat(results).filteredOn(result->result.toString().contains("HANDLE_TAKEN")).hasSize(1);
         }
+    }
+
+    // A real scoped token proposes the change. Only a browser with CSRF proof can decide it.
+    @Test
+    void publicationRequiresOneLiveProposalAndMatchingReview() throws Exception {
+        var user=browser();
+        db.update("INSERT INTO platform.handles(user_id,handle) VALUES (?,'mcp-cv')",owner);
+        String writer=connect(user,"profile:write");
+        var document=Map.of("schemaVersion",1,"personal",Map.of("fullName","Alex","summary","Visible"),
+                "settings",Map.of("publicFields",List.of("personal.fullName","personal.summary")));
+        assertThat(call(writer,"update_my_cv",Map.of("expectedRevision",0,"document",document)).toString()).contains("revision");
+        assertThat(call(writer,"request_publish",Map.of()).toString()).contains("INSUFFICIENT_SCOPE");
+        var client=connect(user,"publish:request");
+        var key=db.queryForObject("SELECT publication_key FROM platform.handles WHERE user_id=?",UUID.class,owner);
+        var result=call(client,"request_publish",Map.of());
+        assertThat(result.toString()).contains("public-sharing").doesNotContain("Alex",key.toString(),owner.toString());
+        String id=result.path("structuredContent").path("id").asString();
+        assertThat(call(client,"request_publish",Map.of()).toString()).contains("REQUEST_PENDING");
+        mvc.perform(as(get("/api/v1/me/cv/preview"),user)).andExpect(jsonPath("$.pending.id").value(id))
+                .andExpect(jsonPath("$.target.published").value(false));
+        var body=Map.of("requestId",id,"key",key,"expectedRevision",1,"confirmed",true);
+        mvc.perform(publicationDecision(user,"unpublish",body)).andExpect(status().isConflict());
+        mvc.perform(publicationDecision(user,"publish",body).with(csrf().asHeader().useInvalidToken())).andExpect(status().isForbidden());
+        mvc.perform(publicationDecision(user,"publish",body)).andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+        mvc.perform(publicationDecision(user,"publish",body)).andExpect(status().isConflict());
+
+        // A withdrawal is bound to that publication, even if a client later edits the private draft.
+        var next=db.queryForObject("SELECT publication_key FROM platform.handles WHERE user_id=?",UUID.class,owner);
+        var cancel=call(client,"request_unpublish",Map.of()).path("structuredContent").path("id").asString();
+        mvc.perform(publicationDecision(secondOwner(),"decline",Map.of("id",cancel))).andExpect(status().isConflict());
+        mvc.perform(publicationDecision(user,"decline",Map.of("id",cancel))).andExpect(status().isNoContent());
+        mvc.perform(publicationDecision(user,"unpublish",Map.of("requestId",cancel,"key",next,"confirmed",true)))
+                .andExpect(status().isConflict());
+        var expired=call(client,"request_unpublish",Map.of()).path("structuredContent").path("id").asString();
+        db.update("UPDATE platform.mcp_publish_requests SET expires_at=now() WHERE user_id=?",owner);
+        mvc.perform(publicationDecision(user,"unpublish",Map.of("requestId",expired,"key",next,"confirmed",true)))
+                .andExpect(status().isConflict());
+        var revoked=call(client,"request_unpublish",Map.of()).path("structuredContent").path("id").asString();
+        db.update("DELETE FROM platform.access_grants WHERE id=(SELECT connection FROM platform.mcp_publish_requests WHERE user_id=?)",owner);
+        mvc.perform(publicationDecision(user,"unpublish",Map.of("requestId",revoked,"key",next,"confirmed",true)))
+                .andExpect(status().isConflict());
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.publications WHERE user_id=?",Integer.class,owner)).isOne();
+    }
+
+    private MockHttpServletRequestBuilder publicationDecision(Member user,String action,Map<String,?> body) {
+        return as(post("/api/v1/me/cv/"+action),user).header("Origin",site.issuer).contentType("application/json")
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader())
+                .content(new tools.jackson.databind.ObjectMapper().writeValueAsBytes(body));
     }
 
     private static final String ACTIONS="/api/v1/me/connections/actions";

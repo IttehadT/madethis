@@ -477,6 +477,7 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | GET /api/v1/me/cv | owner | Private draft and version |
 | PUT /api/v1/me/cv | owner | Validated replace/update with expected revision. Returns new revision |
 | POST /api/v1/me/cv/publish | owner, confirmed | Publish expected revision (hosted only) |
+| POST /api/v1/me/cv/decline | owner, CSRF | Reject one pending client request by ID |
 | POST /api/v1/me/cv/unpublish | owner, confirmed | Remove public snapshot |
 | POST /api/v1/me/media | owner | Validated image upload, quota |
 | GET /api/v1/me/media/{id} | owner | Private processed JPEG, no shared caching |
@@ -577,7 +578,7 @@ The test relay captures the message locally. Return 202 with a message ID and `Q
 
 The remote MCP server is an authenticated adapter over the same service layer. Start with Spring AI's stable MCP server starter compatible with selected Boot release and a standards-compliant remote HTTP transport supported by target clients. Prefer Streamable HTTP when supported by client. Implement authorization with Spring Security Authorization Server and Resource Server according to the MCP specification revision implemented. Confirm interoperability with the official MCP Inspector and target ChatGPT/Claude plan/client. Their custom connector support, approval behavior and protocol versions may vary. Do not advertise unverified client support. No application-paid LLM API is required to expose tools.
 
-**Phase 7 implementation.** The [local lab](MCP.md) covers one registered confidential client, browser approval, revocation and seven tools. `profile:read` permits status, availability and listing themes. A fresh CV grant allows reading the private draft. `profile:write` allows a revision-checked replacement. `handle:claim` permits search and an unpublished reservation. `dns:request` permits a single destination proposal subject to a separate five-minute dashboard review. The native preview enables the service, while Compose and production default to off. Publication remains a Phase 4 contract. Client compatibility with deployed service providers is an 8.11 check.
+**Phase 7 implementation.** The [local lab](MCP.md) covers one registered confidential client, browser approval, revocation and nine tools. `profile:read` permits status, availability and listing themes. A fresh CV grant allows reading the private draft. `profile:write` allows a revision-checked replacement. `handle:claim` permits search and an unpublished reservation. `dns:request` permits a single destination proposal subject to a separate five-minute dashboard review. The native preview enables the service, while Compose and production default to off. `publish:request` permits a five-minute publication or withdrawal proposal for review in the CV editor. A publication requires the exact saved revision. A withdrawal requires the current website key. Client compatibility with deployed service providers is an 8.11 check.
 
 ### 10.1 OAuth and security
 

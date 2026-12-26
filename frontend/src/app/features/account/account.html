@@ -63,6 +63,12 @@
         </p>
         @for (scope of grant.scopes; track scope) {
           @switch (scope) {
+            @case ('publish:request') {
+              <strong
+                >Suggest publishing or removing your public CV. Only you can approve in the
+                editor.</strong
+              >
+            }
             @case ('dns:request') {
               <strong>Suggest DNS changes. Only you can approve a change in Settings.</strong>
             }

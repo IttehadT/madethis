@@ -41,3 +41,13 @@ Inspect the raw response before trusting what the screen shows. The [browser tes
 **Review.** Why a fixed internal path? Prevent the client from choosing a server. Where is the canonical address built? From the configured domain and validated label. Is the draft in the source? No.
 
 **Evidence** — Angular build and lint, the Nginx publishing exercise, closed rebrand and rollback rehearsal, and four ARM64 archive builds passed. Container execution remains unverified.
+
+## 4.5 Review connected client requests
+
+Open [PublicationService](../backend/src/main/java/org/madethis/platform/cv/PublicationService.java). A Java `record` gives each field a read method, so `choice.requestId()` reads the optional question the owner saw. A direct owner decision has no request ID. A client can ask a question with the new scope. It receives a reference, effect, deadline and editor link. It cannot submit a decision.
+
+**Try it.** Ask to publish revision 3, then save revision 4 in another tab. The pending query no longer matches. The website key also changes after each publication or hosting change. A withdrawal uses that key and can proceed with an unfinished draft. Approval locks the owner, checks the live grant again and consumes the matching request in the same transaction. A rollback leaves the old public copy intact. Only the owner can export both the saved draft and the separate public copy.
+
+**Review.** Why check the time in SQL as well as running a cleanup job? A request may expire between cleanups. Why does another connection with the same permissions fail to revive a request? The grant reference is specific to the original connection.
+
+**Evidence** — 36 Spring tests, Angular lint and build passed. Inspector requested publication and withdrawal, the browser approved both, and disconnection denied further access. Tests covered rejection, CSRF, expiry, revocation, replay, export and erasure.

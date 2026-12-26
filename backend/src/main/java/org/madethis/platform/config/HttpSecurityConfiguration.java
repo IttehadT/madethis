@@ -105,7 +105,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .permitAll() // update: Anonymous users can check one name without signing in.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/provider/start", "/api/v1/auth/provider/finish")
                         .access((auth, context) -> new AuthorizationDecision(local)) // Simulator is strictly local.
-                        .requestMatchers(HttpMethod.POST, "/api/v1/me/cv/publish", "/api/v1/me/cv/unpublish",
+                        .requestMatchers(HttpMethod.POST, "/api/v1/me/cv/publish", "/api/v1/me/cv/unpublish", "/api/v1/me/cv/decline",
                                 "/api/v1/me/media", "/api/v1/auth/reauth", "/api/v1/auth/unlink",
                                 "/api/v1/auth/email", "/api/v1/auth/email/confirm", "/api/v1/auth/revoke",
                                 "/api/v1/handles", "/api/v1/me/handle/release", "/api/v1/me/domain/preview",

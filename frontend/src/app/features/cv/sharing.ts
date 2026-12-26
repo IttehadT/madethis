@@ -20,7 +20,15 @@ interface Target {
 }
 
 /** The photo key is available to this authenticated view only. */
+/** The server binds the exact action to an expiring client grant. */
+interface Proposal {
+  id: string;
+  publish: boolean;
+  revision: number | null;
+  expiresAt: string;
+}
 interface Review extends Draft {
+  pending: Proposal | null;
   target: Target | null;
   photo: string | null;
   ready: boolean;
@@ -55,6 +63,7 @@ export class Sharing {
   ] as const;
   readonly opened = signal(false); // Closed panels should not duplicate the editor's form labels.
   readonly site = signal<Target | null>(null);
+  readonly pending = signal<Proposal | null>(null);
   readonly withdrawing = signal(false);
   readonly message = signal('');
   readonly busy = signal(false);
@@ -79,7 +88,9 @@ export class Sharing {
     if (!open || this.busy()) return;
     this.busy.set(true);
     try {
-      this.site.set((await this.api.get<Review>('cv/preview')).target);
+      const latest = await this.api.get<Review>('cv/preview');
+      this.site.set(latest.target);
+      this.pending.set(latest.pending);
     } catch (error) {
       this.message.set(this.api.explain(error));
     } finally {
@@ -100,12 +111,16 @@ export class Sharing {
     this.busy.set(true);
     this.message.set('');
     try {
+      // Only attach a request when this button matches the displayed proposal.
+      const proposal = this.pending();
       const site = await this.api.post<Target>(publish ? 'cv/publish' : 'cv/unpublish', {
         key: target.key,
         expectedRevision: publish ? review?.revision : null,
         confirmed: true,
+        requestId: proposal?.publish === publish ? proposal.id : null,
       });
       this.site.set(site);
+      this.pending.set(null);
       this.message.set(
         site.published
           ? 'Website published. Future edits stay private until you replace this copy.'
@@ -124,6 +139,24 @@ export class Sharing {
   }
 
   /** Toggle one setting without touching the rest of the form. */
+  /** A decline consumes just the displayed question and invalidates any checked consent. */
+  async decline(id: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.api.post('cv/decline', { id });
+      this.pending.set(null);
+      this.message.set('Request declined. Your website is unchanged.');
+    } catch (error) {
+      this.message.set(this.api.explain(error) + ' Reopen this panel to refresh.');
+    } finally {
+      this.reviewed.set(null);
+      this.confirmed.set(false);
+      this.withdrawing.set(false);
+      this.busy.set(false);
+    }
+  }
+
   choose(field: string, checked: boolean): void {
     const current = this.document();
     const settings = { ...current.settings };
@@ -151,6 +184,7 @@ export class Sharing {
         return;
       }
       this.site.set(preview.target);
+      this.pending.set(preview.pending);
       this.reviewed.set({ source, preview });
     } catch (error) {
       this.message.set(this.api.explain(error));

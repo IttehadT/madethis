@@ -62,6 +62,7 @@ Open **Settings → Sessions and access → Connect an MCP client**. On the nati
 | `profile:write` | `update_my_cv` | Send the complete document with expectedRevision. Returns just the new revision. A conflict requires a separate read and review. |
 | `profile:read` | `get_my_status` | `{}` returns website status, name, publication, applied mode and DNS state. |
 | `handle:claim` | `claim_handle` | `{"handle":"my-name"}` reserves one unpublished name or returns a policy error. |
+| `publish:request` | `request_publish`, `request_unpublish` | `{}` proposes a change for five minutes. Open **Public preview and privacy** in the editor. Check the named request and accept or decline it. Only the owner can confirm the saved revision or remove the current copy. |
 | `dns:request` | `request_domain_change` | `{"destination":"target.pages.dev"}` returns an expiring preview and a link to Settings. |
 
 The [browser lab](../frontend/e2e/mcp.lab.ts) handles OAuth in Node and the browser, then supplies the resulting short-lived access token to [Inspector](https://github.com/modelcontextprotocol/inspector) 2.20.0 over Streamable HTTP. The command line contains only a private config path. The SDK's `tools/list` returns schema descriptions for the currently implemented tools. A call still requires its own scope. The client can never authorize an administrative or mail action. Local checks use synthetic accounts and a simulated DNS provider. Testing an actual deployed client is reserved for 8.11.

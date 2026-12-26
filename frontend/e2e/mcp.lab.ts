@@ -113,13 +113,14 @@ test('authorize the Inspector, reserve a name, review DNS and disconnect', async
     state,
     code_challenge_method: 'S256',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-    scope: 'profile:read handle:claim dns:request',
+    scope: 'profile:read handle:claim dns:request publish:request',
   });
   await page.route(callback + '**', (route) =>
     route.fulfill({ contentType: 'text/plain', body: 'Callback received' }),
   );
   await page.goto('/oauth2/authorize?' + params.toString());
   await expect(page.getByText(/Suggest DNS changes/)).toBeVisible();
+  await expect(page.getByText(/Suggest publishing/)).toBeVisible();
   await button('Allow access').click();
   await expect(page.getByText('Callback received')).toBeVisible();
   const reply = new URL(page.url()).searchParams;
@@ -161,9 +162,11 @@ test('authorize the Inspector, reserve a name, review DNS and disconnect', async
     'list_cv_themes',
     'claim_handle',
     'request_domain_change',
+    'request_publish',
+    'request_unpublish',
   ])
     expect(tools).toContain(tool);
-  expect(tools).not.toMatch(/webmail|admin_|request_publish/);
+  expect(tools).not.toMatch(/webmail|admin_/);
   const call = (tool: string, ...args: string[]) =>
     inspect(token, 'tools/call', '--tool-name', tool, ...args);
   // The same read grant can discover rendering choices before a website exists.
@@ -171,6 +174,35 @@ test('authorize the Inspector, reserve a name, review DNS and disconnect', async
   for (const id of ['classic', 'modern', 'editorial', 'compact']) expect(themes).toContain(id);
   expect(await call('get_my_status')).toContain('UNCLAIMED');
   expect(await call('claim_handle', '--tool-arg', 'handle=' + name)).toContain(name);
+  // An Inspector request never publishes on its own. Exercise both decisions in the editor.
+  await page.setViewportSize({ width: 1400, height: 960 });
+  await page.goto('/account/cv');
+  await page.getByLabel('Full name').fill('Alex Example');
+  await page.getByLabel('Summary').fill('Learning to build tools.');
+  const sharing = page.locator('app-cv-sharing');
+  const panel = sharing.locator('summary');
+  await panel.click();
+  await sharing.getByLabel('Full name').check();
+  await sharing.getByLabel('Summary').check();
+  await expect(button('Review public CV')).toBeEnabled();
+  await panel.click();
+  expect(await call('request_publish')).toContain('public-sharing');
+  await panel.click();
+  await expect(sharing).toContainText('asked to publish revision');
+  await expect(sharing).toContainText('Unpublished');
+  await button('Review public CV').click();
+  await sharing.getByLabel('I approve this exact public preview.').check();
+  await button('Publish CV').click();
+  await expect(sharing).toContainText('Website published.');
+  await panel.click();
+  expect(await call('request_unpublish')).toContain('public-sharing');
+  await panel.click();
+  await expect(sharing).toContainText('asked to remove');
+  await sharing.getByLabel('Remove the public copy').check();
+  await button('Unpublish').click();
+  await expect(sharing).toContainText('Website unpublished.');
+  await page.setViewportSize({ width: 390, height: 844 });
+
   expect(
     await call('request_domain_change', '--tool-arg', 'destination=target.pages.dev'),
   ).toContain('pending-dns');

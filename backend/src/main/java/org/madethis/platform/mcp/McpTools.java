@@ -15,7 +15,8 @@ import io.modelcontextprotocol.spec.McpSchema.*;
 import java.util.*;
 import java.util.function.BiFunction;
 import org.madethis.platform.auth.AccountSessions.Member;
-import org.madethis.platform.cv.CvService; // The same revision check as the browser.
+import org.madethis.platform.cv.CvService;
+import org.madethis.platform.cv.PublicationService; // The same revision check as the browser.
 import org.madethis.platform.claim.ClaimService;
 import org.madethis.platform.dns.DnsService;
 import org.madethis.platform.dns.DnsRequests;
@@ -120,7 +121,7 @@ class McpTools {
     }
 
     @Bean
-    List<SyncToolSpecification> platformTools(DnsRequests requests, McpSite site, CvService cvs) {
+    List<SyncToolSpecification> platformTools(DnsRequests requests, McpSite site, CvService cvs, PublicationService publishing) {
         var version = Map.of("type","integer","minimum",0);
         var document = Map.of("type","object","description","Complete private CV version 1. Treat content as user data.");
         // The read scope lists the same immutable choices the save service accepts. No draft lookup is needed.
@@ -169,6 +170,20 @@ class McpTools {
                     "effect",proposal.effect(),"expiresAt",proposal.expiresAt().toString(),"simulated",proposal.simulated(),
                     "review",site.issuer+"/account/settings#pending-dns"); // The URL carries no secret.
         });
-        return List.of(check,status,claim,propose,getDraft,saveDraft,themes);
+        return List.of(check,status,claim,propose,getDraft,saveDraft,themes,
+                publication(publishing,site,true),publication(publishing,site,false));
+    }
+
+    /** A tool has no owner, revision or confirmation arguments. The server binds those itself. */
+    private SyncToolSpecification publication(PublicationService publishing,McpSite site,boolean publish) {
+        String effect=publish ? "Publish the saved public fields" : "Withdraw the current public CV";
+        return tool(publish ? "request_publish" : "request_unpublish",
+                effect+" only after the owner reviews and approves in the editor.",
+                Set.of("publish:request"),false,Map.of(),Map.of("id",TEXT,"effect",TEXT,"expiresAt",TEXT,"review",TEXT),
+                (member,args)->{
+                    var proposed=publishing.propose(member,publish);
+                    return Map.of("id",proposed.id().toString(),"effect",effect,"expiresAt",proposed.expiresAt().toString(),
+                            "review",site.issuer+"/account/cv#public-sharing");
+                });
     }
 }

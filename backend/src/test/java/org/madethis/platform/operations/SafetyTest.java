@@ -120,6 +120,10 @@ class SafetyTest extends PostgresIntegrationTest {
                 INSERT INTO platform.mail_messages(alias_id,folder,peer,subject,body,delivery)
                 VALUES (?,'inbox','peer@example.test','Test','Retained text','RECEIVED')
                 """,claim);
+        db.update("""
+                INSERT INTO platform.publications(handle_id,user_id,revision,snapshot)
+                VALUES (?,?,1,'{"personal":{"fullName":"Public example"}}')
+                """,claim,owner.owner());
         String path="/api/v1/me/export";
         String yes="{\"confirmed\":true}";
         db.update("UPDATE platform.access_grants SET reauthenticated_at=NULL WHERE id=?",old.grant());
@@ -127,15 +131,16 @@ class SafetyTest extends PostgresIntegrationTest {
         mvc.perform(erase(old,yes)).andExpect(status().isPreconditionRequired());
         var otherData=mvc.perform(browser(get(path),other)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(otherData).doesNotContain("Retained text","private@example.test");
+        assertThat(otherData).doesNotContain("Retained text","private@example.test","Public example");
         var own=mvc.perform(browser(get(path),owner)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control","no-store")).andReturn().getResponse().getContentAsString();
-        assertThat(own).contains("Retained text","private@example.test","erase-me").doesNotContain(
+        assertThat(own).contains("Retained text","private@example.test","erase-me","Public example").doesNotContain(
                 "password_hash","secret","token",owner.grant().toString(),other.owner().toString());
         mvc.perform(erase(owner,"{\"confirmed\":false}")).andExpect(status().isBadRequest());
         mvc.perform(erase(owner,yes).with(csrf().asHeader().useInvalidToken())).andExpect(status().isForbidden());
         mvc.perform(erase(owner,yes)).andExpect(status().isAccepted());
         mvc.perform(browser(get(path),old)).andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.publications WHERE handle_id=?",Integer.class,claim)).isZero();
         assertThat(db.queryForObject("SELECT count(*) FROM platform.mail_messages WHERE alias_id=?",Integer.class,claim)).isZero();
         assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,claim)).isEqualTo("CLEANUP");
         assertThat(db.queryForObject("SELECT operation FROM platform.email_aliases WHERE handle_id=?",String.class,claim)).isEqualTo("REMOVE");

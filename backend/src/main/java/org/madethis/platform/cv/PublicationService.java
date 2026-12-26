@@ -22,6 +22,8 @@ public class PublicationService {
     private final PublicationStore sites;
 
     private final PhotoStore photos;
+    @org.springframework.beans.factory.annotation.Value("${spring.ai.mcp.server.enabled:false}")
+    private boolean clientsEnabled; // Disable pending approvals too when the server is switched off.
 
     PublicationService(AccountSessions sessions,CvStore drafts,PublicationStore sites,PhotoStore photos) {
         this.photos=photos;
@@ -51,8 +53,48 @@ public class PublicationService {
     }
 
     public record Target(UUID key,String handle,boolean published) {}
-    public record Preview(long revision,CvDocument document,UUID photo,boolean ready,Target target) {}
-    public record Decision(UUID key,Long expectedRevision,boolean confirmed) {}
+    public record Preview(long revision,CvDocument document,UUID photo,boolean ready,Target target,Proposal pending) {}
+    public record Decision(UUID key,Long expectedRevision,boolean confirmed,UUID requestId) {
+        Decision(UUID key,Long revision,boolean confirmed) { this(key,revision,confirmed,null); }
+    }
+
+    /** A connected client gets an opaque reference and deadline, never a draft or a website key. */
+    public record Proposal(UUID id,boolean publish,Long revision,java.time.Instant expiresAt) {}
+
+    /** The client's only write is a short-lived question. No public content changes here. */
+    @Transactional
+    public Proposal propose(Member actor,boolean publish) {
+        sessions.lockMcp(actor,"publish:request");
+        var owner=actor.owner();
+        var target=sites.target(owner);
+        if(!clientsEnabled || target==null || (!publish && !target.published()))
+            throw new CvService.Problem("SITE_CHANGED",null);
+        Long revision=null;
+        if(publish) {
+            var draft=drafts.read(owner);
+            if(!PublicCv.select(draft.document()).ready()) throw new CvService.Problem("INCOMPLETE_CV",null);
+            revision=draft.revision();
+        }
+        return sites.create(owner,actor.grant(),target.key(),publish,revision);
+    }
+
+    /** Reject only this owner's named request. No publication or client privilege is required. */
+    @Transactional
+    public void decline(Member actor,UUID request) {
+        sessions.lockAndCheck(actor);
+        sites.consume(actor.owner(),request);
+    }
+
+    private void authorizeProposal(UUID owner,Decision choice,boolean publish) {
+        var current=sites.pending(owner);
+        if(!clientsEnabled || current==null || !current.proposal().id().equals(choice.requestId())
+                || current.proposal().publish()!=publish
+                || !java.util.Objects.equals(current.proposal().revision(),choice.expectedRevision()))
+            throw new CvService.Problem("REQUEST_UNAVAILABLE",null);
+        // The active browser session does not prove the original connection still has permission.
+        sessions.lockMcp(new Member(owner,current.connection()),"publish:request");
+        sites.consume(owner,choice.requestId());
+    }
 
     /** Use one locked account and website state for all values shown in the confirmation panel. */
     @Transactional
@@ -60,7 +102,10 @@ public class PublicationService {
         sessions.lockAndCheck(member); // Checks a live session. A recent password is optional for this operation.
         var draft=drafts.read(member.owner());
         var selected=PublicCv.select(draft.document());
-        return new Preview(draft.revision(),selected.document(),selected.photo(),selected.ready(),sites.target(member.owner()));
+        var target=sites.target(member.owner());
+        var pending=target!=null && clientsEnabled ? sites.pending(member.owner()) : null;
+        return new Preview(draft.revision(),selected.document(),selected.photo(),selected.ready(),target,
+                pending==null ? null : pending.proposal());
     }
 
     /** Only the browser can confirm a change. A replay cannot resurrect a withdrawn site. */
@@ -71,6 +116,7 @@ public class PublicationService {
         if(!choice.confirmed()) throw new CvService.Problem("CONFIRMATION_REQUIRED",null);
         var target=sites.target(owner);
         if(target==null || !target.key().equals(choice.key())) throw new CvService.Problem("SITE_CHANGED",null);
+        if(choice.requestId()!=null) authorizeProposal(owner,choice,publish);
         if(publish) {
             var draft=drafts.read(owner);
             if(choice.expectedRevision()==null || choice.expectedRevision()!=draft.revision())

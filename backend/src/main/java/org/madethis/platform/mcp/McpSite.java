@@ -24,7 +24,7 @@ class McpSite {
     final boolean local;
     final String issuer,resource,host,clientId;
     final RSAKey key;
-    static final Set<String> SCOPES=Set.of("profile:read","profile:write","handle:claim","dns:request"); // Only implemented tools may request consent.
+    static final Set<String> SCOPES=Set.of("profile:read","profile:write","handle:claim","dns:request","publish:request"); // Only implemented tools may request consent.
 
     McpSite(PublicIdentity identity,Environment env) throws Exception {
         local="local".equals(env.getRequiredProperty("APP_ENV")); // A missing environment fails startup.

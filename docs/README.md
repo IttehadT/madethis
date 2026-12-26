@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 4 publishing.** Next is 4.5. See [lessons](PUBLISHING.md) and [commands](BUILD.md#16-publishing). Production remains disabled.
+**Phase 4 publishing.** Next is 4.6. See [lessons](PUBLISHING.md) and [commands](BUILD.md#16-publishing). Production remains disabled.
 
 ## Where to look
 
@@ -109,6 +109,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 4.2 | [Publish a saved revision](PUBLISHING.md#42-publish-a-saved-revision). 37 backend tests and the browser publish and unpublish exercise passed. Angular lint and build passed. | Next is 4.3. |
 | 2026-12-26 | 4.3 | [Protect public reads](PUBLISHING.md#43-protect-public-reads). 30 backend checks passed, including an isolated anonymous read, a cross-host denial and image withdrawal. | Next is 4.4. |
 | 2026-12-26 | 4.4 | [Render the approved website](PUBLISHING.md#44-render-the-approved-website). Angular build and lint, the Nginx publishing exercise, closed rebrand and rollback rehearsal, and four ARM64 archive builds passed. Container execution remains unverified. | Next is 4.5. |
+| 2026-12-26 | 4.5 | [Review connected client requests](PUBLISHING.md#45-review-connected-client-requests). 36 Spring tests, Angular lint and build passed. Inspector requested publication and withdrawal, the browser approved both, and disconnection denied further access. Tests covered rejection, CSRF, expiry, revocation, replay, export and erasure. | Next is 4.6. |
 
 ## Open issues and decisions
 

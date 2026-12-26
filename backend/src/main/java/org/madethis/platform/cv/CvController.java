@@ -42,6 +42,15 @@ class CvController {
         return publishing.decide(member,decision,true);
     }
 
+    record Decline(UUID id) {}
+
+    /** An owner may dismiss a question without changing a live site. */
+    @PostMapping(value="/cv/decline",consumes="application/json")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void decline(@AuthenticationPrincipal Member member,@RequestBody Decline decision) {
+        publishing.decline(member,decision.id());
+    }
+
     @PostMapping(value="/cv/unpublish",consumes="application/json")
     PublicationService.Target withdraw(@AuthenticationPrincipal Member member,@RequestBody PublicationService.Decision decision) {
         return publishing.decide(member,decision,false);
@@ -78,7 +87,7 @@ class CvController {
     ResponseEntity<Error> failure(Exception failure) {
         var problem = failure instanceof CvService.Problem p ? p : new CvService.Problem("INVALID_CV",null);
         int status = switch (problem.getMessage()) {
-            case "SITE_CHANGED","VERSION_CONFLICT","PHOTO_UNAVAILABLE" -> 409;
+            case "REQUEST_UNAVAILABLE","SITE_CHANGED","VERSION_CONFLICT","PHOTO_UNAVAILABLE" -> 409;
             case "PHOTO_NOT_FOUND" -> 404;
             case "PHOTO_BUSY","PHOTO_LIMIT" -> 429;
             case "PHOTO_STORAGE" -> 503;
