@@ -153,9 +153,16 @@ test('authorize the Inspector, reserve a name, review DNS and disconnect', async
 
   // Inspector performs the real initialize handshake for each command.
   const tools = await inspect(token, 'tools/list');
-  for (const tool of ['check_handle', 'get_my_status', 'claim_handle', 'request_domain_change'])
+  for (const tool of [
+    'check_handle',
+    'get_my_status',
+    'get_my_cv',
+    'update_my_cv',
+    'claim_handle',
+    'request_domain_change',
+  ])
     expect(tools).toContain(tool);
-  expect(tools).not.toMatch(/webmail|admin_|get_my_cv|request_publish/);
+  expect(tools).not.toMatch(/webmail|admin_|request_publish/);
   const call = (tool: string, ...args: string[]) =>
     inspect(token, 'tools/call', '--tool-name', tool, ...args);
   expect(await call('get_my_status')).toContain('UNCLAIMED');

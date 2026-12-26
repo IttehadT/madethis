@@ -247,7 +247,7 @@ class McpTest extends PostgresIntegrationTest {
     void readToolsRevealOnlyWebsiteFields() throws Exception {
         String bearer=tokens(code(browser(),"profile:read"),false).get("access_token").asString();
         var tools=rpc(bearer,"tools/list",Map.of()).path("tools").toString();
-        assertThat(tools).contains("get_my_status","check_handle").doesNotContain("get_my_cv","request_publish","webmail","admin_");
+        assertThat(tools).contains("get_my_status","check_handle","get_my_cv","update_my_cv").doesNotContain("request_publish","webmail","admin_");
         var status=call(bearer,"get_my_status",Map.of()).path("structuredContent");
         assertThat(status.propertyNames()).containsExactlyInAnyOrder("status","handle","mode","dns","published");
         assertThat(status.path("status").asString()).isEqualTo("UNCLAIMED");
@@ -260,6 +260,22 @@ class McpTest extends PostgresIntegrationTest {
     /** Exercise the same authorization flow for reads, writes and requests. */
     String connect(Member user,String scope) throws Exception {
         return tokens(code(user,scope),false).get("access_token").asString();
+    }
+
+    @Test
+    void privateDraftRequiresNewConsentAndCannotOverwriteAnotherRevision() throws Exception {
+        var user=browser();
+        var read=connect(user,"profile:read");
+        var input=Map.<String,Object>of("expectedRevision",0,"document",Map.of("schemaVersion",1,
+                "personal",Map.of("headline","Synthetic CV")));
+        assertThat(call(read,"update_my_cv",input).toString()).contains("INSUFFICIENT_SCOPE");
+        var write=connect(user,"profile:write");
+        assertThat(call(write,"get_my_cv",Map.of()).toString()).contains("INSUFFICIENT_SCOPE");
+        assertThat(call(write,"update_my_cv",input).path("structuredContent").path("revision").asInt()).isOne();
+        assertThat(call(write,"update_my_cv",input).toString()).contains("VERSION_CONFLICT","latestRevision");
+        assertThat(call(read,"get_my_cv",Map.of()).toString()).contains("Synthetic CV");
+        db.update("UPDATE oauth2_authorization SET cv_consent=false WHERE principal_name=?",user.owner().toString());
+        assertThat(call(read,"get_my_cv",Map.of()).toString()).contains("RECONNECT_REQUIRED").doesNotContain("Synthetic CV");
     }
 
     @Test

@@ -118,9 +118,9 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/me", "/api/v1/me/email", "/api/v1/me/mail/*")
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/me/domain", "/api/v1/me/email") // update: Both writes require a live grant.
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/me/cv", "/api/v1/me/domain", "/api/v1/me/email") // update: Both writes require a live grant.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me/export", "/api/v1/me", "/api/v1/me/domain", "/api/v1/me/email",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me/cv", "/api/v1/me/export", "/api/v1/me", "/api/v1/me/domain", "/api/v1/me/email",
                                 "/api/v1/me/mail", "/api/v1/me/mail/*", "/api/v1/me/connections/approval",
                                 "/api/v1/me/connections", "/api/v1/me/connections/actions", "/api/v1/admin/reports", "/api/v1/admin/operations") // update: Private account views.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))

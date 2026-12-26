@@ -101,7 +101,9 @@ class McpSecurity {
                     res.setStatus(403);
                     return;
                 }
-                if (req.getContentLengthLong()>16384 || req.getRequestURI().length()>256
+                // update: Only authenticated tool calls need room for a full CV and its JSON-RPC envelope.
+                int limit = "/mcp".equals(req.getRequestURI()) ? 256*1024 : 16384;
+                if (req.getContentLengthLong()>limit || req.getRequestURI().length()>256
                         || req.getQueryString()!=null && req.getQueryString().length()>4096) {
                     res.setStatus(413);
                     return;

@@ -11,3 +11,13 @@ See [build instructions](BUILD.md#15-cv-editor) and the [product contract](PROJE
 **Review.** What changes after an edit? The revision. What protects ownership uniqueness? A database constraint. Why count bytes? One displayed character can require several bytes.
 
 **Evidence** — Six PostgreSQL and foundation tests passed, including an incomplete project round trip and invalid input cases. Angular lint passed.
+
+## 3.2 Protect saves across clients
+
+The [controller](../backend/src/main/java/org/madethis/platform/cv/CvController.java) passes the session owner's ID into [CvService](../backend/src/main/java/org/madethis/platform/cv/CvService.java). A GET returns an empty revision zero until the first successful PUT. [CvStore](../backend/src/main/java/org/madethis/platform/cv/CvStore.java) locks the account row, which exists even before a first draft. PostgreSQL checks the revision again in the write itself.
+
+Imagine two writers loading revision 4. One commits revision 5. The other receives HTTP 409 with `VERSION_CONFLICT` and `latestRevision: 5`. It must review the new version. A rolling minute permits thirty saves even across restarts. The [MCP tools](MCP.md) use this same service. V23 marks older OAuth connections as ineligible for private drafts until reconnection. A write grant alone returns a new revision only.
+
+**Review.** Who supplies the owner? Spring Security. What prevents two first saves? Account locking and a unique index. Does saving require a website? No.
+
+**Evidence** — Four browser API tests passed first. Then 23 backend tests including MCP consent, revisions and database limits passed. Angular lint and production build passed. GitHub's earlier main run 51912519762 succeeded.

@@ -115,7 +115,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 **Goal** — Create and print a CV without claiming a name or publishing. Covers C07, C09, C13, C15, C16 and C19.
 
 - [x] **3.1** Define the versioned CV format, typed API models, JSONB migration and size limits. Round-trip an incomplete draft and reject malformed or oversized input. [Lesson](CV.md#31-store-a-private-draft).
-- [ ] **3.2** Implement owner-only draft reads and saves with expected revisions. After service tests pass, connect `get_my_cv` and `update_my_cv` to the same paths. Check access scopes and reject stale updates.
+- [x] **3.2** Implement owner-only draft reads and saves with expected revisions. After service tests pass, connect `get_my_cv` and `update_my_cv` to the same paths. Check access scopes and reject stale updates. [Lesson](CV.md#32-protect-saves-across-clients).
 - [ ] **3.3** Build the guided form and shared live preview. Edit personal details offline, validate fields inline and switch between editing and preview on a phone.
 - [ ] **3.4** Add education, experience, projects, skills and optional sections. Test keyboard reordering, entry and bullet limits, dates, long text and link restrictions.
 - [ ] **3.5** Implement debounced autosave, ordered requests, retries and unsaved-change warnings. Simulate slow responses and network loss. A previous save cannot clear a later edit.

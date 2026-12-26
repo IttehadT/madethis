@@ -26,7 +26,7 @@ Use the [build guide](BUILD.md#13-phase-7-mcp-lab). Local data is synthetic. Ext
 
 Try `get_my_status` with an empty object, then add an `owner` property. The SDK rejects the second call during JSON schema validation. Check `isError` before reading structured content. The precise SDK message may change.
 
-**Review.** Who selects the account? The signed subject. Can availability reserve a name? No, search is only a snapshot. Why omit CV tools? The editor and publishing services arrive in Phases 3 and 4.
+**Review.** Who selects the account? The signed subject. Can availability reserve a name? No, search is only a snapshot. Can an older approval read a private draft? No. Reconnect to review the expanded read permission.
 
 **Checked** — 12 backend checks passed, including the exact status fields and rejection of extra arguments.
 
@@ -57,11 +57,13 @@ Open **Settings → Sessions and access → Connect an MCP client**. On the nati
 | Permission | Tool | Input and result |
 | --- | --- | --- |
 | `profile:read` or `handle:claim` | `check_handle` | `{"handle":"my-name"}` returns validity, availability and a normalized handle. |
+| `profile:read` | `get_my_cv` | New approvals can read the full private draft including contact fields and the revision. |
+| `profile:write` | `update_my_cv` | Send the complete document with expectedRevision. Returns just the new revision. A conflict requires a separate read and review. |
 | `profile:read` | `get_my_status` | `{}` returns website status, name, publication, applied mode and DNS state. |
 | `handle:claim` | `claim_handle` | `{"handle":"my-name"}` reserves one unpublished name or returns a policy error. |
 | `dns:request` | `request_domain_change` | `{"destination":"target.pages.dev"}` returns an expiring preview and a link to Settings. |
 
-The [browser lab](../frontend/e2e/mcp.lab.ts) handles OAuth in Node and the browser, then supplies the resulting short-lived access token to [Inspector](https://github.com/modelcontextprotocol/inspector) 2.20.0 over Streamable HTTP. The command line contains only a private config path. The SDK's `tools/list` returns schema descriptions for the four implemented tools. A call still requires its own scope. The client can never authorize an administrative or mail action. Local checks use synthetic accounts and a simulated DNS provider. Testing an actual deployed client is reserved for 8.11.
+The [browser lab](../frontend/e2e/mcp.lab.ts) handles OAuth in Node and the browser, then supplies the resulting short-lived access token to [Inspector](https://github.com/modelcontextprotocol/inspector) 2.20.0 over Streamable HTTP. The command line contains only a private config path. The SDK's `tools/list` returns schema descriptions for the currently implemented tools. A call still requires its own scope. The client can never authorize an administrative or mail action. Local checks use synthetic accounts and a simulated DNS provider. Testing an actual deployed client is reserved for 8.11.
 
 **What the tests taught us.** A shared peer address exhausted the real request budget across backend test cases. Each simulated browser now has an independent peer. In the browser, Settings avoids extra requests by fetching help only when opened and proposals only for a connected DNS client. The rate limits remain unchanged. After disconnect, the direct HTTP call reports 401 and the CLI returns structured `auth_required`. Both checks must pass.
 

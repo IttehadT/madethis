@@ -1453,7 +1453,7 @@ Use the prepared PowerShell tools, test database and preview in sections 2–4. 
 
 ### Publishing the earlier phase commits
 
-The owner authorized publishing the 35 pending commits through Phase 8.5. [GitHub run 51912519762](https://github.com/IttehadT/madethis/actions/runs/51912519762) checks [4ef83bd](https://github.com/IttehadT/madethis/commit/4ef83bd732a4ccdc04f229f9ff179d0f6c53d78b). The refspec before the colon selects the local branch. The destination after it updates GitHub main. Git refuses a divergent history. Compare the server hash before advancing local main with `--ff-only`. The new editor branch starts at the same commit.
+The owner authorized publishing the 35 pending commits through Phase 8.5. [GitHub run 51912519762](https://github.com/IttehadT/madethis/actions/runs/51912519762) passed for [4ef83bd](https://github.com/IttehadT/madethis/commit/4ef83bd732a4ccdc04f229f9ff179d0f6c53d78b). The refspec before the colon selects the local branch. The destination after it updates GitHub main. Git refuses a divergent history. Compare the server hash before advancing local main with `--ff-only`. The new editor branch starts at the same commit.
 
 ```powershell
 git ls-remote --heads origin
@@ -1496,5 +1496,30 @@ git add -- docs backend/src frontend/src/app/features/cv infra/scripts/runtime.s
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: validate versioned private CV documents and store one draft per owner"
+git status --short --branch
+```
+
+### Checkpoint 3.2
+
+[Lesson](CV.md#32-protect-saves-across-clients)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest" test
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,McpTest,FoundationTest" verify
+Set-Location ../frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account/account.html e2e/mcp.lab.ts
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+# Restart the local backend as in section 3 to apply V22 and V23.
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src frontend/e2e/mcp.lab.ts frontend/src/app/features/account/account.html infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: share revision-checked private CV saves between sessions and consented MCP clients"
 git status --short --branch
 ```

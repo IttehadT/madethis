@@ -9,6 +9,13 @@
 package org.madethis.platform.cv;
 
 import java.util.*;
+import org.madethis.platform.auth.AccountSessions.Member;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.madethis.platform.PostgresIntegrationTest;
@@ -20,6 +27,50 @@ import static org.assertj.core.api.Assertions.*;
 @Transactional
 class CvTest extends PostgresIntegrationTest {
     @Autowired JdbcTemplate db; // Spring provides the same data source used by the app.
+
+    @Autowired MockMvc mvc;
+    @Autowired CvService service;
+    private final String path = "/api/v1/me/cv", host = "127.0.0.1:4200";
+
+    // Test the real session boundary using an active grant tied to this synthetic account.
+    private Member member() {
+        UUID id = user(), grant = UUID.randomUUID();
+        db.update("INSERT INTO platform.access_grants(id,user_id,kind,method) VALUES (?,?,'BROWSER','password')",grant,id);
+        return new Member(id,grant);
+    }
+
+    private MockHttpServletRequestBuilder browser(MockHttpServletRequestBuilder request, Member actor) {
+        return request.header("Host",host).header("Origin","http://"+host)
+                .with(authentication(UsernamePasswordAuthenticationToken.authenticated(actor,null,List.of())))
+                .with(r->{ r.setRemoteAddr("192.0.2.97"); return r; });
+    }
+
+    private MockHttpServletRequestBuilder save(Member actor,long revision,String fields) {
+        return browser(put(path),actor).contentType("application/json").content(payload(revision,fields))
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader());
+    }
+
+    @Test void privateSavesAreRevisionCheckedAndRequireProof() throws Exception {
+        var owner=member();
+        mvc.perform(browser(get(path),owner)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0));
+        mvc.perform(browser(put(path),owner).content(payload(0,"")).contentType("application/json"))
+                .andExpect(status().isForbidden());
+        mvc.perform(save(owner,0,",\"personal\":{\"fullName\":\"Private\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(save(owner,0,"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERSION_CONFLICT")).andExpect(jsonPath("$.latestRevision").value(1));
+        mvc.perform(browser(get(path),member())).andExpect(jsonPath("$.document.personal.fullName").value(""));
+        mvc.perform(browser(get(path),owner)).andExpect(jsonPath("$.document.personal.fullName").value("Private"));
+        mvc.perform(save(owner,1,",\"unexpected\":true")).andExpect(status().isBadRequest());
+        mvc.perform(save(owner,1,"").content(new byte[257025])).andExpect(status().isPayloadTooLarge());
+        mvc.perform(save(owner,1,"")).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+    }
+
+    @Test void rollingLimitIsSharedByEveryWriter() {
+        UUID owner=user();
+        for (int i=0;i<30;i++) service.save(owner,payload(i,""));
+        assertThatThrownBy(()->service.save(owner,payload(30,""))).hasMessage("SAVE_LIMIT");
+    }
 
     private UUID user() {
         UUID id = UUID.randomUUID();

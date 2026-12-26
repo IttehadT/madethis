@@ -1,11 +1,158 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Installation, account, handle, DNS, webmail and MCP API",
+    "title": "Installation, account, CV, handle, DNS, webmail and MCP API",
     "version": "8.3.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/cv": {
+      "get": {
+        "summary": "Read the private draft or an empty revision zero",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner draft with all defaults filled in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "document": {
+                      "$ref": "#/components/schemas/CvDocument"
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "document"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid session or proof"
+          },
+          "429": {
+            "description": "Request limit"
+          }
+        }
+      },
+      "put": {
+        "summary": "Save up to 250 KiB at the expected revision",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "document": {
+                    "$ref": "#/components/schemas/CvDocument"
+                  }
+                },
+                "required": [
+                  "expectedRevision",
+                  "document"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Owner draft with all defaults filled in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "document": {
+                      "$ref": "#/components/schemas/CvDocument"
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "document"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid CV"
+          },
+          "403": {
+            "description": "Invalid session or proof"
+          },
+          "409": {
+            "description": "Changed elsewhere",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": "VERSION_CONFLICT"
+                    },
+                    "latestRevision": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "latestRevision"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Document too large"
+          },
+          "429": {
+            "description": "Request limit"
+          }
+        }
+      }
+    },
     "/api/v1/admin/operations": {
       "get": {
         "summary": "Review current operational counts and alerts",
@@ -3002,6 +3149,321 @@
       }
     },
     "schemas": {
+      "CvDocument": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "const": 1
+          },
+          "personal": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "fullName": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "headline": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 1500
+              },
+              "location": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "phone": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "photoId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "url": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "pattern": "^(?:[hH][tT][tT][pP][sS]://.*)?$"
+                    }
+                  },
+                  "required": []
+                },
+                "maxItems": 10
+              }
+            },
+            "required": []
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]{3}-(?:0[1-9]|1[0-2]))?$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]{3}-(?:0[1-9]|1[0-2]))?$"
+                },
+                "current": {
+                  "type": "boolean"
+                },
+                "institution": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "degree": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "grade": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "details": {
+                  "type": "string",
+                  "maxLength": 1500
+                }
+              },
+              "required": []
+            },
+            "maxItems": 25
+          },
+          "experience": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]{3}-(?:0[1-9]|1[0-2]))?$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]{3}-(?:0[1-9]|1[0-2]))?$"
+                },
+                "current": {
+                  "type": "boolean"
+                },
+                "employer": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 1500
+                },
+                "bullets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "maxItems": 10
+                }
+              },
+              "required": []
+            },
+            "maxItems": 25
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "role": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "technologies": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 1500
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^(?:[hH][tT][tT][pP][sS]://.*)?$"
+                },
+                "source": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^(?:[hH][tT][tT][pP][sS]://.*)?$"
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]{3}-(?:0[1-9]|1[0-2]))?$"
+                }
+              },
+              "required": []
+            },
+            "maxItems": 25
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "items": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "required": []
+            },
+            "maxItems": 25
+          },
+          "additional": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "organization": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9][0-9]{3}-(?:0[1-9]|1[0-2]))?$"
+                },
+                "details": {
+                  "type": "string",
+                  "maxLength": 1500
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^(?:[hH][tT][tT][pP][sS]://.*)?$"
+                }
+              },
+              "required": []
+            },
+            "maxItems": 25
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "classic",
+                  "modern",
+                  "editorial",
+                  "compact"
+                ]
+              },
+              "pageSize": {
+                "type": "string",
+                "enum": [
+                  "A4",
+                  "Letter"
+                ]
+              },
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "experience",
+                    "education",
+                    "projects",
+                    "skills",
+                    "additional"
+                  ]
+                },
+                "maxItems": 5,
+                "uniqueItems": true,
+                "minItems": 5
+              },
+              "publicFields": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "experience",
+                    "education",
+                    "projects",
+                    "skills",
+                    "additional",
+                    "personal.fullName",
+                    "personal.headline",
+                    "personal.summary",
+                    "personal.location",
+                    "personal.email",
+                    "personal.phone",
+                    "personal.links",
+                    "personal.photoId"
+                  ]
+                },
+                "maxItems": 13,
+                "uniqueItems": true
+              },
+              "indexable": {
+                "type": "boolean"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "schemaVersion"
+        ]
+      },
       "Operations": {
         "type": "object",
         "additionalProperties": false,
