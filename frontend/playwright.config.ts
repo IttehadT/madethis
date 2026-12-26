@@ -16,11 +16,13 @@ export default defineConfig({
   // Export a default configuration for the test runner.
   // update: The two-account lab has a separate sign-in budget window. Select it explicitly.
   testMatch:
-    process.env['MAIL_LAB'] === 'true'
-      ? '**/webmail.lab.ts'
-      : process.env['HANDLE_LAB'] === 'true'
-        ? '**/handles.lab.ts'
-        : '**/*.spec.ts',
+    process.env['MCP_LAB'] === 'true'
+      ? '**/mcp.lab.ts'
+      : process.env['MAIL_LAB'] === 'true'
+        ? '**/webmail.lab.ts'
+        : process.env['HANDLE_LAB'] === 'true'
+          ? '**/handles.lab.ts'
+          : '**/*.spec.ts',
   testDir: './e2e', // Only discover tests in e2e.
   workers: 1, // Run examples sequentially.
   timeout: 30000, // Limit each test to 30 seconds.

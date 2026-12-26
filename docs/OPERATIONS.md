@@ -72,7 +72,8 @@ if (-not (Test-Path -LiteralPath .env.secrets)) {
 | SESSION_SECRET / signing key file | Stable session and OAuth signing material where needed. Rotate carefully |
 | GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET | GitHub OAuth application |
 | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Google OAuth client |
-| OAUTH_ISSUER_KEY_FILE / OAUTH_KEY_ID | Authorization server signing key material (protected file) |
+| OAUTH_ISSUER_KEY_FILE | Protected RSA private JWK with a stable embedded `kid` and at least 2048 bits |
+| MCP_CLIENT_ID, MCP_REDIRECT_URI, MCP_CLIENT_SECRET_HASH | One client, exact HTTPS callback without query or fragment and a protected Spring `{bcrypt}` hash |
 | CLOUDFLARE_ZONE_ID, CLOUDFLARE_ACCOUNT_ID | Operational provider IDs, may change with domain |
 | CF_DNS_TOKEN | Zone-scoped DNS edit/read only |
 | CF_EMAIL_ROUTING_TOKEN | Minimum required sender/destination/routing scopes, possibly account scope for verified destinations |
@@ -300,6 +301,12 @@ Provider submission over TLS (587 STARTTLS or 465 implicit TLS per regional docs
 The requested mail experience is webmail only. No Postfix/Dovecot/mailcow mailbox cluster, no IMAP/POP/client SMTP endpoint and no user-supplied relay credentials. Implementing those would introduce additional operational and abuse risks beyond the current project.
 
 ### 3.6 MCP authorization
+
+The [native lab](BUILD.md#13-phase-7-mcp-lab) runs only on the exact loopback issuer. The launcher supplies `MCP_LOCAL=true` and generates ignored test keys on first start. Never set that flag outside local development. The server refuses to enable a nonlocal issuer without `MCP_ENABLED=true`. Public configuration stays in the installation file. Inject the operator settings in the table above through protected runtime configuration. No keys go in Angular, URLs, Git or logs.
+
+Before any live trial, protect the database volume, backups and signing key. Spring JDBC stores redeemable credentials in `oauth2_authorization`. Restrict runtime database access and prevent query or header capture. Scope the operator registration to the one approved confidential client. Public clients and dynamic registration are unsupported. Require a fresh connection after changing the domain, callback, registration or signing key. Revoke outstanding grants and browser consent state before deployment changes or restoring a backup. If disabling MCP in an incident, disable the runtime flag, restart and check that discovery and tool calls fail. Review already approved DNS jobs separately. No queued change should be retried blindly.
+
+For 8.11 record endpoint, tested client and plan, registration, approved scopes, denial results, expiry, rotation, disconnect and evidence of owner approval with synthetic data. The local lab passes a token from its own OAuth client to the Inspector. It does not test a hosted connector's own OAuth implementation.
 
 Spring Security Authorization Server issuer derived from configured main origin, protected resource metadata and exact `/mcp` endpoint. Generate protected signing key with stable key ID and store encrypted/private backup. Configure resource server audience/issuer validation and authorization code with PKCE. Persistent registered clients/grants/consents. Validate target client registration, exact redirects, OAuth consent, token scope, resource parameter and revocation. Use official Inspector in local and controlled public smoke test. Document actual tested ChatGPT/Claude client combination, plan support, connection URL and user steps. Custom connectors and tool actions may vary by account/client. No OpenAI/Anthropic model API charge is incurred solely by exposing MCP. Do not leak auth session or provider credentials. Origin and Host validate every endpoint, especially sibling subdomains. Enable MCP only when authorized end-to-end and cross-account tests pass.
 

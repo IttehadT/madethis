@@ -49,3 +49,22 @@ In [Settings](../frontend/src/app/features/account/settings.ts), `decide(id, tru
 **Review.** Does opening the link execute it? No. Can a second connection take over the first request? No, the original grant is required. Why check expiry on reads? Scheduled cleanup can run late.
 
 **Checked** — 31 backend checks passed, including replay, consent loss, expiry, cancellation, stale claims and CSRF. Angular lint and build passed.
+
+## 7.6 Verify and disconnect
+
+Open **Settings → Sessions and access → Connect an MCP client**. On the native preview the resource is `http://127.0.0.1:4200/mcp`. The pre-registered client is `local-lab` with loopback callback `http://127.0.0.1:8765/callback`. Start signed in. Request only the permissions you need and review the client name and effects before choosing Allow access. Deny access leaves no connection. [Settings](../frontend/src/app/features/account/settings.html) lists the public client ID, scopes, last activity and deadline. To end access, complete the security check and choose Disconnect, then Confirm revocation.
+
+| Permission | Tool | Input and result |
+| --- | --- | --- |
+| `profile:read` or `handle:claim` | `check_handle` | `{"handle":"my-name"}` returns validity, availability and a normalized handle. |
+| `profile:read` | `get_my_status` | `{}` returns website status, name, publication, applied mode and DNS state. |
+| `handle:claim` | `claim_handle` | `{"handle":"my-name"}` reserves one unpublished name or returns a policy error. |
+| `dns:request` | `request_domain_change` | `{"destination":"target.pages.dev"}` returns an expiring preview and a link to Settings. |
+
+The [browser lab](../frontend/e2e/mcp.lab.ts) handles OAuth in Node and the browser, then supplies the resulting short-lived access token to [Inspector](https://github.com/modelcontextprotocol/inspector) 2.20.0 over Streamable HTTP. The command line contains only a private config path. The SDK's `tools/list` returns schema descriptions for the four implemented tools. A call still requires its own scope. The client can never authorize an administrative or mail action. Local checks use synthetic accounts and a simulated DNS provider. Testing an actual deployed client is reserved for 8.11.
+
+**What the tests taught us.** A shared peer address exhausted the real request budget across backend test cases. Each simulated browser now has an independent peer. In the browser, Settings avoids extra requests by fetching help only when opened and proposals only for a connected DNS client. The rate limits remain unchanged. After disconnect, the direct HTTP call reports 401 and the CLI returns structured `auth_required`. Both checks must pass.
+
+**Review.** Where does the verifier stay? In the Node lab client. What happens if a signed token is still within its lifetime after disconnect? The database check rejects it. Does approving a DNS request mean the provider has finished? No, the ordinary job must still complete and verify its result.
+
+**Checked** — 122 backend, 7 Node and 3 Angular tests passed. Format, lint, production build, 6 native Edge tests, 1 Inspector lab and 3 gateway checks passed. The gateway skipped 3 native-only cases.

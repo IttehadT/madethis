@@ -44,11 +44,14 @@ class AccessRepository {
                 """).param("id", member.grant()).param("owner", member.owner()).update() == 1;
     }
 
-    record Device(UUID id, String kind, String method, java.time.OffsetDateTime lastSeen, boolean current) {}
+    record Device(UUID id, String kind, String method, java.time.OffsetDateTime lastSeen, boolean current,
+                  java.time.OffsetDateTime expiresAt, String client, String permissions) {}
 
     java.util.List<Device> devices(AccountSessions.Member member) {
         return db.sql("""
-                SELECT id,kind,method,last_seen,id=:grant AS current FROM platform.access_grants
+                SELECT g.id,kind,method,last_seen,g.id=:grant AS current,expires_at,
+                       coalesce(a.registered_client_id,'') AS client,coalesce(a.authorized_scopes,'') AS permissions
+                FROM platform.access_grants g LEFT JOIN oauth2_authorization a ON a.connection=g.id
                 WHERE user_id=:owner AND expires_at>statement_timestamp()
                 AND (kind='MCP' OR last_seen>statement_timestamp()-interval '30 minutes')
                 ORDER BY last_seen DESC LIMIT 50

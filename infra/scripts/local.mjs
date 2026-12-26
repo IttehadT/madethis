@@ -28,7 +28,7 @@ const publicKeys = [ // Only these keys describe the public installation.
 const runtimeKeys = [ // Keep process and provider switches private to the runtime.
   // Select the environment, database and incoming integrations.
   'APP_ENV', 'DB_URL', 'DB_USER', 'DNS_ENABLED', 'EMAIL_ROUTING_ENABLED',
-  'WEBMAIL_SEND_ENABLED', 'MCP_ENABLED', // Outgoing mail and MCP also stay disabled locally.
+  'WEBMAIL_SEND_ENABLED', 'MCP_ENABLED', // Keep live mail and MCP disabled. Only the native lab gets a separate loopback flag.
 ];
 
 /** Each file has a separate allowlist. A mistake must never put a password into public metadata. */

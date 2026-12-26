@@ -8,6 +8,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | Rebuild or run tests | [Tools](#2-select-local-tools), [Java and PostgreSQL](#3-database-and-backend), [Angular](#4-angular-and-browser-checks) |
 | Search, claim and release a name | [Phase 2 lab](#10-phase-2-handles-lab) and [wildcard routing](#native-wildcard-check) |
 | Set up external hosting in simulation | [Phase 5 DNS lab](#11-phase-5-dns-lab) and [recovery lessons](DNS.md) |
+| Test a connected MCP client and revoke access | [Native MCP lab](#13-phase-7-mcp-lab) and [six lessons](MCP.md) |
 | Try the private Inbox and local relay | [Webmail commands](#12-phase-6-webmail-lab) and [walkthrough](WEBMAIL.md) |
 | Test account email without a provider | [Account mail checks](#account-mail-checks) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
@@ -1058,6 +1059,34 @@ The focused tests simulate provider outages and pending cleanup. The [operator g
 
 Read [the lessons](MCP.md). From the root, use sections 2 and 3 and the disposable PostgreSQL instance. Check each result for zero failures and review the working diff and untracked files before staging. The Git commands record local history. Stop for unrelated changes and never replay existing commits. These steps do not push or enable providers.
 
+### Run the complete demonstration
+
+Use three terminals with the repository as the current folder. Follow sections 2 and 3 for the Windows toolchain, native PostgreSQL, backend build and launch. Start Angular in the second terminal as in section 4. After proxy changes, restart Angular once. The local issuer must be exactly `http://127.0.0.1:4200`. Neither localhost nor the separate Nginx preview is the registered issuer. The first start generates two private test files under `.local`. Do not display or commit them. This lab does not need Docker, hosted PostgreSQL, model credits or provider keys.
+
+In the third terminal, load the environment from section 2. Install the pinned [Inspector](https://github.com/modelcontextprotocol/inspector) once into the ignored local folder. A fresh npm cache needs network access for this installation. Run the browser test in its own rate window. Use disposable local data. Each run registers a synthetic account, reserves a fresh name and queues simulated DNS. It disconnects the client and leaves the synthetic account in the development database. The automated backend tests use a separate disposable database.
+
+```powershell
+npm.cmd install --prefix .local/mcp-inspector --ignore-scripts --no-audit --no-fund --save-exact @modelcontextprotocol/inspector@2.20.0
+if ($LASTEXITCODE) { throw 'Inspector installation failed' }
+$metadata = Invoke-RestMethod 'http://127.0.0.1:4200/.well-known/oauth-protected-resource/mcp'
+if ($metadata.resource -ne 'http://127.0.0.1:4200/mcp') { throw 'Check the native backend and restart the Angular proxy' }
+Push-Location frontend
+try {
+  $env:EDGE_BROWSER = 'true'
+  $env:MCP_LAB = 'true'
+  Start-Sleep -Seconds (62 - (Get-Date).Second)
+  npm.cmd run e2e
+  if ($LASTEXITCODE) { throw 'Check the failing browser step' }
+} finally {
+  Remove-Item Env:MCP_LAB -ErrorAction SilentlyContinue
+  Pop-Location
+}
+```
+
+Expect one passing test. The [lab source](../frontend/e2e/mcp.lab.ts) uses the real signup and consent pages. Playwright intercepts the loopback callback, then Node authenticates the registered client. Inspector reads a fresh private config for each command. The test removes each file after the command. If the run is interrupted, disconnect the affected grant in Settings and remove only that interrupted test's private file. Keep recordings, traces, raw request headers and callback URLs private.
+
+For HTTP 429, wait for the next allowance before a fresh run. A 401 after disconnect and the Inspector's `auth_required` are expected. An earlier 401 calls for checking the issuer, exact resource and grant status. Review [the operator checklist](OPERATIONS.md#36-mcp-authorization) before any external integration.
+
 ### Checkpoint 7.1
 
 ```powershell
@@ -1169,3 +1198,44 @@ git status --short --branch
 ```
 
 See [checkpoint 7.5](MCP.md#75-review-a-dns-proposal) for the expected outcome and recovery notes.
+
+### Checkpoint 7.6
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+# Restart the backend using section 3 and Angular using section 4. Use separate terminals.
+node --test --test-isolation=none infra/scripts/local.test.mjs infra/email-worker/worker.test.mjs
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account e2e/mcp.lab.ts playwright.config.ts
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run test:ci
+npm.cmd run build
+$env:EDGE_BROWSER = 'true'
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+npm.cmd run e2e
+Set-Location ..
+# Run the complete demonstration above in its own rate window.
+# For the local gateway, use the native wildcard check to start it and stop it afterward.
+Set-Location frontend
+try {
+  $env:TEST_GATEWAY = 'true'
+  npm.cmd run e2e
+} finally {
+  Remove-Item Env:TEST_GATEWAY -ErrorAction SilentlyContinue
+  Set-Location ..
+}
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features/account frontend/e2e/mcp.lab.ts frontend/playwright.config.ts infra/nginx.conf.template infra/scripts/local.mjs README.md .env.example .env.secrets.example
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: verify scoped MCP connections and disconnect with the official Inspector"
+git status --short --branch
+```
+
+See [checkpoint 7.6](MCP.md#76-verify-and-disconnect) for the expected outcome and recovery notes.

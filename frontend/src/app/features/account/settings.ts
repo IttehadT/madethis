@@ -29,6 +29,9 @@ interface Device {
   kind: 'BROWSER' | 'MCP';
   method: string;
   lastSeen: string;
+  expiresAt: string; // The access deadline is independent of last activity.
+  client: string; // Public client ID for MCP grants.
+  permissions: string; // Exact scope names from this connection's consent.
   current: boolean;
 }
 
@@ -52,6 +55,9 @@ export class Settings {
   readonly choose = output<{ provider: string; action: string; alternate: boolean }>(); // Ask the parent to start consent.
   private readonly api = inject(AccountApi);
   protected readonly profile = signal<Profile | null>(null); // Null while loading or after session expiry.
+  protected readonly setup = signal<{ resource: string; client: string; local: boolean } | null>(
+    null,
+  );
   private readonly dashboard = viewChild(HandleDashboard); // Refresh the existing DNS view after approval.
   protected readonly proposals = signal<Proposal[]>([]); // A single active claim can have one request.
   protected readonly busy = signal(false);
@@ -61,18 +67,43 @@ export class Settings {
   protected readonly pending = signal<{ action: 'revoke' | 'unlink'; value: string } | null>(null); // Review before removal.
 
   constructor() {
-    void this.load();
+    void this.load(); // Private actions and grants must be refreshed after every change.
   } // No credential is requested until the visitor chooses to recheck.
 
   // update: A rejected release may also require a fresh server check of this browser's permissions.
   protected async load(): Promise<void> {
     try {
       this.proposals.set([]); // Never keep a proposal from a prior session.
-      this.profile.set(await this.api.get<Profile>('me')); // Always use the server's own view of linked accounts.
-      await this.review();
+      const profile = await this.api.get<Profile>('me'); // One server snapshot of the current devices.
+      this.profile.set(profile);
+      // Accounts without a connected DNS client have no proposals. Save their limited request budget.
+      if (
+        profile.devices.some(
+          (device) =>
+            device.kind === 'MCP' && device.permissions.split(',').includes('dns:request'),
+        )
+      )
+        await this.review();
     } catch (err) {
       this.profile.set(null); // Do not leave stale private information on screen.
       this.error.set(this.api.explain(err));
+    }
+  }
+
+  /** A disabled server has no setup route. Keep disconnect controls available in either case. */
+  protected readonly setupMessage = signal('Loading connection details…');
+  protected async connectionInfo(open: boolean): Promise<void> {
+    if (!open || this.setup()) return; // Fetch once, only when someone actually opens the instructions.
+    try {
+      this.setup.set(
+        await this.api.get<{ resource: string; client: string; local: boolean }>('connections'),
+      );
+    } catch (err) {
+      this.setupMessage.set(
+        err instanceof HttpErrorResponse && err.status === 404
+          ? 'MCP is disabled on this installation.'
+          : this.api.explain(err),
+      );
     }
   }
 

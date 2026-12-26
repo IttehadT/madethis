@@ -29,6 +29,16 @@ section {
   border-top: var(--hairline);
   padding-block: var(--xl) var(--md);
 }
+// Keep setup help compact until the owner chooses to connect a client.
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--blue);
+  padding-block: var(--sm);
+}
+details p {
+  padding-block: var(--xs);
+}
 .summary,
 .row,
 form,

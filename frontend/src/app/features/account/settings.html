@@ -155,6 +155,31 @@
   </section>
   <section>
     <h2>Sessions and access</h2>
+    <!-- Native disclosure works with both the keyboard and a touchscreen. -->
+    <details #help (toggle)="connectionInfo(help.open)">
+      <summary>Connect an MCP client</summary>
+      @if (setup(); as info) {
+        <p>
+          Use Streamable HTTP with <strong>{{ info.resource }}</strong>
+        </p>
+        <p>
+          Start in the registered client <strong>{{ info.client }}</strong> while signed in here.
+          Check the address and permissions before allowing access.
+        </p>
+        <p>
+          Start with website status and availability. Reserving a name needs separate permission.
+          You review each DNS change here before it takes effect.
+        </p>
+        <p>To disconnect, confirm your identity above and choose Disconnect next to the client.</p>
+        @if (info.local) {
+          <p>
+            Local test only. Use the MCP lab in the build guide. No external client is configured.
+          </p>
+        }
+      } @else {
+        <p role="status">{{ setupMessage() }}</p>
+      }
+    </details>
     @for (device of user.devices; track device.id) {
       <div class="row">
         <div>
@@ -164,10 +189,16 @@
                 ? 'This browser'
                 : device.kind === 'BROWSER'
                   ? 'Other browser'
-                  : 'MCP client'
+                  : 'MCP client ' + device.client
             }}
-            · {{ name(device.method) }}</strong
-          >
+            @if (device.kind === 'BROWSER') {
+              · {{ name(device.method) }}
+            }
+          </strong>
+          @if (device.kind === 'MCP') {
+            <p>Permissions · {{ device.permissions.split(',').join(' · ') }}</p>
+            <p>Expires {{ device.expiresAt | date: 'medium' }}</p>
+          }
           <p>Last active {{ device.lastSeen | date: 'medium' }}</p>
         </div>
         @if (!device.current && user.recent) {
@@ -180,7 +211,7 @@
               [disabled]="busy()"
               (click)="pending.set({ action: 'revoke', value: device.id })"
             >
-              Revoke access
+              {{ device.kind === 'MCP' ? 'Disconnect' : 'Revoke access' }}
             </button>
           }
         }

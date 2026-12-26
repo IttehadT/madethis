@@ -63,25 +63,30 @@ class McpSecurity {
                     !jwt.getExpiresAt().isAfter(Instant.now()) || jwt.getIssuedAt()==null ||
                     jwt.getExpiresAt().isAfter(jwt.getIssuedAt().plusSeconds(600)) ||
                     !site.key.getKeyID().equals(jwt.getHeaders().get("kid"))) return invalid;
-            var scopes=jwt.getClaimAsStringList("scope");
+            var scopes=jwt.getClaimAsStringList("scope"); // Decode the list signed by our issuer.
             if (scopes==null || scopes.isEmpty() || !McpSite.SCOPES.containsAll(scopes)) return invalid;
-            var owner=UUID.fromString(jwt.getSubject());
+            var owner=UUID.fromString(jwt.getSubject()); // A client cannot override the subject in tool arguments.
             var grant=UUID.fromString(jwt.getClaimAsString("grant"));
+            // Re-read the actual consent. A signed token issued before a scope was removed must fail now.
+            // PostgreSQL's <@ asks whether every requested permission is in the approved set.
             var allowed=db.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM platform.access_grants g JOIN platform.users u ON g.user_id=u.id
+                        JOIN oauth2_authorization a ON a.connection=g.id AND a.principal_name=u.id::text
                         WHERE g.id=? AND g.user_id=? AND g.kind='MCP' AND g.expires_at>now()
+                        AND a.registered_client_id=? AND string_to_array(?,',') <@ string_to_array(a.authorized_scopes,',')
                         AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL)
-                    """,Boolean.class,grant,owner);
+                    """,Boolean.class,grant,owner,site.clientId,String.join(",",scopes));
             return Boolean.TRUE.equals(allowed) ? OAuth2TokenValidatorResult.success() : invalid;
         } catch (IllegalArgumentException | NullPointerException malformed) { return invalid; }
     }
 
     /** Apply a bounded per-owner limit. A single token cannot exceed its owner's allowance. */
     synchronized boolean admit(String subject,int limit) {
-        long window=System.currentTimeMillis()/60000;
+        long window=System.currentTimeMillis()/60000; // Integer division groups all requests in one UTC minute.
         if (minute!=window) { calls.clear(); minute=window; }
+        // Bound memory even when many different peers arrive at once.
         if (calls.size()>=2048 && !calls.containsKey(subject)) return false;
-        return calls.merge(subject,1,Integer::sum)<=limit;
+        return calls.merge(subject,1,Integer::sum)<=limit; // Start at one or add one atomically under the method lock.
     }
 
     /** One guard also protects future OAuth endpoints from forged origin and forwarded authority. */

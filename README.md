@@ -1,6 +1,8 @@
 # madethis
 
-[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). CV editing, PDF export, publishing and authenticated MCP tools remain planned.
+[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). CV editing, PDF export and publishing remain planned.
+
+**Try a connected client locally.** The [MCP lab](docs/MCP.md) uses the [official Inspector](https://github.com/modelcontextprotocol/inspector) over authenticated Streamable HTTP. Check an available name, read website status, reserve an unpublished name or suggest a DNS change for browser approval. See [the commands](docs/BUILD.md#13-phase-7-mcp-lab) for setup, testing and disconnect. There is no live connector or required model API.
 
 **Try private webmail locally.** Claim a name and complete the security check in [account settings](http://127.0.0.1:4200/account/settings). Open the mailbox, verify a synthetic address, simulate verification, activate and receive a sample. Reply to the selected address and refresh Sent. The local relay only simulates acceptance. An activated email name retires permanently on release. Read the [webmail lab](docs/WEBMAIL.md), [commands](docs/BUILD.md#12-phase-6-webmail-lab) and [live provider gates](docs/OPERATIONS.md#webmail-operator-checks).
 
@@ -26,7 +28,7 @@ The goal is a free, open-source service. Hosted pages share one wildcard DNS rec
 
 Use the [PowerShell setup](docs/OPERATIONS.md#22-public-metadata-and-secret-configuration) to create `.env.local` and `.env.secrets` from the examples. Keep the testing password local. Edit [config/project.env](config/project.env) to change the public identity. Leaving `BRAND_LOGO` blank displays the configured brand as text. The launcher derives a `.test` domain and rejects conflicting settings.
 
-For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, start the [Compose stack](docs/OPERATIONS.md#23-local-compose) with `node infra/scripts/local.mjs up`. [GitHub Actions verified](docs/BUILD.md#checking-the-github-run) Testcontainers and the full stack through Phase 1. Phase 2 has been tested locally.
+For the [verified native setup](docs/OPERATIONS.md#24-native-development-and-tests), run Spring and Angular on loopback and open [the preview](http://127.0.0.1:4200/). With a Docker engine, start the [Compose stack](docs/OPERATIONS.md#23-local-compose) with `node infra/scripts/local.mjs up`. [GitHub Actions verified](docs/BUILD.md#checking-the-github-run) Testcontainers and the full stack through Phase 1. Phases 2, 5, 6 and 7 have been tested locally.
 
 ## Technology
 
@@ -34,11 +36,11 @@ Versions selected and tested on 2026-12-25. See the [stack and compatibility ref
 
 | Area | Versions |
 | --- | --- |
-| Backend | Temurin 21.0.13.1, Maven 3.9.15 with Wrapper 3.3.4, Spring Boot 4.2.1, Spring AI 2.1.1 for the isolated transport test |
+| Backend | Temurin 21.0.13.1, Maven 3.9.15 with Wrapper 3.3.4, Spring Boot 4.2.1, Spring AI 2.1.1, Spring Security 7.2.1 for the MCP lab |
 | Frontend | Node 24.24.0, npm 11.21.3, Angular 22.3.4, CLI 22.3.2, TypeScript 6.0.3, Vitest 5.1.2 and Playwright 1.66.1 |
 | Services | PostgreSQL 18.7, Flyway managed by Boot, Nginx 1.30.2 and Compose 2.40.3 for configuration validation |
 
-Spring MVC, Security and Actuator serve the preview. Flyway manages the schema. JDBC runs the conditional token update in the account transaction. JPA joins with domain entities. The Angular page uses a typed reactive form. The MCP starter is restricted to the test classpath until authorization exists.
+Spring MVC, Security and Actuator serve the preview. Flyway manages the schema. JDBC runs the conditional token update in the account transaction. JPA joins with domain entities. The Angular page uses a typed reactive form. The native launcher enables the local MCP server on the Angular preview origin. External access remains off by default.
 
 ## Development workflow
 

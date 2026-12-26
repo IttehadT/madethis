@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 7 in progress.** Next is 7.6. See the [MCP lessons](MCP.md) and [commands](BUILD.md#13-phase-7-mcp-lab). No external client has been connected.
+**Phase 7 complete locally.** Pause for owner review before Phase 8.1. See the [MCP lessons](MCP.md) and [commands](BUILD.md#13-phase-7-mcp-lab). No external client has been connected.
 
 ## Where to look
 
@@ -89,6 +89,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 7.3 | [Read website status](MCP.md#73-read-website-status). 12 backend checks passed, including the exact status fields and rejection of extra arguments. | Next is 7.4. |
 | 2026-12-26 | 7.4 | [Reserve a name](MCP.md#74-reserve-a-name). 22 backend checks passed, including competing clients, malformed values and owner isolation. Angular lint and build passed. | Next is 7.5. |
 | 2026-12-26 | 7.5 | [Review a DNS proposal](MCP.md#75-review-a-dns-proposal). 31 backend checks passed, including replay, consent loss, expiry, cancellation, stale claims and CSRF. Angular lint and build passed. | Next is 7.6. |
+| 2026-12-26 | 7.6 | [Verify and disconnect](MCP.md#76-verify-and-disconnect). 122 backend, 7 Node and 3 Angular tests passed. Format, lint, production build, 6 native Edge tests, 1 Inspector lab and 3 gateway checks passed. The gateway skipped 3 native-only cases. | Owner review. |
 
 ## Open issues and decisions
 
@@ -99,6 +100,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 1.3, 8.8 | Delivery to a real inbox and production client addressing remain unverified. Short recipient and peer cooldowns reset with the Java process. | Keep live account mail disabled until [owner checks](OPERATIONS.md#33-login-and-account-mail-setup) confirm the domain, sender, restricted key, shared allowance and trusted gateway behavior. |
 | 5.6, 6.10, 8.8 | DNS checks used a local provider and mocked Cloudflare responses. | Verify the [live canary](OPERATIONS.md#external-dns-operator-checks) with the owner in 8.8. |
 | 6, 8.8 | Real mail routing, encrypted storage, external forwarding, SMTP approval and feedback remain unverified. | Follow [owner checks](OPERATIONS.md#webmail-operator-checks). Keep live flags off. [Oracle](https://docs.oracle.com/en-us/iaas/Content/Email/Concepts/overview.htm) cautions about personal correspondence. Check permission and free limits first. |
+| 7.6, 8.11 | The local Inspector uses a token from the lab client. Live client registration and public interoperability are unverified. | Follow the [operator checks](OPERATIONS.md#36-mcp-authorization) before advertising any deployed client. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

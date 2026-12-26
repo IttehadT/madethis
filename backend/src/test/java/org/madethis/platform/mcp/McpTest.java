@@ -38,6 +38,11 @@ class McpTest extends PostgresIntegrationTest {
     void setup() {
         db.update("INSERT INTO platform.users(id,email,status,email_verified_at) VALUES (?,?,'ACTIVE',now())",owner,owner+"@example.test");
         db.update("INSERT INTO platform.access_grants(id,user_id,kind,method) VALUES (?,?,'MCP','fixture')",grant,owner);
+        // Only direct JWT tests need a synthetic read grant. Flow tests obtain separate real consent.
+        db.update("""
+                INSERT INTO oauth2_authorization(id,registered_client_id,principal_name,authorization_grant_type,
+                    connection,authorized_scopes) VALUES (?,'local-lab',?,'authorization_code',?,'profile:read')
+                """,grant.toString(),owner.toString(),grant);
     }
 
     private final UUID other=UUID.randomUUID(); // A second account for ownership and contention tests.
@@ -112,7 +117,12 @@ class McpTest extends PostgresIntegrationTest {
     }
 
     MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder req,Member user) {
-        return req.header("Host",site.host).with(authentication(UsernamePasswordAuthenticationToken.authenticated(user,null,List.of())));
+        // This lab shares a Spring context with earlier suites. Give each synthetic browser
+        // its own peer address so unrelated tests do not exhaust the real per-IP allowance.
+        return req.with(request->{
+            request.setRemoteAddr("2001:db8::"+user.grant().toString().substring(0,4));
+            return request;
+        }).header("Host",site.host).with(authentication(UsernamePasswordAuthenticationToken.authenticated(user,null,List.of())));
     }
 
     MockHttpServletRequestBuilder start(Member user,String scope,String callback,String resource) {
@@ -364,8 +374,27 @@ class McpTest extends PostgresIntegrationTest {
         connect(user,"dns:request"); // A second connection must never authorize the first one's request.
         db.update("UPDATE oauth2_authorization SET authorized_scopes='profile:read' WHERE connection=?",original);
         mvc.perform(decision(user,pending,approve)).andExpect(status().isConflict());
+        assertThatThrownBy(()->decoder.decode(client)).isInstanceOf(JwtException.class); // The old scope was withdrawn.
         db.update("DELETE FROM platform.access_grants WHERE id=?",original);
         mvc.perform(decision(user,pending,approve)).andExpect(status().isConflict());
         assertThat(db.queryForObject("SELECT count(*) FROM platform.mcp_dns_requests WHERE id=?",Integer.class,pending)).isZero();
+    }
+
+    @Test
+    void settingsReturnOnlySafeConnectionDetailsAndPrivateApisRejectBearers() throws Exception {
+        var user=browser();
+        var token=connect(user,"profile:read handle:claim");
+        mvc.perform(as(get("/api/v1/me/connections"),user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resource").value(site.resource)).andExpect(jsonPath("$.client").value("local-lab"));
+        var settings=mvc.perform(as(get("/api/v1/auth/me"),user)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(settings).contains("permissions","local-lab","expiresAt","handle:claim").doesNotContain(token);
+        for (String path:List.of("/api/v1/me/mail","/api/v1/me/connections","/api/v1/auth/me")) {
+            mvc.perform(get(path).header("Host",site.host).header("Authorization","Bearer "+token))
+                    .andExpect(status().is4xxClientError()); // OAuth alone cannot open the dashboard.
+        }
+        var admin=post("/api/v1/admin/handles/"+UUID.randomUUID()+"/suspend");
+        mvc.perform(admin.header("Host",site.host).header("Authorization","Bearer "+token))
+                .andExpect(status().isForbidden()); // No administrative scope exists.
     }
 }

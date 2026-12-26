@@ -1,11 +1,343 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Installation, account, handle, DNS and webmail API",
-    "version": "7.5.0",
+    "title": "Installation, account, handle, DNS, webmail and MCP API",
+    "version": "7.6.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/connections": {
+      "get": {
+        "summary": "Read MCP endpoint and local setup information",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read MCP endpoint and local setup information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "MCP disabled or request unavailable"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          }
+        }
+      }
+    },
+    "/api/v1/me/connections/approval": {
+      "get": {
+        "summary": "Review a pending OAuth consent in the initiating browser",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review a pending OAuth consent in the initiating browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpApproval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "404": {
+            "description": "MCP disabled or request unavailable"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          }
+        },
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          }
+        ]
+      }
+    },
+    "/.well-known/oauth-protected-resource/mcp": {
+      "get": {
+        "summary": "Discover the protected MCP resource and issuer",
+        "responses": {
+          "200": {
+            "description": "OAuth metadata object"
+          },
+          "403": {
+            "description": "Host or origin denied"
+          },
+          "429": {
+            "description": "Request limit reached"
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource": {
+      "get": {
+        "summary": "Discover the installation's MCP resource",
+        "responses": {
+          "200": {
+            "description": "OAuth metadata object"
+          },
+          "403": {
+            "description": "Host or origin denied"
+          },
+          "429": {
+            "description": "Request limit reached"
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "summary": "Discover OAuth authorization code and refresh endpoints",
+        "responses": {
+          "200": {
+            "description": "OAuth metadata object"
+          },
+          "403": {
+            "description": "Host or origin denied"
+          },
+          "429": {
+            "description": "Request limit reached"
+          }
+        }
+      }
+    },
+    "/oauth2/jwks": {
+      "get": {
+        "summary": "Read public signing keys",
+        "responses": {
+          "200": {
+            "description": "OAuth metadata object"
+          },
+          "403": {
+            "description": "Host or origin denied"
+          },
+          "429": {
+            "description": "Request limit reached"
+          }
+        }
+      }
+    },
+    "/oauth2/authorize": {
+      "get": {
+        "summary": "Begin a registered authorization code flow",
+        "description": "Sign in before starting. Supply the registered redirect, resource, client, state, explicit scopes and S256 challenge.",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "response_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to login or browser consent"
+          },
+          "400": {
+            "description": "Invalid client, callback, resource or scope"
+          }
+        }
+      },
+      "post": {
+        "summary": "Allow or deny the saved request using the original browser",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Form fields are client_id, state, _csrf and one scope per approved permission. Omit scope to decline.",
+        "responses": {
+          "302": {
+            "description": "Return code or access_denied to the registered callback"
+          },
+          "403": {
+            "description": "Invalid consent proof or browser"
+          }
+        }
+      }
+    },
+    "/oauth2/token": {
+      "post": {
+        "summary": "Exchange a single-use code or rotate a refresh token",
+        "security": [
+          {
+            "mcpBasic": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Use HTTP Basic without browser cookies. Supply grant_type and resource. For authorization_code send code, redirect_uri and code_verifier. For refresh_token send refresh_token.",
+        "responses": {
+          "200": {
+            "description": "Short-lived access and rotating refresh token"
+          },
+          "400": {
+            "description": "Invalid grant or resource"
+          },
+          "401": {
+            "description": "Client authentication failed"
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "summary": "Send an authenticated MCP Streamable HTTP message",
+        "description": "Use JSON-RPC initialize and tools/list for the live schemas. See docs/MCP.md. No browser cookies are used for authentication.",
+        "security": [
+          {
+            "mcpBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Protocol result or tool error"
+          },
+          "202": {
+            "description": "Notification accepted"
+          },
+          "401": {
+            "description": "Missing, expired or revoked bearer"
+          },
+          "403": {
+            "description": "Host or origin denied"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "429": {
+            "description": "Request limit reached"
+          }
+        }
+      }
+    },
     "/api/v1/me/connections/actions": {
       "get": {
         "summary": "Read the signed-in owner's pending DNS request",
@@ -2228,6 +2560,8 @@
   },
   "components": {
     "securitySchemes": {
+      "mcpBearer": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "mcpBasic": { "type": "http", "scheme": "basic" },
       "mailWorker": { "type": "apiKey", "in": "header", "name": "X-Mail-Key" },
       "productionSession": {
         "type": "apiKey",
@@ -2298,6 +2632,56 @@
       }
     },
     "schemas": {
+      "McpSetup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resource": {
+            "type": "string",
+            "format": "uri"
+          },
+          "client": {
+            "type": "string"
+          },
+          "local": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resource",
+          "client",
+          "local"
+        ]
+      },
+      "McpApproval": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resource": {
+            "type": "string",
+            "format": "uri"
+          },
+          "client": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile:read",
+                "handle:claim",
+                "dns:request"
+              ]
+            }
+          }
+        },
+        "required": [
+          "resource",
+          "client",
+          "scopes"
+        ]
+      },
       "McpDecision": {
         "type": "object",
         "additionalProperties": false,
@@ -3166,6 +3550,9 @@
             ]
           },
           "method": { "type": "string" },
+          "client": { "type": "string" },
+          "permissions": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" },
           "lastSeen": {
             "type": "string",
             "format": "date-time"
@@ -3176,6 +3563,9 @@
           "id",
           "kind",
           "method",
+          "client",
+          "permissions",
+          "expiresAt",
           "lastSeen",
           "current"
         ],

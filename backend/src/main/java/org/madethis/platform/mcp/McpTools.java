@@ -26,17 +26,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import tools.jackson.databind.ObjectMapper;
 
-@Configuration(proxyBeanMethods=false)
+@Configuration(proxyBeanMethods=false) // Register the tool list and request adapter as Spring beans.
 @ConditionalOnProperty(name="spring.ai.mcp.server.enabled",havingValue="true")
 class McpTools {
-    private final ClaimService claims;
-    private final DnsService dns;
+    private final ClaimService claims; // The dashboard and the MCP client share the same reservation path.
+    private final DnsService dns; // Reads expose only a short status label.
     private final McpSecurity security;
     private final JdbcTemplate db;
-    private final ObjectMapper json;
+    private final ObjectMapper json; // Use the application's JSON writer for the text fallback.
     private static final Map<String,Object> TEXT=Map.of("type","string");
     private static final Map<String,Object> FLAG=Map.of("type","boolean");
-    private static final Map<String,Object> NAME=Map.of("type","string","minLength",1,"maxLength",32);
+    private static final Map<String,Object> NAME=Map.of("type","string","minLength",1,"maxLength",32); // Bound the handle before business validation.
 
     McpTools(ClaimService claims,DnsService dns,McpSecurity security,JdbcTemplate db,ObjectMapper json) {
         this.claims=claims;
@@ -46,16 +46,16 @@ class McpTools {
         this.json=json;
     }
 
-    private record Actor(Member member,Set<String> scopes) {}
+    private record Actor(Member member,Set<String> scopes) {} // Immutable identity follows one request across threads.
 
     @Bean
     McpServerCustomizer<WebMvcStatelessServerTransport.Builder> actorExtractor() {
-        return builder->builder.maxRequestSize(16384).contextExtractor(request->{
+        return builder->builder.maxRequestSize(16384).contextExtractor(request->{ // The SDK calls this extractor once per incoming HTTP request.
             var principal=request.principal().orElseThrow(); // The bearer filter has already validated this request.
             if (!(principal instanceof JwtAuthenticationToken auth)) throw new IllegalStateException("Missing MCP grant");
-            var jwt=auth.getToken();
-            var member=new Member(UUID.fromString(jwt.getSubject()),UUID.fromString(jwt.getClaimAsString("grant")));
-            var actor=new Actor(member,Set.copyOf(jwt.getClaimAsStringList("scope")));
+            var jwt=auth.getToken(); // The HTTP layer has already verified this token.
+            var member=new Member(UUID.fromString(jwt.getSubject()),UUID.fromString(jwt.getClaimAsString("grant"))); // Convert signed strings to typed UUIDs.
+            var actor=new Actor(member,Set.copyOf(jwt.getClaimAsStringList("scope"))); // A set makes scope membership explicit.
             return McpTransportContext.create(Map.of("actor",actor)); // Never pass on the actual token.
         });
     }
@@ -67,34 +67,35 @@ class McpTools {
     }
 
     private CallToolResult failure(String code) {
-        return CallToolResult.builder().isError(true).addTextContent(code).build();
+        return CallToolResult.builder().isError(true).addTextContent(code).build(); // Expected failures are protocol results.
     }
 
     private SyncToolSpecification tool(String name,String description,Set<String> scopes,boolean readOnly,
             Map<String,Object> input,Map<String,Object> output,BiFunction<Member,Map<String,Object>,Map<String,Object>> action) {
-        var spec=Tool.builder().name(name).description(description).inputSchema(schema(input)).outputSchema(schema(output))
-                .annotations(new ToolAnnotations(name,readOnly,false,readOnly,false,false)).build();
-        return new SyncToolSpecification(spec,(context,request)->{
-            if (!(context.get("actor") instanceof Actor actor) || Collections.disjoint(actor.scopes(),scopes))
+        var spec=Tool.builder().name(name).description(description).inputSchema(schema(input)).outputSchema(schema(output)) // Publish input and output contracts through tools/list.
+                .annotations(new ToolAnnotations(name,readOnly,false,readOnly,false,false)).build(); // Hints are descriptive. The code below enforces access.
+        return new SyncToolSpecification(spec,(context,request)->{ // The lambda receives one verified context and call.
+            if (!(context.get("actor") instanceof Actor actor) || Collections.disjoint(actor.scopes(),scopes)) // disjoint means none of the allowed scopes were granted.
                 return failure("INSUFFICIENT_SCOPE");
-            Member member=actor.member();
-            if (!security.admit(member.owner().toString(),30)) return failure("RATE_LIMIT");
-            Map<String,Object> args=request.arguments()==null ? Map.of() : request.arguments();
-            if (!input.keySet().equals(args.keySet())) return failure("INVALID_ARGUMENT");
-            for (var value:args.values()) {
+            Member member=actor.member(); // Only the verified actor selects the owner.
+            if (!security.admit(member.owner().toString(),30)) return failure("RATE_LIMIT"); // Share one owner budget across all clients.
+            Map<String,Object> args=request.arguments()==null ? Map.of() : request.arguments(); // Treat missing arguments as an empty object.
+            if (!input.keySet().equals(args.keySet())) return failure("INVALID_ARGUMENT"); // Reject unknown fields and missing required values.
+            for (var value:args.values()) { // Every current input is a bounded string.
                 if (!(value instanceof String text) || text.isBlank() || text.length()>253) return failure("INVALID_ARGUMENT");
             }
             if (input.containsKey("handle") && args.get("handle").toString().length()>32) return failure("INVALID_ARGUMENT");
             try {
+                // The connection could have been revoked since token validation.
                 int touched=db.update("""
                         UPDATE platform.access_grants g SET last_seen=now() FROM platform.users u
                         WHERE g.id=? AND g.user_id=? AND u.id=g.user_id AND g.kind='MCP'
                           AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL AND g.expires_at>now()
                         """,member.grant(),member.owner());
-                if (touched!=1) return failure("GRANT_REVOKED");
+                if (touched!=1) return failure("GRANT_REVOKED"); // A missing row must stop dispatch.
                 var result=action.apply(member,args); // Services own the business rules.
                 return CallToolResult.builder().isError(false).structuredContent(result)
-                        .addTextContent(json.writeValueAsString(result)).build();
+                        .addTextContent(json.writeValueAsString(result)).build(); // Older clients can still read the same allowed fields.
             } catch (DnsService.Refusal rejected) {
                 return failure(rejected.reason()); // Expose only a known policy result.
             } catch (ClaimService.Rejected rejected) {
@@ -109,14 +110,14 @@ class McpTools {
     List<SyncToolSpecification> platformTools(DnsRequests requests, McpSite site) {
         var check=tool("check_handle","Check one website name without reserving it.",Set.of("profile:read","handle:claim"),true,
                 Map.of("handle",NAME),Map.of("valid",FLAG,"available",FLAG,"handle",TEXT),(member,args)->{
-            var result=claims.search((String)args.get("handle"));
+            var result=claims.search((String)args.get("handle")); // Search never creates a reservation.
             return Map.of("valid",result.valid(),"available",result.available(),"handle",Objects.toString(result.handle(),""));
         });
         var status=tool("get_my_status","Read my website status. Excludes contact details and provider records.",
                 Set.of("profile:read"),true,Map.of(),
                 Map.of("status",TEXT,"handle",TEXT,"published",FLAG,"mode",TEXT,"dns",TEXT),(member,args)->{
-            var dashboard=claims.dashboard(member.owner());
-            var website=dashboard.website();
+            var dashboard=claims.dashboard(member.owner()); // Use the server's account projection.
+            var website=dashboard.website(); // A user who has yet to claim a name has no website.
             return Map.of("status",dashboard.status(),"handle",website==null?"":website.handle(),
                     "published",website!=null && website.published(),"mode",website==null?"NONE":website.appliedMode(),
                     "dns",website==null?"NONE":dns.connectionState(member));
