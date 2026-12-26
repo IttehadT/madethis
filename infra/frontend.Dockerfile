@@ -6,7 +6,7 @@
 # The browser loads the rest of the public identity from Spring.
 # Build a single Angular bundle. Runtime branding comes from the same-origin API.
 # Choose the pinned Node toolchain for compilation.
-FROM node:24.24.0-bookworm-slim AS build
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 # Use a clean build workspace inside the image.
 WORKDIR /build
 # Copy package metadata first to reuse the install layer on code changes.
@@ -21,7 +21,7 @@ RUN npm run build
 # The official image substitutes BASE_DOMAIN at startup. Dynamic public CV
 # rendering joins the deployment in Phase 4 when published snapshots exist.
 # Use the web server as the runtime process.
-FROM nginx:1.30.2-alpine
+FROM nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
 # The startup script renders this file into the default virtual host.
 COPY infra/nginx.conf.template /etc/nginx/templates/default.conf.template
 # Copy only the compiled browser output into the public web root.

@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'; // Convert a module URL into a filesys
 import { parseEnv } from 'node:util'; // Use Node’s dotenv parser for quoted settings.
 
 const root = fileURLToPath(new URL('../../', import.meta.url)); // Move up two directories from this script.
-const publicKeys = [ // Only these keys describe the public installation.
+export const publicKeys = [ // Only these keys describe the public installation.
   'BASE_DOMAIN', 'BRAND_NAME', 'BRAND_LOGO', 'COLOR_MODE', 'GLASS_MODE', // Identity and appearance belong to the shared file.
   'AUTHOR_NAME', 'AUTHOR_HANDLE', 'REPOSITORY_NAME', // These keys supply the footer and source link.
 ];
@@ -32,7 +32,7 @@ const runtimeKeys = [ // Keep process and provider switches private to the runti
 ];
 
 /** Each file has a separate allowlist. A mistake must never put a password into public metadata. */
-function readSettings(path, keys) { // Accept one file and its permitted names.
+export function readSettings(path, keys) { // Accept one file and its permitted names.
   const contents = readFileSync(path, 'utf8'); // Read as UTF-8 to preserve display names.
   const seen = new Set(); // A set keeps track of keys already encountered.
   for (const line of contents.split(/\r?\n/)) { // Handle both Windows and Unix newlines.

@@ -85,6 +85,10 @@ grep -qi 'already exists' "$run/existing.log"
 bash "$here/restore.sh" "${target}_next" "$new" "$new_hash" "$new" "$new_hash"
 capture
 bash "$here/restore.sh" "${target}_last" "$path" "$hash" "$path" "$hash"
+# Upgrade preflight also needs a release, archive timestamp and schema taken from the decrypted manifest.
+mapfile -t proof <"$path/verified"
+[[ ${proof[0]} == "$hash" && ${proof[1]} == "$(git -C "$root" rev-parse HEAD)" ]]
+[[ ${path##*/} == "copy-${proof[2]}-"* && ${proof[3]} == "$("${sql[@]}" -c 'SELECT max(version::int) FROM flyway_schema_history WHERE success' | tr -d '\r')" ]]
 bash "$here/backup.sh" --prune
 [[ ! -e $old && -f $new/verified && -f $path/verified ]]
 echo 'Stale snapshot, account deletion, suspension, retirement, mailbox, session, target and retention checks passed.'

@@ -28,7 +28,7 @@ if [[ ${1:-} == --prune ]]; then
         [[ -d $entry && ! -L $entry && ${entry##*/} =~ ^copy-[0-9]{10}-[a-zA-Z0-9]{6}$ ]] || die "unknown bundle"
         [[ -f $entry/verified && ! -L $entry/verified ]] || continue
         hash=$(cd "$entry" && sha256sum database.gpg project.gpg ledger.gpg manifest.gpg | sha256sum | cut -d' ' -f1)
-        [[ $hash == "$(cat "$entry/verified")" ]] || die "verified bundle changed"
+        [[ $hash == "$(head -n 1 "$entry/verified")" ]] || die "verified bundle changed"
         good=$((good+1))
         if (( good>2 )); then
             # Only fixed filenames in a checked, direct child of the selected directory.

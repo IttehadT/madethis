@@ -1,0 +1,98 @@
+# Closed staging installation. Only the gateway listens on the host, on loopback.
+# The deployment script supplies the selected settings in the environment.
+# Postgres keeps an external, fixed volume independent of checkout or revision.
+# Three separate database roles bootstrap, migrate and serve requests.
+# Only the migration command sees the owner password. It never runs an HTTP server.
+# The two build recipes pin multi-architecture indexes. Select ARM64 explicitly.
+# No dashboards or live provider credentials are published by this stack.
+name: madethis-release
+services:
+  postgres:
+    image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+    platform: linux/arm64
+    environment:
+      POSTGRES_PASSWORD: ${BOOTSTRAP_PASSWORD:?}
+      POSTGRES_DB: platform
+    volumes: [data:/var/lib/postgresql]
+    networks: [database]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "platform"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: madethis-backend:${RELEASE_ID:?}
+    platform: linux/arm64
+    command: ["--migrate"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/platform
+      DB_USER: platform_owner
+      DB_PASSWORD: ${MIGRATION_PASSWORD:?}
+    networks: [database]
+    mem_limit: 640m
+    profiles: [migration] # A normal up can never run the owner command.
+
+  backend:
+    image: madethis-backend:${RELEASE_ID:?}
+    platform: linux/arm64
+    build:
+      context: ..
+      dockerfile: infra/backend.Dockerfile
+    environment:
+      APP_ENV: production
+      BIND_ADDRESS: 0.0.0.0
+      SPRING_FLYWAY_ENABLED: "false"
+      DB_URL: jdbc:postgresql://postgres:5432/platform
+      DB_USER: platform_app
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+      BRAND_NAME: ${BRAND_NAME:?}
+      BRAND_LOGO: ${BRAND_LOGO:-}
+      BRANDING_DIR: /app/branding
+      COLOR_MODE: ${COLOR_MODE:?}
+      GLASS_MODE: ${GLASS_MODE:?}
+      AUTHOR_NAME: ${AUTHOR_NAME:?}
+      AUTHOR_HANDLE: ${AUTHOR_HANDLE:?}
+      REPOSITORY_NAME: ${REPOSITORY_NAME:?}
+      ACCOUNT_MAIL_ENABLED: "false"
+      DNS_ENABLED: "false"
+      EMAIL_ROUTING_ENABLED: "false"
+      WEBMAIL_SEND_ENABLED: "false"
+      MCP_ENABLED: "false"
+      PLATFORM_SCHEDULE: "false" # No provider work before reconciliation.
+    volumes: ["../config/branding:/app/branding:ro"]
+    networks: [database, web]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  gateway:
+    image: madethis-gateway:${RELEASE_ID:?}
+    platform: linux/arm64
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+      NGINX_ENVSUBST_FILTER: "^BASE_DOMAIN$"
+    networks: [web]
+    ports: ["127.0.0.1:8180:8080"]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--header", "Host: ${BASE_DOMAIN:?}", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/config"]
+      interval: 4s
+      timeout: 4s
+      retries: 10
+
+networks:
+  database: {internal: true}
+  web: {internal: true}
+volumes:
+  data:
+    external: true # Never create a replacement if the expected volume is missing.
+    name: madethis-release-data

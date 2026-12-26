@@ -10,7 +10,7 @@
 name: madethis-local # Group the containers under one predictable local project name.
 services: # List the processes Compose manages.
   postgres: # The service name also becomes its internal hostname.
-    image: postgres:18.7-bookworm # Use the tested PostgreSQL version.
+    image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0 # Use the tested PostgreSQL version.
     environment: # Pass only the database's startup settings.
       POSTGRES_DB: ${DB_NAME:?} # Require the database name derived by the launcher.
       POSTGRES_USER: ${DB_USER:?} # Require the development database role.

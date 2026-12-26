@@ -106,7 +106,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 - [x] **8.2** Implement account export, reauthenticated deletion, revocation and cleanup for existing data. Exercise retention and replay of deletions, suspensions and retired names. Review privacy and abuse notices. Extend export and deletion in 3.7 and 4.5. [Lesson](OPERATIONS-LAB.md#82-export-and-erase-an-account).
 - [x] **8.3** Add private health, metrics, redacted logs, alerts and emergency feature switches. Test capacity limits, queue saturation and provider outages without exposing personal data or triggering purchases. [Lesson](OPERATIONS-LAB.md#83-operating-limits-and-alerts).
 - [x] **8.4** Implement encrypted backups, retention and verified restore into isolated storage. Simulate a stale backup, missing key and corrupt archive. Demonstrate that deleted users and retired names stay disabled. [Lesson](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery).
-- [ ] **8.5** Build pinned ARM64 images and checked deployment, migration, rollback and domain migration procedures. Rehearse a failed upgrade and rebrand in isolation. Preserve volumes and unrelated records.
+- [x] **8.5** Build pinned ARM64 images and checked deployment, migration, rollback and domain migration procedures. Rehearse a failed upgrade and rebrand in isolation. Preserve volumes and unrelated records. [Lesson](OPERATIONS-LAB.md#85-rehearse-a-closed-release).
 
 **Demo** — Suspend and restore a test account, replay a deletion and recover the available services from backup. Repeat recovery with CVs and photos at the release gate.
 

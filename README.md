@@ -2,6 +2,8 @@
 
 [Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). CV editing, PDF export and publishing remain planned.
 
+**Try the operations lab.** [Report a handle](http://127.0.0.1:4200/account/report) or use a disposable account to try export and deletion in [account settings](http://127.0.0.1:4200/account/settings). The [five lessons](docs/OPERATIONS-LAB.md) cover moderation, privacy, capacity, encrypted recovery and a failed upgrade. The [build guide](docs/BUILD.md#14-operations-lab) keeps the rehearsal local. Live providers and public registration remain closed on the staging profile.
+
 **Try a connected client locally.** The [MCP lab](docs/MCP.md) uses the [official Inspector](https://github.com/modelcontextprotocol/inspector) over authenticated Streamable HTTP. Check an available name, read website status, reserve an unpublished name or suggest a DNS change for browser approval. See [the commands](docs/BUILD.md#13-phase-7-mcp-lab) for setup, testing and disconnect. There is no live connector or required model API.
 
 **Try private webmail locally.** Claim a name and complete the security check in [account settings](http://127.0.0.1:4200/account/settings). Open the mailbox, verify a synthetic address, simulate verification, activate and receive a sample. Reply to the selected address and refresh Sent. The local relay only simulates acceptance. An activated email name retires permanently on release. Read the [webmail lab](docs/WEBMAIL.md), [commands](docs/BUILD.md#12-phase-6-webmail-lab) and [live provider gates](docs/OPERATIONS.md#webmail-operator-checks).

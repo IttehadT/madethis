@@ -72,3 +72,24 @@ Use the newest trusted record, even for a stale snapshot. A ledger older than 24
 **Review.** Why separate the recovery record? The original dump predates later removals. Who holds the private key? The restore operator. What proves recoverability? A real restore followed by checks of both content and restrictions.
 
 **Evidence** — Three isolated PostgreSQL 18.7 restores passed with synthetic data. Missing key, damaged ciphertext, insufficient space and an existing target were refused. Two verified replacements survived pruning. No cloud resources were used.
+
+## 8.5 Rehearse a closed release
+
+A deployment has two kinds of database access. In [PlatformApplication.main](../backend/src/main/java/org/madethis/platform/PlatformApplication.java), `args` is a list of words passed after the JAR name. `args.length != 0` asks whether the list has any words. Java checks the left side of `&&` first. It reads the first word at `args[0]` only if that word exists. With `--migrate`, Flyway validates past SQL and applies pending versions. The `return` exits before Spring can open a web port. Normal development still uses automatic startup migrations.
+
+The [bootstrap script](../infra/scripts/bootstrap.sql) creates separate logins. The [runtime grants](../infra/scripts/runtime.sql) let the application read the administrator list and holds. An attempt to grant itself privileges or reopen registration fails inside PostgreSQL. `GRANT` gives specific permissions to a named role. A schema owner has different powers from a web login. See the PostgreSQL [permission reference](https://www.postgresql.org/docs/18/sql-grant.html) and [schema guide](https://www.postgresql.org/docs/18/ddl-schemas.html).
+
+**Run the [rehearsal](../infra/scripts/rehearse-release.mjs)** with the [Windows instructions](BUILD.md#checkpoint-85). It creates a new database named `upgrade_*`, two disposable logins, a synthetic website and an unrelated simulated DNS entry. It disables those logins at the end. The lab intentionally changes a migration checksum in that isolated copy, observes refusal, restores its test fixture and retries. Never edit a real Flyway history table to clear an error. Investigate the drift and recover the original migration file.
+
+| Check | What proves success |
+| --- | --- |
+| Rejected upgrade | The error names a checksum mismatch and the first gateway still works. |
+| Rebrand | Loading the second public settings file changes the API and gateway. The previous host gets 421. Owner ID, claim ID and unrelated DNS row stay the same. |
+| Rollback | A fresh process with the previous branding serves the original hosted route against the same data. |
+| Private boundaries | The web role cannot change operator tables, create a table or modify migration history. Public routes expose no dashboard or health details. |
+
+The [image builder](../infra/scripts/images.mjs) uses [regctl](https://regclient.org/cli/regctl/image/mod/) with pinned ARM64 manifests, GNU tar permissions and tested, platform-independent Java and browser outputs. It writes three local archives to `.local/images`. The [closed release](OPERATIONS.md#42-deploy-expected-command-contract) builds the two application images with the pinned Dockerfiles on the target and checks image IDs. The [external volume](https://docs.docker.com/reference/compose-file/volumes/) has one stable name. Full ARM64 startup, external volume continuity, live DNS, TLS and provider checks still await an authorized host. The native rehearsal does not run the Linux deployment script.
+
+**Review.** Why does the migration branch return early? To keep privileged credentials out of the web server. What does a domain change preserve? The claim and owner IDs. What if a failed upgrade changed the schema? Keep writes closed and follow the [recovery procedure](OPERATIONS.md#43-rollback).
+
+**Evidence** — Built and inspected three Linux ARM64 archives. Verified Compose configuration, a failed migration, restricted database roles, rebrand and restart of the prior configuration with real PostgreSQL and native Nginx. Passed 131 backend, 7 Node and 3 Angular tests, all 6 native browser tests and 3 applicable gateway tests. The 3 native-only identity tests skipped on the gateway. Linux container startup remains open at 8.7.

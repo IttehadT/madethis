@@ -69,6 +69,7 @@ safe=$("${sql[@]}" -c "SELECT NOT EXISTS(SELECT 1 FROM platform.access_grants)
     AND (SELECT hold_signup AND hold_alias AND hold_external AND hold_send AND hold_mcp FROM platform.controls)" | tr -d '\r')
 [[ $safe == t ]] || die "isolation check failed"
 if [[ ! -e $source_dir/verified ]]; then
-    (set -o noclobber; printf '%s\n' "$3" >"$source_dir/verified")
+    # Keep the digest first for retention. Bind an upgrade to the restored revision, time and schema.
+    (set -o noclobber; printf '%s\n' "$3" "${info[2]}" "${info[1]}" "${info[0]%%|*}" >"$source_dir/verified")
 fi
 printf 'Verified isolated restore %s at release %s. Keep offline until reconciliation.\n' "$target" "${info[2]}"

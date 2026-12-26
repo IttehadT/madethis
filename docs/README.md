@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 8 operational preparation.** Next is 8.5. See the [lessons](OPERATIONS-LAB.md) and [commands](BUILD.md#14-operations-lab). No production deployment.
+**Phase 8 operational preparation.** Review before Phase 3. See the [lessons](OPERATIONS-LAB.md) and [commands](BUILD.md#14-operations-lab). No production deployment.
 
 ## Where to look
 
@@ -28,7 +28,7 @@ Follow the rows in order. The task IDs stay stable even when the sequence change
 | [5 · DNS](ROADMAP.md#phase-5-external-dns) | Connect an external site and switch back | [External mode](PROJECT.md#43-external-mode) |
 | [6 · Webmail](ROADMAP.md#phase-6-webmail) | Receive, forward and reply from the owned alias | [Email](PROJECT.md#7-email) and [ten webmail lessons](WEBMAIL.md) |
 | [7 · MCP](ROADMAP.md#phase-7-authenticated-mcp) | Authorize a client, claim a handle and confirm a DNS request | [MCP server](PROJECT.md#10-mcp-server) |
-| [8.1–8.5 · Operations](ROADMAP.md#phase-8-operational-preparation) | Moderate abuse, export an account and restore a backup | [Operational requirements](PROJECT.md#11-capacity-privacy-moderation-and-observability) |
+| [8.1–8.5 · Operations](ROADMAP.md#phase-8-operational-preparation) | Moderate abuse, export an account and restore a backup | [Operations lab](OPERATIONS-LAB.md) and [requirements](PROJECT.md#11-capacity-privacy-moderation-and-observability) |
 | [3 · CV editor](ROADMAP.md#phase-3-private-cv-editor) | Edit privately, connect CV tools, switch themes and print a PDF | [CV model and form](PROJECT.md#5-cv-data-form-and-public-rendering) |
 | [4 · Publishing](ROADMAP.md#phase-4-publishing) | Publish selected fields and withdraw the public copy | [Public page](PROJECT.md#54-pdf-and-hosted-personal-page) |
 | [8.6–8.13 · Release checks](ROADMAP.md#release-verification) | Run the full suite, verify live services and rehearse recovery | [Release gate](OPERATIONS.md#7-release-gate) |
@@ -94,6 +94,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 8.2 | [Export and erase an account](OPERATIONS-LAB.md#82-export-and-erase-an-account). 127 backend checks passed, including two replays, cross-owner export isolation, marker expiry and deletion during cleanup. Angular lint and build plus the 390 px Edge report, export and deletion lab passed. | Next is 8.3. |
 | 2026-12-26 | 8.3 | [Operating limits and alerts](OPERATIONS-LAB.md#83-operating-limits-and-alerts). 131 backend tests passed, including saturation, withheld work, removal during a pause, private alerts and disabled writes. Angular lint and build passed. | Next is 8.4. |
 | 2026-12-26 | 8.4 | [Rehearse encrypted recovery](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery). Three isolated PostgreSQL 18.7 restores passed with synthetic data. Missing key, damaged ciphertext, insufficient space and an existing target were refused. Two verified replacements survived pruning. No cloud resources were used. | Next is 8.5. |
+| 2026-12-26 | 8.5 | [Rehearse a closed release](OPERATIONS-LAB.md#85-rehearse-a-closed-release). Built and inspected three Linux ARM64 archives. Verified Compose configuration, a failed migration, restricted database roles, rebrand and restart of the prior configuration with real PostgreSQL and native Nginx. Passed 131 backend, 7 Node and 3 Angular tests, all 6 native browser tests and 3 applicable gateway tests. The 3 native-only identity tests skipped on the gateway. Linux container startup remains open at 8.7. | Review before Phase 3. |
 
 ## Open issues and decisions
 
@@ -105,6 +106,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 5.6, 6.10, 8.8 | DNS checks used a local provider and mocked Cloudflare responses. | Verify the [live canary](OPERATIONS.md#external-dns-operator-checks) with the owner in 8.8. |
 | 6, 8.8 | Real mail routing, encrypted storage, external forwarding, SMTP approval and feedback remain unverified. | Follow [owner checks](OPERATIONS.md#webmail-operator-checks). Keep live flags off. [Oracle](https://docs.oracle.com/en-us/iaas/Content/Email/Concepts/overview.htm) cautions about personal correspondence. Check permission and free limits first. |
 | 7.6, 8.11 | The local Inspector uses a token from the lab client. Live client registration and public interoperability are unverified. | Follow the [operator checks](OPERATIONS.md#36-mcp-authorization) before advertising any deployed client. |
+| 8.5, 8.7 | The ARM64 archives were built and inspected on Windows. Container execution and the Linux deployment commands still need a private host. | Follow the [closed staging checks](OPERATIONS.md#42-deploy-expected-command-contract). Verify mounted storage, rollback and restore on ARM64 before any public rollout. |
 | 8.7–8.12 | External integrations and free allowances are unverified. | Use fakes for local development. Record controlled live checks separately. |
 
 When an issue is resolved, move its outcome into the work record and remove its open entry. Keep product decisions in [PROJECT.md](PROJECT.md), setup changes in [OPERATIONS.md](OPERATIONS.md) and task status in [ROADMAP.md](ROADMAP.md). Update the relevant sections in place so future sessions can resume without a separate document for each conversation.

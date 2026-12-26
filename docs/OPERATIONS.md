@@ -325,7 +325,17 @@ The [Foundation workflow](../.github/workflows/ci.yml) runs on an isolated Ubunt
 
 Use an isolated release directory with the reviewed source revision. Keep the operator’s public configuration and secret file outside the checkout. Pass them to the release scripts as absolute paths. Installations may use the checked-in `config/project.env` directly when it is the selected deployment file. Verify that the Compose project name and persistent volumes stay identical across releases.
 
-The example below defines the release interface to implement. It assumes the current working directory is the candidate release, with the selected metadata and secrets already available. It does not provision infrastructure.
+The [deployment script](../infra/scripts/deploy.sh) and its [Compose file](../infra/release.yml) prepare a **closed installation**. The gateway binds only to loopback port 8180. Registration, external changes, routing, sending, MCP and scheduled work stay paused. The containerized path still requires an owner-authorized ARM64 rehearsal at 8.7. Use the [native lab](OPERATIONS-LAB.md#85-rehearse-a-closed-release) on a development machine.
+
+Before running either command on an approved host, complete these checks.
+
+- Use a dedicated Linux ARM64 host, local Docker socket, Docker Compose v2, Bash, flock, GNU coreutils, Git and Node 24. Cache the exact Nginx runtime from [the Dockerfile](../infra/frontend.Dockerfile) for offline syntax validation. Check the local image architecture and reserve at least 10 GiB free on both storage paths. Budget the actual backup, build layers and temporary restores separately.
+- Set `PROJECT_CONFIG_FILE` and `SECRETS_FILE` to absolute regular files. Store the latter outside the checkout, operator-owned with mode 0600. Use three independently generated 32-byte lowercase hex values named `BOOTSTRAP_PASSWORD`, `MIGRATION_PASSWORD` and `DB_PASSWORD`. Never reuse local examples. Keep these unchanged between app upgrades. Rotation is a separate database operation. The public file admits only the eight keys in [the example](../config/project.env). Supply a reviewed optional logo in `config/branding` before building.
+- Set `RELEASE_STATE` to an existing private directory with mode 0700 outside the checkout. Preserve its `current.json` and `history.jsonl` with configuration and release records. Set `REVIEWED_REVISION` to the exact 40-character Git revision. Review available free capacity before setting `FREE_ALLOWANCE_REVIEW` to today's UTC date in YYYY-MM-DD format. Confirm apex and wildcard DNS and TLS ownership. Preflight resolves two IPv4 names. It cannot verify zone ownership, billing, TLS or proxy restrictions. Restrict public ingress and pause writes, then set `MAINTENANCE_CONFIRMED` to the reviewed revision.
+- For an empty first installation set `INSTALL_MODE=first` and `CONFIRM_EMPTY` to the reviewed revision. Both prior state and a pre-existing named volume cause refusal. A partial first installation needs manual inspection. Never delete a volume to clear the check.
+- For an upgrade use `INSTALL_MODE=upgrade`. Keep the running PostgreSQL service available. Run the **current** release's [backup and restore drill](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery) in the maintenance window using its current public configuration and a private connection. Read the source from the mounted installation. Verify the snapshot on the separate recovery host. Return the resulting `verified` receipt to the matching bundle through a trusted channel. Set `BACKUP_BUNDLE` to its absolute directory and `BACKUP_SHA256` from the independent backup record. A stale receipt, wrong release, changed bytes, different schema or wrong mount stops the upgrade. Finish within one hour of the backup or repeat the drill. A domain switch also requires explicit revocation of existing grants before preflight and all [domain prerequisites](#61-prepare-before-changing-config).
+
+Only an authorized maintenance operator runs the following commands after preparing those variables.
 
 ```bash
 set -eu
@@ -335,7 +345,9 @@ set -eu
 ./infra/scripts/deploy.sh --apply
 ```
 
-The deployment script must implement these steps.
+The host checks run again at apply time. The [orchestrator](../infra/scripts/deploy.mjs) uses a temporary network-isolated Nginx syntax check and quiet Compose validation. An upgrade keeps PostgreSQL in place. A first install creates the fixed external volume `madethis-release-data`. The owner command runs Flyway separately from the web process. Reusing a revision for a branding change requires the recorded image IDs. The gateway is recreated after backend readiness, then probed on loopback. The operator must keep external traffic closed throughout. Never point public traffic at this profile without completing the later release gate.
+
+Use these acceptance criteria for the final deployment path.
 
 1. **Check without writing.** Validate the selected release, allowed configuration sources, required secrets and feature flags. Check the free allowances, disk and DNS prerequisites. Render the intended Nginx configuration into a private staging directory and validate it. Run Compose configuration validation with `--quiet` so secrets stay hidden.
 2. **Prepare the release.** Build the pinned ARM64 images or pull reviewed images. For upgrades, run the current release’s backup script and verify a restorable archive before applying migrations. Skip backup only on a confirmed empty first install. Stop on unknown database state, insufficient space or failed checks.
@@ -343,6 +355,8 @@ The deployment script must implement these steps.
 4. **Record the result.** Record release and schema versions, previous revision, backup reference, smoke test results and rollback procedure. Exclude credentials, message content and private CVs.
 
 ### 4.3 Rollback
+
+If an upgrade failed before promotion and the schema still matches `current.json`, keep maintenance active. Use the **previous** clean checkout, its recorded settings and unchanged images. Set both revision confirmations to that previous commit and keep the verified upgrade backup available. Run `./infra/scripts/deploy.sh --rollback` in upgrade mode. It checks the stored metadata fingerprint, schema, mount and image IDs, skips build and migration, starts the previous services and repeats smoke checks. This path only recovers a failed candidate. A promoted revision or changed schema needs a separately reviewed recovery. A stale backup, missing image or inconclusive smoke check means ingress must stay closed.
 
 Before deployment capture release tag, migration version and backup ID. On backward-compatible app failure, redeploy previous known-good image/config. Do not automatically reverse a data migration. If schema incompatible, pause writes and restore verified backup into separate DB/volume, review data loss window and reconcile provider state before serving. Notify users if data changed and restore actual desired state with operator approval. Use read/write feature flags to contain incidents and preserve existing data. Do not remove persistent volumes with Compose. Re-enable admission only after smoke passes.
 

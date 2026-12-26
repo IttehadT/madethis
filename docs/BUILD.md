@@ -323,6 +323,7 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+
 ## 9. Phase 1 identity lab
 
 [Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.
@@ -1328,7 +1329,7 @@ git status --short --branch
 [Lesson](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery)
 
 ```powershell
-# One-time Windows setup from the repository root. Obtain the [EDB PostgreSQL 18.7 archive] from the official binaries page.
+# One-time Windows setup from the repository root. Obtain the EDB PostgreSQL 18.7 archive from the official binaries page.
 $ErrorActionPreference='Stop'
 $zip='.local/pg-client-18.7.zip'
 if (!(Test-Path $zip)) { curl.exe --fail --silent --show-error --max-time 180 --retry 2 https://get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip -o $zip }
@@ -1359,5 +1360,90 @@ git update-index --chmod=+x -- infra/scripts/backup.sh infra/scripts/restore.sh 
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: rehearse encrypted backup, restricted recovery and verified retention"
+git status --short --branch
+```
+
+### Checkpoint 8.5
+
+[Lesson](OPERATIONS-LAB.md#85-rehearse-a-closed-release)
+
+```powershell
+# Use the tools in sections 2–4 and a fresh test database. Start the local preview for Playwright.
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+if ($LASTEXITCODE) {throw 'Backend verification failed'}
+Set-Location ../frontend
+foreach ($check in 'format:check','lint','test:ci','build','e2e') {
+  npm.cmd run $check
+  if ($LASTEXITCODE) {throw "Failed $check"}
+}
+Set-Location ..
+node --test --test-isolation=none infra/scripts/local.test.mjs infra/email-worker/worker.test.mjs
+node --check infra/scripts/deploy.mjs
+# Use the PostgreSQL 18 client from 8.4, the native Nginx from the wildcard check and Compose v2.40.3.
+# The standalone Compose program only validates configuration. No Docker daemon is required for this exercise.
+if (!(Test-Path -LiteralPath .local/docker-compose.exe)) {
+  curl.exe -fsSL --max-time 120 https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-windows-x86_64.exe -o .local/docker-compose.exe
+  if ($LASTEXITCODE) {throw 'Compose download failed'}
+}
+if ((Get-FileHash -LiteralPath .local/docker-compose.exe -Algorithm SHA256).Hash -ne '4c864dd7f879dd40366e087e68a8a02cbcf018be0128867b13369898e67e1532') {throw 'Unexpected Compose binary'}
+$env:PATH="$root\.local\pg-client\pgsql\bin;C:\Program Files\Git\usr\bin;$env:PATH"
+$env:PGDATABASE="madethis_test"
+$env:PGHOST="127.0.0.1"
+$env:PGUSER="madethis_local"
+$env:PGPORT="55438"
+$env:PGPASSWORD="local_demo_only"
+$env:NGINX_BIN="$root\.local\nginx-test\nginx-1.30.2\nginx.exe"
+$env:COMPOSE_BIN="$root\.local\docker-compose.exe"
+try {
+  & 'C:\Program Files\Git\bin\bash.exe' -n infra/scripts/deploy.sh
+  if ($LASTEXITCODE) { throw 'Invalid deployment script' }
+  & 'C:\Program Files\Git\bin\bash.exe' infra/scripts/rehearse-recovery.sh
+  if ($LASTEXITCODE) { throw 'Recovery drill failed' }
+  node infra/scripts/rehearse-release.mjs
+  if ($LASTEXITCODE) { throw 'Release drill failed' }
+} finally { Remove-Item Env:PGPASSWORD }
+# The first run downloads public layers with no registry login. Use --offline afterwards.
+# The Windows archive builder uses GNU tar from Git for Windows, not the system tar.
+$regctl='.local/regctl.exe'
+if (!(Test-Path -LiteralPath $regctl)) {
+  curl.exe -fsSL --max-time 60 https://github.com/regclient/regclient/releases/download/v0.12.0/regctl-windows-amd64.exe -o $regctl
+  if ($LASTEXITCODE) {throw 'Download failed'}
+}
+if ((Get-FileHash -LiteralPath $regctl -Algorithm SHA256).Hash -ne 'ce7eade7d92ffe64ebf1d33fc209fd7c097f2bf9da392b48d68b2c8487166bea') {throw 'Unexpected regctl binary'}
+$env:REGCTL_CONFIG="$(Get-Location)\.local\regctl.json"
+$env:DOCKER_CONFIG="$(Get-Location)\.local\empty-docker"
+$env:PATH="$root\.local;C:\Program Files\Git\usr\bin;$env:PATH"
+node infra/scripts/images.mjs
+if ($LASTEXITCODE) {throw 'ARM64 archive build failed'}
+# Verify every image descriptor and layer digest, then check architecture and application permissions.
+Get-ChildItem .local/images/*.tar | Select-Object Name,Length
+foreach ($service in 'backend','gateway','db') {
+  $prefix=".local/images/$service/blobs/sha256"
+  $index=Get-Content ".local/images/$service/index.json" -Raw | ConvertFrom-Json
+  $tag = if ($service -eq 'db') {'base'} else {'release'}
+  $image=$index.manifests | Where-Object {$_.annotations.'org.opencontainers.image.ref.name' -eq $tag}
+  $manifest=Get-Content "$prefix/$($image.digest.Substring(7))" -Raw | ConvertFrom-Json
+  foreach ($entry in @($image, $manifest.config) + $manifest.layers) {
+    $key=$entry.digest.Substring(7)
+    if ((Get-FileHash -LiteralPath "$prefix/$key" -Algorithm SHA256).Hash -ne $key) {throw 'Image checksum mismatch'}
+  }
+  $config=Get-Content "$prefix/$($manifest.config.digest.Substring(7))" -Raw | ConvertFrom-Json
+  if ($config.os -ne 'linux' -or $config.architecture -ne 'arm64') {throw 'Unexpected architecture'}
+  if ($service -ne 'db') {
+    $contents=tar.exe -tvf "$prefix/$($manifest.layers[-1].digest.Substring(7))"
+    if ($LASTEXITCODE -or ($contents | Where-Object {$_ -notmatch '^(drwxr-xr-x|-rw-r--r--)'})) {throw 'Review image permissions'}
+  }
+  Write-Output "$service verified"
+}
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- README.md backend/src/main/java/org/madethis/platform/PlatformApplication.java docs infra/compose.yml infra/frontend.Dockerfile infra/release.yml infra/scripts
+git update-index --chmod=+x -- infra/scripts/deploy.sh
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: prepare pinned ARM64 releases and rehearse migration failure, rollback and rebranding"
 git status --short --branch
 ```
