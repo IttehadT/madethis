@@ -108,6 +108,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/reauth", "/api/v1/auth/unlink",
                                 "/api/v1/auth/email", "/api/v1/auth/email/confirm", "/api/v1/auth/revoke",
                                 "/api/v1/handles", "/api/v1/me/handle/release", "/api/v1/me/domain/preview",
+                                "/api/v1/me/connections/actions/*", // Cookie, origin and CSRF checks apply here.
                                 "/api/v1/me/email/destination", "/api/v1/me/email/simulate", "/api/v1/me/email/sample",
                                 "/api/v1/me/mail/preview", "/api/v1/me/mail/send", "/api/v1/admin/handles/*/suspend") // update: The service also enforces ADMIN.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
@@ -119,7 +120,8 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .requestMatchers(HttpMethod.PUT, "/api/v1/me/domain", "/api/v1/me/email") // update: Both writes require a live grant.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me", "/api/v1/me/domain", "/api/v1/me/email",
-                                "/api/v1/me/mail", "/api/v1/me/mail/*", "/api/v1/me/connections/approval") // update: Private account views.
+                                "/api/v1/me/mail", "/api/v1/me/mail/*", "/api/v1/me/connections/approval",
+                                "/api/v1/me/connections/actions") // update: Private account views.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
                 .build(); // Return the finished chain. The semicolon ends this multi-line statement.

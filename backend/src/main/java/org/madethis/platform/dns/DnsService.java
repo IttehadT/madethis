@@ -36,8 +36,10 @@ public class DnsService {
         this.site = site;
     }
 
-    static final class Refusal extends RuntimeException {
+    public static final class Refusal extends RuntimeException {
         final String code; // Only stable codes leave the service.
+        /** The tool boundary can return this policy code without raw provider details. */
+        public String reason() { return code; }
         Refusal(String code) { this.code = code; }
     }
 

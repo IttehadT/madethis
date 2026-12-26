@@ -21,7 +21,27 @@ import org.springframework.web.bind.annotation.*; // Declare JSON routes.
 class DnsController {
     private static final String KEY = DnsController.class.getName(); // Avoid sharing keys with login.
     private final DnsService service;
-    DnsController(DnsService service) { this.service = service; }
+    private final DnsRequests requests; // MCP proposals need a separate, browser-only decision.
+    DnsController(DnsService service, DnsRequests requests) {
+        this.service = service;
+        this.requests = requests;
+    }
+
+    /** No account ID is accepted from the browser. The authenticated session chooses the list. */
+    @GetMapping("/me/connections/actions")
+    java.util.List<DnsRequests.Proposal> proposals(@AuthenticationPrincipal Member member) {
+        return requests.review(member);
+    }
+
+    /** Reject extra fields and string coercion. Only literal true or false can resolve this ID. */
+    @PostMapping("/me/connections/actions/{id}")
+    ResponseEntity<DnsService.Receipt> decide(@AuthenticationPrincipal Member member, @PathVariable UUID id,
+                                              @RequestBody tools.jackson.databind.JsonNode decision) {
+        if (!decision.isObject() || decision.size()!=1 || !decision.path("confirmed").isBoolean())
+            throw new DnsService.Refusal("CONFIRMATION_REQUIRED");
+        var queued = requests.decide(member, id, decision.get("confirmed").asBoolean());
+        return queued == null ? ResponseEntity.noContent().build() : ResponseEntity.accepted().body(queued);
+    }
 
     record Release(String handle, boolean confirmed) {} // update: Must match the exact owned spelling.
 

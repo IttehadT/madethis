@@ -61,7 +61,7 @@ export class HandleDashboard {
   }
 
   /** A reload is always safe. It cannot repeat a failed write. */
-  protected async load(remaining = 5): Promise<void> {
+  public async load(remaining = 5): Promise<void> {
     clearTimeout(this.cleanupTimer);
     this.cleanupFailed.set(false);
     if (remaining === 5) this.state.set(null); // Keep pending status visible during automatic checks.

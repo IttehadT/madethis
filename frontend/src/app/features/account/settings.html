@@ -21,6 +21,43 @@
     <p role="alert">{{ error() }}</p>
   }
   <!-- update: Only a loaded, signed-in profile may mount the handle controls. -->
+  <!-- The link from the client opens a review. It never approves a DNS change automatically. -->
+  @for (request of proposals(); track request.id) {
+    <section id="pending-dns">
+      <h2>Review a DNS request</h2>
+      <p>
+        A connected MCP client suggested this change. It expires
+        {{ request.expiresAt | date: 'medium' }}.
+      </p>
+      @if (request.simulated) {
+        <strong>Local simulation</strong>
+      }
+      <div>
+        <strong>{{ request.name }}</strong>
+        <p>
+          {{
+            request.destination === 'HOSTED'
+              ? 'Return to hosted mode'
+              : 'Point to ' + request.destination
+          }}
+        </p>
+      </div>
+      <p>{{ request.effect }}</p>
+      @if (!user.recent) {
+        <p>Complete the security check below to approve this change.</p>
+      }
+      <div class="row">
+        <button type="button" [disabled]="busy()" (click)="decide(request.id, false)">
+          Decline request
+        </button>
+        @if (user.recent) {
+          <button type="button" [disabled]="busy()" (click)="decide(request.id, true)">
+            Approve DNS change
+          </button>
+        }
+      </div>
+    </section>
+  }
   <app-handle-dashboard [recent]="user.recent" (expired)="load()" />
   <section>
     <h2>Security check</h2>

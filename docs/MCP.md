@@ -39,3 +39,13 @@ In the race test two separate owners try `mcp-race`. A latch starts their calls 
 **Review.** Does a claim publish? No. Is a previous search a reservation? No. Can read-only access claim a name? No, the tool and the transactional service both check permission.
 
 **Checked** — 22 backend checks passed, including competing clients, malformed values and owner isolation. Angular lint and build passed.
+
+## 7.5 Review a DNS proposal
+
+[DnsRequests](../backend/src/main/java/org/madethis/platform/dns/DnsRequests.java) stores one validated destination, claim revision, connection and zone for up to five minutes. A hostname becomes a CNAME. An address becomes an A or AAAA record. `HOSTED` requests withdrawal. Use the dashboard for combined records and verification values. [Migration 18](../backend/src/main/resources/db/migration/V18__mcp_dns_requests.sql) prevents a second proposal from replacing the first one.
+
+In [Settings](../frontend/src/app/features/account/settings.ts), `decide(id, true)` sends one boolean to the server. It cannot send a new destination. A recent browser identity check unlocks approval. The service locks the account, reviews current consent and revision, then consumes the proposal and enqueues the normal DNS job in one transaction. A conflict requires a fresh review. A refusal to allocate capacity rolls the transaction back. Decline needs no fresh password.
+
+**Review.** Does opening the link execute it? No. Can a second connection take over the first request? No, the original grant is required. Why check expiry on reads? Scheduled cleanup can run late.
+
+**Checked** — 31 backend checks passed, including replay, consent loss, expiry, cancellation, stale claims and CSRF. Angular lint and build passed.

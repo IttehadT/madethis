@@ -7,11 +7,21 @@
  * After each accepted write we read the authoritative profile again.
  * Failures stay visible and a failed write is never automatically repeated.
  */
-import { Component, inject, input, output, signal } from '@angular/core'; // Standalone component and reactive state.
+import { Component, inject, input, output, signal, viewChild } from '@angular/core'; // Standalone component and reactive state.
 import { DatePipe } from '@angular/common'; // Display a server timestamp in the browser's local time.
 import { HttpErrorResponse } from '@angular/common/http'; // Recognize expired authorization safely.
 import { HandleDashboard } from './handle-dashboard'; // update: Show the private website above security settings.
 import { AccountApi } from './account-api'; // One CSRF-aware client for the entire account feature.
+
+/** Fields chosen by the server for an exact, expiring DNS decision. */
+interface Proposal {
+  id: string; // A reference, never a credential.
+  name: string; // The current, owned hostname.
+  destination: string; // A canonical record value or HOSTED.
+  effect: string; // What will happen after approval.
+  expiresAt: string; // Use the server deadline, even across a page refresh.
+  simulated: boolean;
+}
 
 /** Public session handles allow revocation without exposing a secret cookie. */
 interface Device {
@@ -42,6 +52,8 @@ export class Settings {
   readonly choose = output<{ provider: string; action: string; alternate: boolean }>(); // Ask the parent to start consent.
   private readonly api = inject(AccountApi);
   protected readonly profile = signal<Profile | null>(null); // Null while loading or after session expiry.
+  private readonly dashboard = viewChild(HandleDashboard); // Refresh the existing DNS view after approval.
+  protected readonly proposals = signal<Proposal[]>([]); // A single active claim can have one request.
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly error = signal('');
@@ -55,10 +67,46 @@ export class Settings {
   // update: A rejected release may also require a fresh server check of this browser's permissions.
   protected async load(): Promise<void> {
     try {
+      this.proposals.set([]); // Never keep a proposal from a prior session.
       this.profile.set(await this.api.get<Profile>('me')); // Always use the server's own view of linked accounts.
+      await this.review();
     } catch (err) {
       this.profile.set(null); // Do not leave stale private information on screen.
       this.error.set(this.api.explain(err));
+    }
+  }
+
+  /** A failed read must leave the rest of Settings usable, including revocation. */
+  private async review(): Promise<void> {
+    try {
+      this.proposals.set(await this.api.get<Proposal[]>('connections/actions'));
+    } catch (err) {
+      this.error.set(this.api.explain(err));
+    }
+  }
+
+  /** Send only the reviewed ID and decision. The server binds both to the live account. */
+  protected async decide(id: string, confirmed: boolean): Promise<void> {
+    if (this.busy()) return; // Ignore a second click until the server responds.
+    this.busy.set(true);
+    this.error.set('');
+    this.message.set('');
+    try {
+      await this.api.post('connections/actions/' + id, { confirmed }); // Never resend a target from the page.
+      this.proposals.set([]); // Both approval and rejection consume the proposal.
+      this.message.set(
+        confirmed ? 'DNS change queued. Check the domain status below.' : 'DNS request declined.',
+      );
+      if (confirmed) await this.dashboard()?.load(); // Refresh the domain panel without replaying the decision.
+    } catch (err) {
+      this.error.set(
+        err instanceof HttpErrorResponse && err.status === 409
+          ? 'This request changed or expired. Review the latest settings.'
+          : this.api.explain(err),
+      );
+      await this.load(); // Recheck expiry and recent identity after an uncertain outcome.
+    } finally {
+      this.busy.set(false); // Re-enable controls even after a network error.
     }
   }
 

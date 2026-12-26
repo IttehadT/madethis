@@ -2,10 +2,126 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account, handle, DNS and webmail API",
-    "version": "6.10.0",
+    "version": "7.5.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/connections/actions": {
+      "get": {
+        "summary": "Read the signed-in owner's pending DNS request",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the signed-in owner's pending DNS request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpActions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Claim or revision changed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/me/connections/actions/{id}": {
+      "post": {
+        "summary": "Approve or decline this owner's exact MCP request",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Approve or decline this owner's exact MCP request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DnsReceipt"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Declined and removed"
+          },
+          "400": {
+            "description": "Invalid destination or expired preview"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Claim or revision changed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "A recent identity check is required to approve"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me/email": {
       "get": {
         "summary": "Read private forwarding and storage settings",
@@ -2182,6 +2298,56 @@
       }
     },
     "schemas": {
+      "McpDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirmed"
+        ]
+      },
+      "McpActions": {
+        "type": "array",
+        "maxItems": 1,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "simulated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "destination",
+            "effect",
+            "expiresAt",
+            "simulated"
+          ]
+        }
+      },
       "MailSettings": {
         "type": "object",
         "additionalProperties": false,

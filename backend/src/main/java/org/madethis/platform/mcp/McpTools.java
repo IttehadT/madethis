@@ -17,6 +17,7 @@ import java.util.function.BiFunction;
 import org.madethis.platform.auth.AccountSessions.Member;
 import org.madethis.platform.claim.ClaimService;
 import org.madethis.platform.dns.DnsService;
+import org.madethis.platform.dns.DnsRequests;
 import org.springframework.ai.mcp.customizer.McpServerCustomizer;
 import org.springframework.ai.mcp.server.webmvc.transport.WebMvcStatelessServerTransport;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -94,6 +95,8 @@ class McpTools {
                 var result=action.apply(member,args); // Services own the business rules.
                 return CallToolResult.builder().isError(false).structuredContent(result)
                         .addTextContent(json.writeValueAsString(result)).build();
+            } catch (DnsService.Refusal rejected) {
+                return failure(rejected.reason()); // Expose only a known policy result.
             } catch (ClaimService.Rejected rejected) {
                 return failure(rejected.reason()); // For example HANDLE_TAKEN, without identifying the winner.
             } catch (RuntimeException failure) {
@@ -103,7 +106,7 @@ class McpTools {
     }
 
     @Bean
-    List<SyncToolSpecification> platformTools() {
+    List<SyncToolSpecification> platformTools(DnsRequests requests, McpSite site) {
         var check=tool("check_handle","Check one website name without reserving it.",Set.of("profile:read","handle:claim"),true,
                 Map.of("handle",NAME),Map.of("valid",FLAG,"available",FLAG,"handle",TEXT),(member,args)->{
             var result=claims.search((String)args.get("handle"));
@@ -124,6 +127,16 @@ class McpTools {
             var website=claims.claimFromClient(member,(String)args.get("handle")); // String was checked above.
             return Map.of("handle",website.handle(),"published",website.published()); // Exclude account data.
         });
-        return List.of(check,status,claim);
+        // A proposed DNS change has no immediate effect. The owner must visit Settings to decide.
+        var propose=tool("request_domain_change","Propose one external hostname, IPv4, IPv6 or HOSTED. Requires dashboard approval.",
+                Set.of("dns:request"),false,Map.of("destination",Map.of("type","string","minLength",1,"maxLength",253)),
+                Map.of("id",TEXT,"name",TEXT,"destination",TEXT,"effect",TEXT,"expiresAt",TEXT,"review",TEXT,"simulated",FLAG),
+                (member,args)->{
+            var proposal=requests.request(member,(String)args.get("destination")); // The service enforces DNS policy.
+            return Map.of("id",proposal.id().toString(),"name",proposal.name(),"destination",proposal.destination(),
+                    "effect",proposal.effect(),"expiresAt",proposal.expiresAt().toString(),"simulated",proposal.simulated(),
+                    "review",site.issuer+"/account/settings#pending-dns"); // The URL carries no secret.
+        });
+        return List.of(check,status,claim,propose);
     }
 }

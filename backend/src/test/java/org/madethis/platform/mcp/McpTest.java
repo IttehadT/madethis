@@ -44,6 +44,7 @@ class McpTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        db.update("DELETE FROM platform.dns_jobs WHERE handle_id IN (SELECT id FROM platform.handles WHERE user_id=?)",owner);
         db.update("DELETE FROM platform.handles WHERE user_id IN (?,?)",owner,other); // Remove only our names.
         db.update("DELETE FROM platform.users WHERE id IN (?,?)",owner,other); // Grant deletion cascades.
     }
@@ -287,5 +288,84 @@ class McpTest extends PostgresIntegrationTest {
             assertThat(results).filteredOn(result->result.has("structuredContent")).hasSize(1);
             assertThat(results).filteredOn(result->result.toString().contains("HANDLE_TAKEN")).hasSize(1);
         }
+    }
+
+    private static final String ACTIONS="/api/v1/me/connections/actions";
+
+    String dnsClient(Member user) throws Exception {
+        // Only the test zone is populated. No API keys or provider traffic are involved.
+        var zone=UUID.nameUUIDFromBytes("simulation/profiles.test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        db.update("""
+                INSERT INTO platform.dns_inventory(scope,capacity) VALUES (?,150)
+                ON CONFLICT (singleton) DO UPDATE SET scope=excluded.scope,capacity=150,checked_at=now()
+                """,zone);
+        db.update("INSERT INTO platform.handles(user_id,handle) VALUES (?,'mcp-dns')",owner);
+        return connect(user,"dns:request");
+    }
+
+    UUID propose(String bearer) throws Exception {
+        var result=call(bearer,"request_domain_change",Map.of("destination","Target.pages.dev"));
+        assertThat(result.path("structuredContent").path("destination").asString("")).isEqualTo("target.pages.dev");
+        return UUID.fromString(result.path("structuredContent").path("id").asString());
+    }
+
+    MockHttpServletRequestBuilder decision(Member user,UUID id,String jsonBody) {
+        return as(post(ACTIONS+"/"+id),user).header("Origin",site.issuer).contentType("application/json")
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader()).content(jsonBody);
+    }
+
+    void recent(Member user) {
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=now() WHERE id=?",user.grant());
+    }
+
+    @Test
+    void onlyOneRecentOwnerCanQueueTheExactReviewedChange() throws Exception {
+        var user=browser();
+        var otherUser=secondOwner();
+        var client=dnsClient(user);
+        assertThat(call(client,"request_domain_change",Map.of("destination","127.0.0.1")).toString()).contains("INVALID_DNS");
+        var id=propose(client);
+        assertThat(call(client,"request_domain_change",Map.of("destination","8.8.8.8")).toString()).contains("REQUEST_PENDING");
+        mvc.perform(as(get(ACTIONS),user)).andExpect(status().isOk()).andExpect(jsonPath("$[0].destination").value("target.pages.dev"));
+        mvc.perform(as(get(ACTIONS),otherUser)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        String approve="{\"confirmed\":true}";
+        recent(otherUser);
+        mvc.perform(decision(otherUser,id,approve)).andExpect(status().isConflict());
+        mvc.perform(decision(user,id,approve)).andExpect(status().isPreconditionRequired());
+        recent(user);
+        mvc.perform(decision(user,id,"{\"confirmed\":true,\"destination\":\"8.8.8.8\"}")).andExpect(status().isBadRequest());
+        mvc.perform(decision(user,id,approve).with(csrf().asHeader().useInvalidToken())).andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT revision FROM platform.handles WHERE user_id=?",Long.class,owner)).isOne();
+        mvc.perform(decision(user,id,approve)).andExpect(status().isAccepted()).andExpect(jsonPath("$.revision").value(2));
+        mvc.perform(decision(user,id,approve)).andExpect(status().isConflict()); // The first decision consumed the ID.
+        assertThat(db.queryForObject("""
+                SELECT lower(j.target->>'cname') FROM platform.dns_jobs j JOIN platform.handles h ON h.id=j.handle_id
+                WHERE h.user_id=?
+                """,String.class,owner)).isEqualTo("target.pages.dev");
+    }
+
+    @Test
+    void cancelExpiryRevisionScopeAndRevocationAllPreventExecution() throws Exception {
+        var user=browser();
+        var client=dnsClient(user);
+        String approve="{\"confirmed\":true}";
+        recent(user);
+        var cancelled=propose(client);
+        mvc.perform(decision(user,cancelled,"{\"confirmed\":false}")).andExpect(status().isNoContent());
+        mvc.perform(decision(user,cancelled,approve)).andExpect(status().isConflict());
+        var expired=propose(client);
+        db.update("UPDATE platform.mcp_dns_requests SET expires_at=now() WHERE id=?",expired);
+        mvc.perform(decision(user,expired,approve)).andExpect(status().isConflict());
+        var stale=propose(client);
+        db.update("UPDATE platform.handles SET revision=revision+1 WHERE user_id=?",owner);
+        mvc.perform(decision(user,stale,approve)).andExpect(status().isConflict());
+        var pending=propose(client);
+        var original=UUID.fromString(decoder.decode(client).getClaimAsString("grant"));
+        connect(user,"dns:request"); // A second connection must never authorize the first one's request.
+        db.update("UPDATE oauth2_authorization SET authorized_scopes='profile:read' WHERE connection=?",original);
+        mvc.perform(decision(user,pending,approve)).andExpect(status().isConflict());
+        db.update("DELETE FROM platform.access_grants WHERE id=?",original);
+        mvc.perform(decision(user,pending,approve)).andExpect(status().isConflict());
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.mcp_dns_requests WHERE id=?",Integer.class,pending)).isZero();
     }
 }

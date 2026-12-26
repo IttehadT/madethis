@@ -25,6 +25,7 @@ h2 {
   font-size: 1.17rem;
 }
 section {
+  overflow-wrap: anywhere; // A long external hostname must fit on a phone.
   border-top: var(--hairline);
   padding-block: var(--xl) var(--md);
 }

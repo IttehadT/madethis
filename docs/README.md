@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 7 in progress.** Next is 7.5. See the [MCP lessons](MCP.md) and [commands](BUILD.md#13-phase-7-mcp-lab). No external client has been connected.
+**Phase 7 in progress.** Next is 7.6. See the [MCP lessons](MCP.md) and [commands](BUILD.md#13-phase-7-mcp-lab). No external client has been connected.
 
 ## Where to look
 
@@ -88,6 +88,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 7.2 | [Approve a client](MCP.md#72-approve-a-client). Eleven backend checks, Angular lint and production build passed. | Next is 7.3. |
 | 2026-12-26 | 7.3 | [Read website status](MCP.md#73-read-website-status). 12 backend checks passed, including the exact status fields and rejection of extra arguments. | Next is 7.4. |
 | 2026-12-26 | 7.4 | [Reserve a name](MCP.md#74-reserve-a-name). 22 backend checks passed, including competing clients, malformed values and owner isolation. Angular lint and build passed. | Next is 7.5. |
+| 2026-12-26 | 7.5 | [Review a DNS proposal](MCP.md#75-review-a-dns-proposal). 31 backend checks passed, including replay, consent loss, expiry, cancellation, stale claims and CSRF. Angular lint and build passed. | Next is 7.6. |
 
 ## Open issues and decisions
 
