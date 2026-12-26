@@ -53,7 +53,7 @@
       </button>
     </div>
     <div class="workspace" [class.show-preview]="preview()">
-      <div class="desk" aria-label="Private CV preview" role="region">
+      <div #pane class="desk" aria-label="Private CV preview" role="region">
         <div class="caption">
           <span
             ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -62,8 +62,29 @@
             </svg>
             Private preview</span
           >
-          <span>{{ cv.settings.pageSize }}</span>
+          <div class="paper-actions">
+            <select
+              #size
+              aria-label="Paper size"
+              [value]="cv.settings.pageSize"
+              (change)="layout({ pageSize: size.value === 'Letter' ? 'Letter' : 'A4' })"
+            >
+              <option value="A4">A4</option>
+              <option value="Letter">Letter</option>
+            </select>
+            <button
+              type="button"
+              (click)="print(pane)"
+              [disabled]="uploading() || preparing()"
+              title="Print the private preview or choose Save as PDF"
+            >
+              Print / PDF
+            </button>
+          </div>
         </div>
+        @if (printError()) {
+          <p role="alert" class="print-error">{{ printError() }}</p>
+        }
         <!-- All four choices use the same paper and document, including on mobile Preview. -->
         <div class="themes" role="group" aria-label="CV theme">
           @for (theme of themes; track theme) {

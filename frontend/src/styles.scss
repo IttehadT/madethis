@@ -77,3 +77,52 @@ svg {
   clip-path: inset(50%); // Hide the last visible pixel.
   white-space: nowrap; // Keep words on one line.
 }
+// These page names apply only while the editor contains a single working preview.
+// Assign the page at the root to prevent an anonymous first page before the named paper.
+@page cvA4 {
+  size: A4;
+  margin: 16mm;
+}
+@page cvLetter {
+  size: letter;
+  margin: 0.65in;
+}
+@media print {
+  html:has(app-cv-editor .desk [data-paper='A4']) {
+    page: cvA4;
+  }
+  html:has(app-cv-editor .desk [data-paper='Letter']) {
+    page: cvLetter;
+  }
+
+  // Hide all private forms and conflict UI, including when printing with Ctrl+P on mobile.
+  body:has(app-cv-editor) {
+    .site > :not(main),
+    app-cv-editor > :not(.workspace),
+    .workspace > .controls,
+    .desk > :not(app-cv-sheet) {
+      display: none !important;
+    }
+
+    // Cancel screen-only grid, sticky scrolling and size containment so every page can flow.
+    .site,
+    main,
+    .site app-cv-editor,
+    .workspace,
+    .workspace .desk {
+      display: block !important;
+      // Angular's scoped shell has a more specific 100svh screen rule. In print that
+      // minimum includes the paper margins and can create a trailing blank page.
+      min-height: 0 !important;
+      max-height: none !important;
+      width: auto;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+      position: static;
+      container-type: normal;
+      background: var(--white) !important;
+      border-radius: 0;
+    }
+  }
+}

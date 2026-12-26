@@ -107,3 +107,40 @@ a {
 :host([data-theme='compact']) header {
   padding-bottom: var(--paper-entry);
 }
+// Match the relative height of US Letter in the continuous on-screen preview.
+:host([data-paper='Letter']) {
+  min-height: 129.41cqi;
+}
+
+@media print {
+  // A physical page supplies the outer margin. Remove simulated paper edges and viewport scaling.
+  :host,
+  :host([data-paper]) {
+    padding: 0;
+    min-height: 0;
+    box-shadow: none;
+    background: var(--white);
+    color: var(--print-ink);
+    font-size: 11pt;
+    --paper-accent: var(--print-ink);
+  }
+  .hint {
+    display: none;
+  } // Never export "Your name" for a partial draft.
+  header,
+  article,
+  li {
+    break-inside: avoid;
+  } // Longer-than-page entries can still flow across pages.
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  p {
+    orphans: 2;
+    widows: 2;
+  }
+  img {
+    filter: grayscale(1);
+  }
+}

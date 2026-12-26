@@ -77,3 +77,17 @@ The [sheet](../frontend/src/app/features/cv/sheet.ts) sets its own data attribut
 **Review.** Why copy settings? An older request must keep its original values. Why attach a theme to each sheet? Two revisions can use different designs. Why test rendered colors? The browser applies inherited values before displaying text.
 
 **Evidence** — 22 backend tests, format, lint, build, the Edge CV lab and the authenticated Inspector lab passed. All four themes retained text, passed the 4.5 contrast check on the tested sample and fit desktop and phone previews.
+
+## 3.9 Print a private CV
+
+Select **Print / PDF** from the preview. Choose **Save as PDF** and leave browser headers and footers off. The file includes what you entered in the private preview, including contact details. Printing works before an autosave finishes. Check the save indicator separately before closing. No public handle or provider account is needed.
+
+The [button handler](../frontend/src/app/features/cv/editor.ts) waits for the portrait to decode. If the editor changes during that wait, it asks you to review the current version. The browser prints the same [semantic HTML](../frontend/src/app/features/cv/sheet.html) that you see on screen. The [page rules](../frontend/src/styles.scss) choose physical paper and remove the controls. The [sheet styles](../frontend/src/app/features/cv/sheet.scss) keep headings with their entries and allow long words to wrap. The screen preview scrolls continuously. The print dialog shows the actual breaks.
+
+In the [Edge exercise](../frontend/e2e/cv.lab.ts), the first test document once produced a blank second page. A minimum height meant to fill the screen also filled the entire paper height before margins. Resetting it in print fixed the extra page. Use the independent text check in the [build guide](BUILD.md#checkpoint-39) to catch lost text, unwanted UI and split entries. The sample PDFs and browser screenshots stay under ignored `.local/`.
+
+**Review.** Why wait for the image? Its bytes may still be decoding. Why keep real headings and links? The browser can export selectable text and clickable links. Does printing publish the CV? No. The saved file stays with you.
+
+The gateway logout check failed once immediately after the other browser suite and passed in a fresh request window. The two suites share a loopback peer with a 60-request session budget. The first check did not record the response status, so the precise cause remains unconfirmed. Space the runs as shown in the guide. The native Docker CLI was absent. The standalone Compose binary validated both models. Test Linux container execution and actual device printing separately.
+
+**Evidence** — 139 Spring tests, 7 Node tests, 3 Angular tests, format, lint, build, 6 native Edge checks, the CV exercise and 3 gateway checks passed. Three native-only cases skipped at the gateway. All five PDFs passed text, portrait, link, ink, page and margin checks.

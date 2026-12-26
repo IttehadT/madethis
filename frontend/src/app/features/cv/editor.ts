@@ -31,6 +31,8 @@ export class Editor {
   readonly privatePhoto = privatePhoto;
   readonly uploading = signal(false);
   readonly photoError = signal('');
+  readonly printError = signal(''); // A broken portrait must never silently disappear from an export.
+  readonly preparing = signal(false);
   readonly entries = new Entries();
   readonly collections = computed(() => [
     'links' as const,
@@ -85,6 +87,29 @@ export class Editor {
   layout(choice: Partial<Pick<CvDocument['settings'], 'theme' | 'pageSize'>>): void {
     const cv = this.document(); // Only a loaded document can be edited.
     if (cv) this.edit({ ...cv, settings: { ...cv.settings, ...choice } });
+  }
+
+  /** Print the current preview directly, including valid edits still waiting to be saved. */
+  async print(pane: HTMLElement): Promise<void> {
+    const current = this.document(); // Remember exactly which preview was clicked.
+    if (!current || this.paused() || this.uploading() || this.preparing()) return;
+    this.preparing.set(true);
+    this.printError.set('');
+    try {
+      // Wait for the private image. A successful HTTP response may still be decoding.
+      const image = pane.querySelector('app-cv-sheet img');
+      if (image instanceof HTMLImageElement) await image.decode();
+      // A session conflict replaces the pane with two sheets. Never print that comparison.
+      if (!pane.isConnected || this.paused() || current !== this.document()) {
+        this.printError.set('The preview changed. Check it before printing again.');
+        return;
+      }
+      window.print(); // Printing stays local. The browser also offers Save as PDF.
+    } catch {
+      this.printError.set('Could not prepare this CV. Check that the photo loads and try again.');
+    } finally {
+      this.preparing.set(false); // Cancelling the dialog must allow a second attempt.
+    }
   }
 
   /** Stage a processed photo. Only a successful revision-checked save replaces the previous one. */

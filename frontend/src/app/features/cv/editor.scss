@@ -257,3 +257,27 @@ details > button {
     grid-template-columns: 1fr 1fr;
   }
 }
+// Keep the paper menu and print button reachable when a narrow viewport wraps the caption.
+.caption {
+  flex-wrap: wrap;
+}
+.paper-actions {
+  display: flex;
+  gap: var(--sm);
+}
+.paper-actions button,
+.paper-actions select {
+  padding: var(--sm) var(--md);
+  width: auto;
+  font-size: 0.84rem;
+  border-radius: var(--round);
+  border: none;
+  background: var(--white);
+  color: var(--navy);
+  font-weight: 600;
+}
+.print-error {
+  background: var(--canvas);
+  padding: var(--md);
+  border-radius: var(--radius);
+}

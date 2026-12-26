@@ -11,6 +11,7 @@ Use this page from the repository root in **Windows PowerShell**. Each terminal 
 | Test a connected MCP client and revoke access | [Native MCP lab](#13-phase-7-mcp-lab) and [six lessons](MCP.md) |
 | Try the private Inbox and local relay | [Webmail commands](#12-phase-6-webmail-lab) and [walkthrough](WEBMAIL.md) |
 | Test account email without a provider | [Account mail checks](#account-mail-checks) |
+| Create and test a private CV, including PDF export | [Phase 3 commands](#15-cv-editor) and [nine lessons](CV.md) |
 | Keep future sessions consistent | [Response and commenting rules](#5-response-format) |
 | Review changes and commits | [Git practice](#6-git-practice) |
 | Learn the Java request path | [Read the code](#7-read-the-code) |
@@ -1680,5 +1681,125 @@ git add -- docs backend/src frontend/src frontend/e2e/cv.lab.ts frontend/e2e/mcp
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: render four CV themes and share supported choices with MCP clients"
+git status --short --branch
+```
+
+### Checkpoint 3.9
+
+[Lesson](CV.md#39-print-a-private-cv)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+if ($LASTEXITCODE) {throw 'Inspect the backend test results'}
+Set-Location ..
+node --test infra/scripts/local.test.mjs infra/email-worker/worker.test.mjs
+if ($LASTEXITCODE) {throw 'Node tests failed'}
+# Use the verified standalone Compose from 8.5 when the Docker CLI is absent.
+@'
+import {localSettings} from './infra/scripts/local.mjs';
+import {execFileSync} from 'node:child_process';
+const env = {...process.env,...localSettings()};
+env.DB_NAME=env.DB_URL.split('/').at(-1);
+execFileSync('.local/docker-compose.exe',['-f','infra/compose.yml','config','--quiet'],{env,stdio:'inherit'});
+console.log('Validated the local Compose file.');
+'@ | node --input-type=module -
+if ($LASTEXITCODE) {throw 'Local Compose configuration failed'}
+# Start or reuse the native preview as in section 3. Pause between rate-limited browser labs.
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv e2e/cv.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+$env:CV_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:CV_LAB }
+Set-Location ..
+# Optional independent text and geometry check using the lab's Python 3.11 and PyMuPDF 1.28.2.
+@'
+from pathlib import Path
+import pymupdf as pdf
+
+# Inspect only the generated sample documents. No personal documents are opened.
+for label in ['a4', 'letter-modern', 'letter-classic', 'letter-editorial', 'letter-compact']:
+    with pdf.open(Path('.local') / ('cv-' + label + '.pdf')) as doc:
+        pages = [' '.join(p.get_text().split()) for p in doc]
+        text = ' '.join(pages)
+        assert all(pages), 'unexpected blank page'
+        assert all(v in text for v in ['Samira A. Khan','Course planner','Community mentor','Delta College'])
+        assert not any(v in text for v in ['Print / PDF','CV editor','Save draft','Account','Private preview','How it works'])
+        assert [a.get('uri') for p in doc for a in p.get_links()] == ['https://example.org/']
+        assert doc[0].get_image_info(), 'missing portrait'
+        for page in doc:
+            for x, y, right, bottom, *_ in page.get_text('words'):
+                assert 40 <= x < right <= page.rect.width-40 and 40 <= y < bottom <= page.rect.height-40
+            # All vector text uses a neutral ink even without background printing.
+            for block in page.get_text('dict',flags=0)['blocks']:
+                for line in block.get('lines',[]):
+                    for span in line['spans']:
+                        assert span['color'] % 0x010101 == 0
+        if label != 'a4':
+            assert 'W'*420 in text.replace(' ',''), 'wrapped word lost text'
+            for i in range(1,7):
+                assert any(f'Workshop {i}' in p and f'End of workshop {i}' in p for p in pages)
+        print(label,len(doc),'page(s), selectable text, margins, links and page breaks passed')
+'@ | py.exe -
+if ($LASTEXITCODE) {throw 'PDF content check failed'}
+Set-Location frontend
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run test:ci
+npm.cmd run build
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+npm.cmd run e2e
+Set-Location ..
+# Use the native Nginx folder prepared in section 10 and a fresh per-minute request window.
+Start-Sleep -Seconds (62 - (Get-Date).Second)
+@'
+import {localSettings} from './infra/scripts/local.mjs';
+import {readFileSync,writeFileSync} from 'node:fs';
+const root=process.cwd().replaceAll('\\','/');
+const server=readFileSync('infra/nginx.conf.template','utf8')
+  .replaceAll('${BASE_DOMAIN}',localSettings().BASE_DOMAIN)
+  .replaceAll('listen 8080','listen 127.0.0.1:8080')
+  .replaceAll('http://backend:8081','http://127.0.0.1:8081')
+  .replaceAll('/usr/share/nginx/html',root+'/frontend/dist/madethis/browser');
+writeFileSync('.local/nginx-test/nginx-1.30.2/conf/webmail.conf','pid logs/webmail.pid; events {} http { include mime.types;\n'+server+'\n}');
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) {throw 'Nginx preparation failed'}
+$dir = "$root\.local\nginx-test\nginx-1.30.2"
+Set-Location $dir
+.\nginx.exe -t -c conf/webmail.conf
+if ($LASTEXITCODE -ne 0) { throw 'Nginx configuration failed' }
+if (((Test-Path logs/webmail.pid) -and (Get-Item logs/webmail.pid).Length -gt 0) -or (netstat -ano -p TCP | Select-String ':8080\s+\S+\s+LISTENING')) {throw 'Port or temporary gateway already in use'}
+$gateway = Start-Process -FilePath "$dir\nginx.exe" -ArgumentList '-c','conf/webmail.conf' -WorkingDirectory $dir -WindowStyle Hidden -PassThru
+try {
+  Start-Sleep -Milliseconds 850
+  if($gateway.HasExited) {throw "Temporary gateway did not start"}
+  curl.exe -sS -H 'Host: unknown.test' -o NUL -w 'host %{http_code}\n' http://127.0.0.1:8080/
+  curl.exe -sS -o NUL -w 'health %{http_code}\n' http://127.0.0.1:8080/actuator/health
+  curl.exe -sS -o NUL -w 'private actions %{http_code}\n' http://127.0.0.1:8080/api/v1/me/connections/actions
+  curl.exe -sS -o NUL -w 'non-issuer mcp %{http_code}\n' http://127.0.0.1:8080/mcp
+  $env:TEST_GATEWAY = 'true'
+  $env:EDGE_BROWSER = 'true'
+  Set-Location "$root\frontend"
+  npm.cmd run e2e
+  if ($LASTEXITCODE -ne 0) { throw 'Gateway browser tests failed' }
+} finally {
+  Remove-Item Env:TEST_GATEWAY -ErrorAction SilentlyContinue
+  Set-Location $dir
+  if ((Test-Path logs/webmail.pid) -and ([int] (Get-Content logs/webmail.pid -First 1) -eq $gateway.Id)) {.\nginx.exe -c conf/webmail.conf -s quit}
+}
+Set-Location $root
+git ls-remote --heads origin refs/heads/main
+git rev-list --count 4ab8f58..origin/main
+git rev-parse origin/main
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs README.md frontend/src frontend/e2e/cv.lab.ts
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: print private CV previews on A4 or Letter and verify multi-page PDFs"
 git status --short --branch
 ```

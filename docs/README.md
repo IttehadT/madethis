@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 3 private CV editor.** Next is 3.9. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
+**Phase 3 private CV editor.** Review the editor before Phase 4. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
 
 ## Where to look
 
@@ -29,7 +29,7 @@ Follow the rows in order. The task IDs stay stable even when the sequence change
 | [6 · Webmail](ROADMAP.md#phase-6-webmail) | Receive, forward and reply from the owned alias | [Email](PROJECT.md#7-email) and [ten webmail lessons](WEBMAIL.md) |
 | [7 · MCP](ROADMAP.md#phase-7-authenticated-mcp) | Authorize a client, claim a handle and confirm a DNS request | [MCP server](PROJECT.md#10-mcp-server) |
 | [8.1–8.5 · Operations](ROADMAP.md#phase-8-operational-preparation) | Moderate abuse, export an account and restore a backup | [Operations lab](OPERATIONS-LAB.md) and [requirements](PROJECT.md#11-capacity-privacy-moderation-and-observability) |
-| [3 · CV editor](ROADMAP.md#phase-3-private-cv-editor) | Edit privately, connect CV tools, switch themes and print a PDF | [CV model and form](PROJECT.md#5-cv-data-form-and-public-rendering) |
+| [3 · CV editor](ROADMAP.md#phase-3-private-cv-editor) | Edit privately, connect CV tools, switch themes and print a PDF | [Nine editor lessons](CV.md) and [CV model and form](PROJECT.md#5-cv-data-form-and-public-rendering) |
 | [4 · Publishing](ROADMAP.md#phase-4-publishing) | Publish selected fields and withdraw the public copy | [Public page](PROJECT.md#54-pdf-and-hosted-personal-page) |
 | [8.6–8.13 · Release checks](ROADMAP.md#release-verification) | Run the full suite, verify live services and rehearse recovery | [Release gate](OPERATIONS.md#7-release-gate) |
 
@@ -103,6 +103,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 3.6 | [Compare two revisions](CV.md#36-compare-two-revisions). 19 backend tests passed, including a stale browser write after MCP. Angular lint, build and a two-tab Edge exercise verified review, explicit merge, retained independent changes and discard. | Next is 3.7. |
 | 2026-12-26 | 3.7 | [Protect private photos](CV.md#37-protect-private-photos). 17 backend tests passed, including quota, owner, export and removal cases. Lint, Angular build and the WebP browser lab passed. Three encrypted restores, missing-file rejection and the closed release rehearsal passed. | Next is 3.8. |
 | 2026-12-26 | 3.8 | [Switch CV themes](CV.md#38-switch-cv-themes). 22 backend tests, format, lint, build, the Edge CV lab and the authenticated Inspector lab passed. All four themes retained text, passed the 4.5 contrast check on the tested sample and fit desktop and phone previews. | Next is 3.9. |
+| 2026-12-26 | 3.9 | [Print a private CV](CV.md#39-print-a-private-cv). 139 Spring tests, 7 Node tests, 3 Angular tests, format, lint, build, 6 native Edge checks, the CV exercise and 3 gateway checks passed. Three native-only cases skipped at the gateway. All five PDFs passed text, portrait, link, ink, page and margin checks. | Review the editor before Phase 4. |
 
 ## Open issues and decisions
 

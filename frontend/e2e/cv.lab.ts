@@ -49,6 +49,15 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
     const canvas = document.createElement('canvas');
     canvas.width = 120;
     canvas.height = 120;
+    // A colored sample lets us check that the processed portrait survives grayscale printing.
+    const pen = canvas.getContext('2d');
+    if (!pen) throw new Error('Canvas unavailable');
+    pen.fillStyle = 'teal';
+    pen.fillRect(0, 0, 120, 120);
+    pen.fillStyle = 'white';
+    pen.font = 'bold 48px sans-serif';
+    pen.textAlign = 'center';
+    pen.fillText('SK', 60, 77);
     return canvas.toDataURL('image/webp').split(',')[1];
   });
   await open('Profile photo');
@@ -200,6 +209,10 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   // Let the normal debounce initiate the rejected write, even when scrolling a narrow screen.
   await expect(page.getByRole('heading', { name: 'Review a newer draft' })).toBeVisible();
   await expect(button('Apply merge')).toBeDisabled();
+  // Printing while deciding between revisions must never expose both private copies.
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('app-cv-compare')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
   await page
     .getByRole('group', { name: 'headline' })
     .getByRole('button', { name: 'This tab' })
@@ -215,4 +228,85 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await other.getByRole('button', { name: 'Discard local edits and reload' }).click();
   await expect(other.getByRole('textbox', { name: 'Headline' })).toHaveValue('Senior designer');
   await other.close();
+
+  // Complete the sample, leaving the two panels in mobile editing mode for the first print.
+  await open('Education');
+  await button('Add Education entry').click();
+  await page.locator('#education-0-institution').fill('Delta College');
+  await page.locator('#education-0-degree').fill('Communication design');
+  await open('Education');
+  await open('Skills');
+  await button('Add Skills entry').click();
+  await page.locator('#skills-0-category').fill('Methods');
+  await page.locator('#skills-0-items').fill('Prototyping, interviews and usability testing');
+  await open('Skills');
+  await open('Additional');
+  await button('Add Additional entry').click();
+  await page.locator('#additional-0-title').fill('Community mentor');
+  await page
+    .locator('#additional-0-details')
+    .fill('Hosted an accessibility workshop for students.');
+  await open('Additional');
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  // Ctrl+P from a narrow editing view still prints the paper. The app chrome stays off every page.
+  await expect(sheet).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(sheet).toBeVisible();
+  await expect(
+    page
+      .locator('.site > header, .site > footer, .controls, .top, .themes, .mobile, .caption')
+      .filter({ visible: true }),
+  ).toHaveCount(0);
+  const output = async (name: string) => {
+    await sheet.locator('img').evaluate((image: HTMLImageElement) => image.decode());
+    expect(await sheet.evaluate((paper) => paper.scrollWidth <= paper.clientWidth)).toBe(true);
+    const bytes = await page.pdf({
+      path: '../.local/cv-' + name + '.pdf',
+      preferCSSPageSize: true,
+      printBackground: false,
+    });
+    // Chromium emits the physical page box in points. Allow one point for CSS pixel rounding.
+    const pdf = bytes.toString('latin1');
+    const box = pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+    if (!box) throw new Error('PDF page dimensions missing');
+    const [width, height] = name.startsWith('letter') ? [612, 792] : [595, 842];
+    expect(Math.abs(Number(box[1]) - width)).toBeLessThan(1);
+    expect(Math.abs(Number(box[2]) - height)).toBeLessThan(1);
+    return (pdf.match(/\/Type\s*\/Page\b/g) ?? []).length;
+  };
+  expect(await output('a4')).toBe(1);
+  await page.emulateMedia({ media: 'screen' });
+  await button('Preview').click();
+  await page.getByLabel('Paper size').selectOption('Letter');
+  // Replace only the native dialog. Actual rendering above and below uses Chromium's PDF engine.
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-print-called', 'yes');
+  });
+  await button('Print / PDF').click();
+  await expect(page.locator('body')).toHaveAttribute('data-print-called', 'yes');
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await page.reload();
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await expect(page.getByLabel('Paper size')).toHaveValue('Letter');
+  await page.screenshot({ path: '../.local/cv-complete.png' });
+  // One unbroken word plus several paragraphs force wrapping and genuine page breaks.
+  await page.getByLabel('Summary').fill('Design notes ' + 'W'.repeat(420));
+  await open('Additional');
+  for (let i = 1; i <= 6; i++) {
+    await button('Add Additional entry').click();
+    await page.locator('#additional-' + i + '-title').fill('Workshop ' + i);
+    await page
+      .locator('#additional-' + i + '-details')
+      .fill(('Activity ' + i + ' with students. ').repeat(24) + 'End of workshop ' + i);
+  }
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  for (const choice of ['modern', 'classic', 'compact', 'editorial']) {
+    await picker.getByRole('button', { name: choice }).click();
+    await expect(sheet).toHaveAttribute('data-theme', choice);
+    await page.emulateMedia({ media: 'print' });
+    expect(await output('letter-' + choice)).toBeGreaterThan(1);
+    await page.emulateMedia({ media: 'screen' });
+  }
+  await expect(page.getByRole('status')).toHaveText('Saved');
 });

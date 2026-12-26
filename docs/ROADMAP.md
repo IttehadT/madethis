@@ -122,7 +122,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 - [x] **3.6** Resolve conflicts across two tabs and an MCP write. Offer explicit reload or merge while preserving unsaved local edits. [Lesson](CV.md#36-compare-two-revisions).
 - [x] **3.7** Process one profile photo safely, remove metadata and enforce storage, dimensions and ownership. Test misleading formats and oversized files. Include drafts and media in export, deletion and restore tests. [Lesson](CV.md#37-protect-private-photos).
 - [x] **3.8** Apply classic, modern, editorial and compact themes using shared tokens. Expose `list_cv_themes` through MCP. Test content, contrast, visibility and responsive layouts independently of the site appearance. [Lesson](CV.md#38-switch-cv-themes).
-- [ ] **3.9** Add native print and PDF output for A4 and Letter. Check selectable text, links, page breaks, grayscale, overflow and omission of application controls in Chromium.
+- [x] **3.9** Add native print and PDF output for A4 and Letter. Check selectable text, links, page breaks, grayscale, overflow and omission of application controls in Chromium. [Lesson](CV.md#39-print-a-private-cv).
 
 **Demo** — Build a complete sample CV, recover from a conflicting edit, switch themes and save a PDF while everything remains private.
 
