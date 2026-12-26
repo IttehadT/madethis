@@ -7,7 +7,7 @@
  * Output carries just the chosen document. The parent owns the revision and transport.
  */
 import { Component, computed, input, output, signal } from '@angular/core';
-import { CvDocument, Draft, sections } from './document';
+import { CvDocument, Draft, sections, privatePhoto } from './document';
 import { CvSheet } from './sheet';
 
 interface Difference {
@@ -35,6 +35,7 @@ function equal(a: unknown, b: unknown): boolean {
   styleUrl: './compare.scss',
 })
 export class Compare {
+  readonly privatePhoto = privatePhoto;
   readonly base = input.required<CvDocument>();
   readonly local = input.required<CvDocument>();
   readonly latest = input.required<Draft>();

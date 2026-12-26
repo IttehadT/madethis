@@ -40,9 +40,10 @@ volumes=$(docker volume ls --format '{{.Name}}')
 if [[ ${INSTALL_MODE:-} == first ]]; then
     [[ $1 != --rollback ]] || die "no previous release"
     [[ ! -e $RELEASE_STATE/current.json && ${CONFIRM_EMPTY:-} == "$release" ]] || die "unknown prior state"
-    if grep -Fxq madethis-release-data <<<"$volumes"; then die "refuse an existing volume"; fi
+    if grep -Exq 'madethis-release-(data|photos)' <<<"$volumes"; then die "refuse an existing volume"; fi
     unset BACKUP_SHA256
 elif [[ ${INSTALL_MODE:-} == upgrade ]]; then
+    grep -Fxq madethis-release-photos <<<"$volumes" || die "missing private media volume"
     grep -Fxq madethis-release-data <<<"$volumes" || die "missing release volume"
     [[ -f $RELEASE_STATE/current.json ]] || die "missing previous release record"
     : "${BACKUP_BUNDLE:?select the current release backup}" "${BACKUP_SHA256:?trusted digest required}"

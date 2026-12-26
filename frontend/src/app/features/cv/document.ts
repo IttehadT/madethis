@@ -65,3 +65,7 @@ export interface Draft {
   document: CvDocument;
   revision: number;
 }
+/** Only private editor callers construct this route. The shared sheet accepts a URL supplied by its host. */
+export function privatePhoto(cv: CvDocument): string | null {
+  return cv.personal.photoId ? '/api/v1/me/media/' + encodeURIComponent(cv.personal.photoId) : null;
+}

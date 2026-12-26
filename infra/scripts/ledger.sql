@@ -10,4 +10,7 @@ COPY (
     SELECT status,id,handle FROM platform.handles WHERE status<>'ACTIVE'
     UNION ALL
     SELECT 'MAIL',id,handle FROM platform.handles WHERE mail_used
+    UNION ALL
+    -- Only IDs still permitted by this more recent snapshot can be restored.
+    SELECT 'PHOTO',id,NULL::text FROM platform.media
 ) TO STDOUT;

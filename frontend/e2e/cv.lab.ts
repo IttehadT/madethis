@@ -44,6 +44,21 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await expect(sheet).toContainText('Samira Khan');
   // Reorder actual form controls with the keyboard. Invalid months and links block saves.
   const open = (title: string) => page.locator('summary').filter({ hasText: title }).click();
+  // A tiny synthetic WebP exercises the actual server reader without a fixture or external account.
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 120;
+    canvas.height = 120;
+    return canvas.toDataURL('image/webp').split(',')[1];
+  });
+  await open('Profile photo');
+  await page.getByLabel('Choose photo').setInputFiles({
+    name: 'portrait.webp',
+    mimeType: 'image/webp',
+    buffer: Buffer.from(photo, 'base64'),
+  });
+  await expect(sheet.locator('img')).toHaveJSProperty('naturalWidth', 120);
+  await open('Profile photo');
   await open('Experience');
   await button('Add Experience entry').click();
   await page.getByLabel('Job title').fill('Product designer');
@@ -73,7 +88,7 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await page.getByLabel('Project name').last().fill('Study guide');
   await button('Move up').last().press('Enter');
   await button('Move section up').press('Enter');
-  await expect(page.locator('summary').nth(2)).toContainText('Projects');
+  await expect(page.locator('.controls > details > summary').nth(2)).toContainText('Projects');
   await button('Move section up').press('Enter');
   await expect(sheet.locator('h3').first()).toHaveText('Projects');
   await expect(sheet.locator('h4').first()).toHaveText('Study guide');
@@ -86,6 +101,7 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await page.reload();
   await expect(page.getByLabel('Full name')).toHaveValue('Samira Khan');
   await expect(sheet).toContainText('Course planner');
+  await expect(sheet.locator('img')).toHaveJSProperty('naturalWidth', 120);
   await expect(sheet).toContainText('Led user research.');
   // Hold the first response until a second edit exists. The second request must wait for the first revision.
   let release!: () => void;

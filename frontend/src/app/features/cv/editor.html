@@ -64,11 +64,35 @@
           >
           <span>{{ cv.settings.pageSize }}</span>
         </div>
-        <app-cv-sheet [document]="cv" />
+        <app-cv-sheet [photo]="privatePhoto(cv)" [document]="cv" />
       </div>
       <div class="controls">
         <section [formGroup]="personal">
           <h2>Personal details</h2>
+          <!-- Only the processed image reaches the preview. Removing it is a draft change. -->
+          <details>
+            <summary>Profile photo</summary>
+            <label
+              >Choose photo<input
+                #image
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                [disabled]="uploading()"
+                (change)="upload(image)"
+            /></label>
+            <p>JPEG, PNG or WebP up to 3 MiB and 8 megapixels. Metadata is removed.</p>
+            @if (uploading()) {
+              <p>Processing photo…</p>
+            }
+            @if (photoError()) {
+              <small role="alert">{{ photoError() }}</small>
+            }
+            @if (cv.personal.photoId) {
+              <button type="button" [disabled]="uploading()" (click)="photo(null)">
+                Remove photo
+              </button>
+            }
+          </details>
           <p>Start with your name and what you do. Every field is optional while you draft.</p>
           <label
             >Full name<input

@@ -1618,3 +1618,33 @@ git diff --cached --check
 git commit -m "feat: review and merge conflicting browser and MCP draft revisions"
 git status --short --branch
 ```
+
+### Checkpoint 3.7
+
+[Lesson](CV.md#37-protect-private-photos)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -B -ntp compile
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,SafetyTest,FoundationTest" verify
+Set-Location ..
+# Restart Spring as in section 3, then use the preview and test environment.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv e2e/cv.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+$env:CV_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:CV_LAB }
+Set-Location ..
+# Run the recovery and release rehearsals with the isolated configuration in 8.4 and 8.5.
+git diff --check
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs .gitignore backend/pom.xml backend/src frontend/src frontend/e2e/cv.lab.ts infra
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: keep processed CV photos private through upload, account erasure and recovery"
+git status --short --branch
+```

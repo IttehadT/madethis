@@ -14,7 +14,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AccountApi } from '../account/account-api';
 import { Entries } from './entries';
 import { merge } from 'rxjs';
-import { CvDocument, Draft } from './document';
+import { CvDocument, Draft, privatePhoto } from './document';
 import { Compare } from './compare';
 import { CvSheet } from './sheet';
 
@@ -28,6 +28,9 @@ export class Editor {
   private readonly api = inject(AccountApi);
   private readonly fb = inject(NonNullableFormBuilder); // Reset text controls to strings, never null.
   readonly document = signal<CvDocument | null>(null);
+  readonly privatePhoto = privatePhoto;
+  readonly uploading = signal(false);
+  readonly photoError = signal('');
   readonly entries = new Entries();
   readonly collections = computed(() => [
     'links' as const,
@@ -75,6 +78,38 @@ export class Editor {
       });
     this.destroy.onDestroy(() => clearTimeout(this.timer)); // Never submit after leaving the route.
     void this.load();
+  }
+
+  /** Stage a processed photo. Only a successful revision-checked save replaces the previous one. */
+  async upload(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = ''; // Let the owner retry the same file after correcting a problem.
+    if (!file || this.uploading()) return;
+    this.photoError.set('');
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+      file.size > 3 * 1024 * 1024
+    ) {
+      this.photoError.set('Choose a JPEG, PNG or WebP image up to 3 MiB.');
+      return;
+    }
+    this.uploading.set(true);
+    try {
+      const { id } = await this.api.write<{ id: string }>('POST', 'media', file);
+      if (!this.paused()) this.photo(id);
+      else this.photoError.set('Review the newer draft, then choose your photo again.');
+    } catch {
+      this.photoError.set(
+        'Photo could not be saved. Check its format, dimensions and available space.',
+      );
+    } finally {
+      this.uploading.set(false);
+    }
+  }
+
+  photo(photoId: string | null): void {
+    const current = this.document();
+    if (current) this.edit({ ...current, personal: { ...current.personal, photoId } });
   }
 
   /** Hydrate all fields together. Loading a revision must never trigger a write. */
@@ -148,7 +183,7 @@ export class Editor {
   /** Browser navigation would discard local changes. The browser chooses its warning text. */
   @HostListener('window:beforeunload', ['$event'])
   warn(event: BeforeUnloadEvent): void {
-    if (this.dirty()) {
+    if (this.dirty() || this.uploading()) {
       event.preventDefault();
       event.returnValue = true;
     }

@@ -15,6 +15,7 @@
 
 # Generated builds, dependency caches and test reports can be reproduced locally.
 /.local/
+/backend/.local/
 /backend/target/
 node_modules/
 /frontend/.angular/

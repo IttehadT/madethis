@@ -6,6 +6,156 @@
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/media/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read an owned portrait",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private, no-store",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable to this account"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Discard an unused private upload",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, with physical cleanup queued"
+          },
+          "403": {
+            "description": "Invalid session or proof"
+          },
+          "409": {
+            "description": "In use or unavailable to this account"
+          }
+        }
+      }
+    },
+    "/api/v1/me/media": {
+      "post": {
+        "summary": "Stage a private portrait, at most 3 MiB and 8 million pixels",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Owned, processed JPEG",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid image or dimensions"
+          },
+          "403": {
+            "description": "Invalid session or proof"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "415": {
+            "description": "Unsupported type"
+          },
+          "429": {
+            "description": "Storage quota or processor busy"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me/cv": {
       "get": {
         "summary": "Read the private draft or an empty revision zero",

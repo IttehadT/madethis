@@ -69,3 +69,15 @@ ul {
 a + a {
   margin-left: 1em;
 }
+// Keep a square crop inside the heading, including for tall source photographs.
+header {
+  display: flow-root;
+}
+img {
+  float: right;
+  width: 5.5em;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  margin-left: 1em;
+}

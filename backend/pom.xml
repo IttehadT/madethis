@@ -59,6 +59,12 @@
     </dependencyManagement>
     <!-- Each dependency below uses a group and artifact pair. The optional scope limits availability. -->
     <dependencies>
+        <!-- Register a pure Java WebP reader alongside the JDK's JPEG and PNG readers. -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.15.3</version>
+        </dependency>
         <!-- update: Use the parent-managed Jakarta Mail parser and Angus transport. No automatic mail server. -->
         <dependency>
             <groupId>org.eclipse.angus</groupId>

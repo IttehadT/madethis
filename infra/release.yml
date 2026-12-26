@@ -50,6 +50,7 @@ services:
       BASE_DOMAIN: ${BASE_DOMAIN:?}
       BRAND_NAME: ${BRAND_NAME:?}
       BRAND_LOGO: ${BRAND_LOGO:-}
+      CV_MEDIA_DIR: /app/photos # Private processed JPEGs, outside the gateway web root.
       BRANDING_DIR: /app/branding
       COLOR_MODE: ${COLOR_MODE:?}
       GLASS_MODE: ${GLASS_MODE:?}
@@ -62,7 +63,7 @@ services:
       WEBMAIL_SEND_ENABLED: "false"
       MCP_ENABLED: "false"
       PLATFORM_SCHEDULE: "false" # No provider work before reconciliation.
-    volumes: ["../config/branding:/app/branding:ro"]
+    volumes: ["../config/branding:/app/branding:ro", "photos:/app/photos"]
     networks: [database, web]
     mem_limit: 768m
     healthcheck:
@@ -93,6 +94,9 @@ networks:
   database: {internal: true}
   web: {internal: true}
 volumes:
+  photos:
+    name: madethis-release-photos
+    external: true
   data:
     external: true # Never create a replacement if the expected volume is missing.
     name: madethis-release-data

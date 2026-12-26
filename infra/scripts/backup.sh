@@ -54,14 +54,14 @@ grep -q '^BASE_DOMAIN=' "$PROJECT_CONFIG_FILE" || die "missing domain"
 limit=${BACKUP_LIMIT_BYTES:-19327352832}
 [[ $limit =~ ^[1-9][0-9]{0,10}$ ]] && ((limit<=19327352832)) || die "invalid retention budget"
 sql=(psql -XqAt -v ON_ERROR_STOP=1)
-size=$("${sql[@]}" -c "SELECT pg_database_size(current_database())" | tr -d '\r')
+size=$("${sql[@]}" -c "SELECT pg_database_size(current_database())+coalesce(sum(bytes),0) FROM platform.media" | tr -d '\r')
 used=$(du -sk "$dir" | cut -f1)
 free=$(df -Pk "$dir" | tail -1 | awk '{print $4}')
 [[ $size =~ ^[0-9]+$ ]] && ((used*1024+size<limit && free*1024>size*3)) || die "insufficient capacity"
 
 # All temporary plaintext stays in a private staging folder and is removed on exit.
 work=$(mktemp -d "$dir/.work-XXXXXX")
-trap 'rm -f -- "$work"/{database.dump,ledger,manifest,*.gpg}; rmdir "$work" "$dir/.lock"' EXIT
+trap 'rm -f -- "$work"/{database.dump,ledger,manifest,*.gpg,archive,hashes,names}; rmdir "$work" "$dir/.lock"' EXIT
 encrypt() {
     gpg --no-options --batch --no-auto-key-retrieve --trust-model always --recipient "$BACKUP_RECIPIENT" \
         --output "$work/$2.gpg" --encrypt "$1"
@@ -77,6 +77,18 @@ IFS= read -rt 15 counts <&"$reader" || die "manifest unavailable"
 snapshot=${snapshot%$'\r'}
 counts=${counts%$'\r'}
 [[ $counts =~ ^[0-9]+\|[0-9]+\|[0-9]+\|[0-9]+$ ]] || die "invalid counts"
+# The immutable filenames and checksum list use exactly the dump's snapshot.
+[[ $snapshot =~ ^[0-9A-Fa-f-]+$ ]] || die "invalid snapshot token"
+"${sql[@]}" -c "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET TRANSACTION SNAPSHOT '$snapshot';
+    SELECT digest||'  '||id::text||'.jpg' FROM platform.media ORDER BY id; COMMIT;" | tr -d '\r' >"$work/hashes"
+cut -c67- "$work/hashes" >"$work/names"
+if [[ -s $work/names ]]; then
+    [[ ${CV_MEDIA_DIR:-} == /* && -d $CV_MEDIA_DIR && ! -L $CV_MEDIA_DIR ]] || die "private media volume required"
+    while IFS= read -r name; do
+        [[ $name =~ ^[a-f0-9-]{36}\.jpg$ && -f $CV_MEDIA_DIR/$name && ! -L $CV_MEDIA_DIR/$name ]] || die "missing photo"
+    done <"$work/names"
+    (cd "$CV_MEDIA_DIR" && sha256sum --quiet -c "$work/hashes") || die "photo checksum mismatch"
+fi
 pg_dump --snapshot="$snapshot" -Fc --no-owner --no-privileges --lock-wait-timeout=5s \
     --exclude-table-data=platform.access_grants --exclude-table-data=platform.auth_tokens \
     --exclude-table-data=platform.pending_email_changes --exclude-table-data=public.oauth2_authorization \
@@ -88,8 +100,13 @@ pg_restore --list "$work/database.dump" >/dev/null
 epoch=$(date +%s)
 release=${RELEASE_ID:-$(git -C "$here" rev-parse HEAD)}
 [[ $release =~ ^[a-f0-9]{7,64}$ ]] || die "invalid release reference"
-printf '%s\n' "$counts" "$epoch" "$release" >"$work/manifest"
-encrypt "$work/database.dump" database
+# Keep the four encrypted bundle names stable. Only files referenced by the dump enter the tar.
+printf '%s\n' "$counts" "$epoch" "$release" "media-v1" >"$work/manifest"
+tar -cf "$work/archive" -C "$work" database.dump
+if [[ -s $work/names ]]; then
+    tar -rf "$work/archive" -C "$CV_MEDIA_DIR" --no-recursion --verbatim-files-from -T "$work/names"
+fi
+encrypt "$work/archive" database
 encrypt "$PROJECT_CONFIG_FILE" project
 encrypt "$work/ledger" ledger
 encrypt "$work/manifest" manifest

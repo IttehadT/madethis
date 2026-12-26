@@ -105,7 +105,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .permitAll() // update: Anonymous users can check one name without signing in.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/provider/start", "/api/v1/auth/provider/finish")
                         .access((auth, context) -> new AuthorizationDecision(local)) // Simulator is strictly local.
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/reauth", "/api/v1/auth/unlink",
+                        .requestMatchers(HttpMethod.POST, "/api/v1/me/media", "/api/v1/auth/reauth", "/api/v1/auth/unlink",
                                 "/api/v1/auth/email", "/api/v1/auth/email/confirm", "/api/v1/auth/revoke",
                                 "/api/v1/handles", "/api/v1/me/handle/release", "/api/v1/me/domain/preview",
                                 "/api/v1/me/connections/actions/*", // Cookie, origin and CSRF checks apply here.
@@ -116,11 +116,11 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         // update: Confirm an exact session preview only with a still-active account.
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/me/mail/*")
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/me", "/api/v1/me/email", "/api/v1/me/mail/*")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/me/media/*", "/api/v1/me", "/api/v1/me/email", "/api/v1/me/mail/*")
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .requestMatchers(HttpMethod.PUT, "/api/v1/me/cv", "/api/v1/me/domain", "/api/v1/me/email") // update: Both writes require a live grant.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me/cv", "/api/v1/me/export", "/api/v1/me", "/api/v1/me/domain", "/api/v1/me/email",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me/media/*", "/api/v1/auth/me", "/api/v1/me/cv", "/api/v1/me/export", "/api/v1/me", "/api/v1/me/domain", "/api/v1/me/email",
                                 "/api/v1/me/mail", "/api/v1/me/mail/*", "/api/v1/me/connections/approval",
                                 "/api/v1/me/connections", "/api/v1/me/connections/actions", "/api/v1/admin/reports", "/api/v1/admin/operations") // update: Private account views.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))

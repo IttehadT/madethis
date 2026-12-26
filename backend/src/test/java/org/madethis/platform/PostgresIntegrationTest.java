@@ -35,6 +35,7 @@ public abstract class PostgresIntegrationTest { // abstract defines a base class
     /** CI creates a disposable database. The explicit local fallback cannot target a remote host. */
     @DynamicPropertySource // Resolve database settings before Spring creates the connection pool.
     static void database(DynamicPropertyRegistry properties) { // static allows setup to run before any test object exists.
+        properties.add("CV_MEDIA_DIR", () -> "target/test-photos"); // Test bytes must never reach the preview volume.
         if ("true".equals(System.getenv("USE_LOCAL_TEST_POSTGRES"))) { // An absent variable takes the default container path.
             // An empty-argument lambda supplies the fixed test URL.
             properties.add("DB_URL", () -> "jdbc:postgresql://127.0.0.1:55438/madethis_test");

@@ -13,11 +13,11 @@
 <div class="copies">
   <div>
     <h3>This tab</h3>
-    <app-cv-sheet [document]="local()" />
+    <app-cv-sheet [document]="local()" [photo]="privatePhoto(local())" />
   </div>
   <div>
     <h3>Saved draft</h3>
-    <app-cv-sheet [document]="latest().document" />
+    <app-cv-sheet [document]="latest().document" [photo]="privatePhoto(latest().document)" />
   </div>
 </div>
 @for (row of differences(); track row.name) {

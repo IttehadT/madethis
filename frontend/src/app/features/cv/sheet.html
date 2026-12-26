@@ -8,6 +8,9 @@
 @let cv = document();
 @let person = cv.personal;
 <header>
+  @if (photo(); as src) {
+    <img [src]="src" alt="Profile photo" />
+  }
   @if (person.fullName) {
     <h2>{{ person.fullName }}</h2>
   } @else {

@@ -294,7 +294,7 @@ One editable CV document per account. Use one typed versioned JSON schema in the
 
 Allow users to skip optional sections and add, remove or reorder entries and bullets with buttons. Use year and month for dates, leaving the end date empty for current roles. Limit names to 120 characters, headlines to 160, summaries to 1,500, bullets to 300 and URLs to 2,048. Allow at most 25 entries per major section and 10 bullets per entry. Limit the serialized CV to 250 KiB. Use plain text and safely rendered line breaks. No user HTML, JavaScript, data/javascript links, iframes, remote embeds or arbitrary font code. External links allow validated HTTPS (and explicitly constructed mailto/tel for user-selected contacts) with safe link attributes. Treat public emails, telephone and other personal data as opt-in.
 
-Allow one optional profile photo of at most 1 MiB after processing. Limit all the owner’s assets to 10 MiB in total. Accept JPEG/PNG/WebP based on actual decoded format, reject SVG and arbitrary uploads, limit dimensions and decompression, reencode to strip metadata, use generated storage keys and enforce owner authorization. Do not allow path traversal or remote URL image downloads. Store processed assets on a persistent private volume. Public asset route serves only assets referenced by active published snapshots, with safe MIME type and appropriate caching. Never publish uploaded files simply because the draft references them.
+Send raw JPEG, PNG or WebP up to 3 MiB, 4,096 pixels on either side and eight million pixels total. Normalize to JPEG at most 1,024 pixels on the long edge. Allow one optional profile photo of at most 1 MiB after processing. Limit all the owner’s assets to 10 MiB in total. Accept JPEG/PNG/WebP based on actual decoded format, reject SVG and arbitrary uploads, limit dimensions and decompression, reencode to strip metadata, use generated storage keys and enforce owner authorization. Do not allow path traversal or remote URL image downloads. Store processed assets on a persistent private volume. Public asset route serves only assets referenced by active published snapshots, with safe MIME type and appropriate caching. Never publish uploaded files simply because the draft references them.
 
 ### 5.2 Form experience
 
@@ -479,6 +479,7 @@ Version application API under `/api/v1`. Use JSON, UTF-8, documented request and
 | POST /api/v1/me/cv/publish | owner, confirmed | Publish expected revision (hosted only) |
 | POST /api/v1/me/cv/unpublish | owner, confirmed | Remove public snapshot |
 | POST /api/v1/me/media | owner | Validated image upload, quota |
+| GET /api/v1/me/media/{id} | owner | Private processed JPEG, no shared caching |
 | DELETE /api/v1/me/media/{id} | owner | Delete unused owner asset. Block if published reference exists |
 | GET /api/v1/me/domain | owner | Desired/applied modes, managed records and job status |
 | POST /api/v1/me/domain/preview | owner | Validate a mode and target, replace this session's five-minute preview and show exact names and effects |

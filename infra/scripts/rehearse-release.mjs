@@ -75,7 +75,7 @@ function migrate(expectSuccess) {
 // Start the same closed production configuration used by release.yml, bound to loopback only.
 async function serve(config, offset, verify) {
   const backendPort = 18281 + offset, gatewayPort = 18291 + offset;
-  const env = { ...base, APP_ENV: 'production', SPRING_FLYWAY_ENABLED: 'false', PLATFORM_SCHEDULE: 'false',
+  const env = { ...base, CV_MEDIA_DIR: resolve(dir,'photos'), APP_ENV: 'production', SPRING_FLYWAY_ENABLED: 'false', PLATFORM_SCHEDULE: 'false',
     DB_USER: app, DB_PASSWORD: config.DB_PASSWORD, SERVER_PORT: String(backendPort), BIND_ADDRESS: '127.0.0.1' };
   for (const key of publicKeys) env[key] = config[key]; // Exclude both privileged passwords.
   const backend = spawn('java', jar, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });

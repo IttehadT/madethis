@@ -24,7 +24,13 @@ class Privacy {
     private final PrivacyStore store;
     private final DnsService dns;
 
-    Privacy(AccountSessions sessions, PrivacyStore store, DnsService dns) {
+    private final org.madethis.platform.cv.CvService cvs;
+    private final tools.jackson.databind.ObjectMapper json;
+
+    Privacy(AccountSessions sessions, PrivacyStore store, DnsService dns,
+            org.madethis.platform.cv.CvService cvs, tools.jackson.databind.ObjectMapper json) {
+        this.cvs=cvs;
+        this.json=json;
         this.sessions=sessions;
         this.store=store;
         this.dns=dns;
@@ -38,7 +44,8 @@ class Privacy {
     @Transactional
     String export(Member member) {
         verify(member);
-        return store.export(member.owner());
+        // update: The same owner lock protects the draft and its bounded private uploads.
+        return store.export(member.owner(),json.writeValueAsString(cvs.exportPhotos(member.owner())));
     }
 
     /** A deliberate decision must still be backed by a current browser grant. */

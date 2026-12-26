@@ -163,6 +163,20 @@ server {
         proxy_pass http://backend:8081;
     }
 
+    # Private photo bytes stream straight through to the authenticated service.
+    location = /api/v1/me/media {
+        limit_except POST { deny all; }
+        client_max_body_size 3m;
+        proxy_request_buffering off;
+        proxy_http_version 1.1;
+        proxy_pass http://backend:8081;
+    }
+    location ~ "^/api/v1/me/media/[a-f0-9-]{36}$" {
+        limit_except GET DELETE { deny all; }
+        proxy_buffering off;
+        proxy_pass http://backend:8081;
+    }
+
     # update: The draft budget includes a separate revision envelope. Keep personal bytes out of proxy files.
     location = /api/v1/me/cv {
         limit_except GET PUT { deny all; }

@@ -27,6 +27,8 @@ FROM eclipse-temurin:21-jre-jammy@sha256:c49679030e6d840bd2ec87f6f0fe4bef44f788d
 WORKDIR /app
 # Rename the built versioned archive to a stable name.
 COPY --from=build /build/target/platform-*.jar platform.jar
+# Docker initializes an empty named volume with this private, writable directory.
+RUN mkdir /app/photos && chown 10001:10001 /app/photos && chmod 700 /app/photos
 # Select the user and group by numeric ID.
 USER 10001:10001
 # Run Java directly with a 384 MiB heap limit.

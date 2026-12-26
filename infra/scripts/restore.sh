@@ -27,7 +27,7 @@ verify() {
 verify "$source_dir" "$3"
 verify "$latest" "$5"
 work=$(mktemp -d "${RESTORE_TMP:-/tmp}/recovery-XXXXXX")
-trap 'rm -f -- "$work"/{manifest,newer,dump,ledger,project}; rmdir "$work"' EXIT
+trap 'rm -f -- "$work"/{manifest,newer,dump,ledger,project,archive,hashes,names}; rmdir "$work"' EXIT
 decrypt() {
     gpg --no-options --quiet --batch --no-auto-key-retrieve --output "$work/$2" --decrypt "$1"
 }
@@ -42,7 +42,13 @@ recent=$(sed -n '2p' "$work/newer")
 decrypt "$source_dir/project.gpg" project
 grep -q '^BASE_DOMAIN=' "$work/project" || die "missing project configuration"
 decrypt "$latest/ledger.gpg" ledger
-decrypt "$source_dir/database.gpg" dump
+# Older bundles contain only pg_dump bytes. New ones include a whitelist of immutable JPEGs.
+if [[ ${info[3]:-} == media-v1 ]]; then
+    decrypt "$source_dir/database.gpg" archive
+    tar -xOf "$work/archive" database.dump >"$work/dump"
+else
+    decrypt "$source_dir/database.gpg" dump
+fi
 pg_restore --list "$work/dump" >/dev/null
 # createdb refuses an existing database. There is deliberately no drop or clean option.
 createdb --maintenance-db=postgres --template=template0 "$target"
@@ -54,11 +60,18 @@ counts=$("${sql[@]}" -c "SELECT concat_ws('|',(SELECT max(version::int) FROM fly
 # The temp table and the replay share one transaction. No half-applied replay can be served.
 {
     echo "BEGIN;"
-    echo "CREATE TEMP TABLE recovery(kind text NOT NULL CHECK(kind IN ('DELETE','RETIRED','MAIL','SUSPENDED','CLEANUP','HELD')),identity uuid NOT NULL,label text) ON COMMIT DROP;"
+    echo "CREATE TEMP TABLE recovery(kind text NOT NULL CHECK(kind IN ('DELETE','RETIRED','MAIL','SUSPENDED','CLEANUP','HELD','PHOTO')),identity uuid NOT NULL,label text) ON COMMIT DROP;"
     echo "COPY recovery FROM STDIN;"
     tr -d '\r' <"$work/ledger"
     echo '\.'
     cat "$here/replay.sql"
+    if [[ ${info[3]:-} == media-v1 ]]; then
+        # Reapply photo removals before extracting anything into the new volume.
+        echo "DELETE FROM platform.media m WHERE NOT EXISTS(SELECT 1 FROM recovery r WHERE r.kind='PHOTO' AND r.identity=m.id);
+          UPDATE platform.cvs c SET draft=jsonb_set(draft,'{personal,photoId}','null'::jsonb)
+          WHERE draft#>>'{personal,photoId}' IS NOT NULL AND NOT EXISTS(
+            SELECT 1 FROM platform.media m WHERE m.id::text=c.draft#>>'{personal,photoId}' AND m.user_id=c.user_id);"
+    fi
     echo "UPDATE platform.controls SET hold_signup=true,hold_alias=true,hold_external=true,hold_mcp=true,hold_send=true;"
     echo "COMMIT;"
 } | "${sql[@]}"
@@ -68,6 +81,16 @@ safe=$("${sql[@]}" -c "SELECT NOT EXISTS(SELECT 1 FROM platform.access_grants)
     AND NOT EXISTS(SELECT 1 FROM platform.outbound_mail WHERE state IN ('QUEUED','SUBMITTING'))
     AND (SELECT hold_signup AND hold_alias AND hold_external AND hold_send AND hold_mcp FROM platform.controls)" | tr -d '\r')
 [[ $safe == t ]] || die "isolation check failed"
+if [[ ${info[3]:-} == media-v1 ]]; then
+    recovered="${RESTORE_TMP:-/tmp}/$target-photos"
+    mkdir "$recovered" || die "new media directory required"
+    "${sql[@]}" -c "SELECT digest||'  '||id::text||'.jpg' FROM platform.media ORDER BY id" | tr -d '\r' >"$work/hashes"
+    cut -c67- "$work/hashes" >"$work/names"
+    if [[ -s $work/names ]]; then
+        tar -xf "$work/archive" --no-same-owner -C "$recovered" --verbatim-files-from -T "$work/names"
+        (cd "$recovered" && sha256sum --quiet -c "$work/hashes") || die "restored media mismatch"
+    fi
+fi
 if [[ ! -e $source_dir/verified ]]; then
     # Keep the digest first for retention. Bind an upgrade to the restored revision, time and schema.
     (set -o noclobber; printf '%s\n' "$3" "${info[2]}" "${info[1]}" "${info[0]%%|*}" >"$source_dir/verified")

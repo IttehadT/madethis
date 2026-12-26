@@ -66,6 +66,75 @@ class CvTest extends PostgresIntegrationTest {
         mvc.perform(save(owner,1,"")).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
     }
 
+    private byte[] png(int width) throws Exception {
+        var image = new java.awt.image.BufferedImage(width,20,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var output = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image,"png",output);
+        return output.toByteArray();
+    }
+
+    @Test void photoBytesStayPrivateAndAppearInOwnerExportOnly() throws Exception {
+        var owner=member();
+        var other=member();
+        byte[] data=png(2048);
+        String media="/api/v1/me/media";
+        var uploaded=mvc.perform(browser(post(media),owner).contentType("image/png").content(data)
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        UUID id=UUID.fromString(new tools.jackson.databind.json.JsonMapper()
+                .readTree(uploaded.getContentAsByteArray()).path("id").asString());
+        String field=",\"personal\":{\"photoId\":\""+id+"\"}";
+        mvc.perform(save(other,0,field)).andExpect(status().isBadRequest());
+        mvc.perform(browser(get(media+"/"+id),other)).andExpect(status().isNotFound());
+        mvc.perform(save(owner,0,field)).andExpect(status().isOk());
+        byte[] result=mvc.perform(browser(get(media+"/"+id),owner)).andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg")).andReturn().getResponse().getContentAsByteArray();
+        assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(result)).getWidth()).isEqualTo(1024);
+        String export="/api/v1/me/export";
+        // An ordinary sign-in permits editing. The full account export requires fresh proof.
+        mvc.perform(browser(get(export),owner)).andExpect(status().isPreconditionRequired());
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=now() WHERE id IN (?,?)",owner.grant(),other.grant());
+        assertThat(mvc.perform(browser(get(export),owner)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains(Base64.getEncoder().encodeToString(result),id.toString(),"schemaVersion");
+        assertThat(mvc.perform(browser(get(export),other)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .doesNotContain(id.toString());
+        mvc.perform(browser(delete(media+"/"+id),owner).content(new byte[0])
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader()))
+                .andExpect(status().isConflict());
+        mvc.perform(browser(delete("/api/v1/me"),owner).contentType("application/json").content("{\"confirmed\":true}")
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader()))
+                .andExpect(status().isAccepted());
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.media WHERE id=?",Integer.class,id)).isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.cvs WHERE user_id=?",Integer.class,owner.owner())).isZero();
+        service.removeUnused();
+        assertThat(java.nio.file.Files.exists(java.nio.file.Path.of("target/test-photos",id+".jpg"))).isFalse();
+    }
+
+    @Test void rejectsFalseTypesAndOversizedImages() throws Exception {
+        byte[] wrongType=png(5),wide=png(4097);
+        assertThatThrownBy(()->PhotoImage.process(wrongType,"image/jpeg")).hasMessage("INVALID_PHOTO");
+        assertThatThrownBy(()->PhotoImage.process(wide,"image/png")).hasMessage("INVALID_PHOTO");
+        assertThatThrownBy(()->PhotoImage.process("<svg/>".getBytes(StandardCharsets.UTF_8),"image/png")).hasMessage("INVALID_PHOTO");
+        assertThatThrownBy(()->PhotoImage.process(new byte[3145729],"image/png")).hasMessage("INVALID_PHOTO");
+    }
+
+    @Test void expiredStagingCannotRemoveTheActivePhoto() throws Exception {
+        // Simulate a client that uploads ten times but attaches only the first portrait.
+        var owner=user();
+        byte[] data=png(5);
+        var selected=service.upload(owner,data,"image/png");
+        service.save(owner,payload(0,",\"personal\":{\"photoId\":\""+selected+"\"}"));
+        for (int i=1;i<10;i++) service.upload(owner,data,"image/png");
+        assertThatThrownBy(()->service.upload(owner,data,"image/png")).hasMessage("PHOTO_LIMIT");
+        // Move only the fixture's timestamps, keeping the machine clock untouched.
+        db.update("UPDATE platform.media SET created_at=now()-interval '25 hours' WHERE user_id=?",owner);
+        service.removeUnused();
+        assertThat(service.exportPhotos(owner)).containsOnlyKeys(selected);
+        service.save(owner,payload(1,"")); // Removing the reference denies reads before physical cleanup.
+        assertThatThrownBy(()->service.photo(owner,selected)).hasMessage("PHOTO_NOT_FOUND");
+        service.removeUnused();
+    }
+
     @Test void rollingLimitIsSharedByEveryWriter() {
         UUID owner=user();
         for (int i=0;i<30;i++) service.save(owner,payload(i,""));

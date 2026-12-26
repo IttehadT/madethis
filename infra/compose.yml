@@ -39,6 +39,7 @@ services: # List the processes Compose manages.
       BASE_DOMAIN: ${BASE_DOMAIN:?} # Use the resolved test host.
       BRAND_NAME: ${BRAND_NAME:?} # Read the shared display name.
       BRAND_LOGO: ${BRAND_LOGO:-} # An empty value selects the text fallback.
+      CV_MEDIA_DIR: /app/photos # Private processed JPEGs, outside the gateway web root.
       BRANDING_DIR: /app/branding # Read the optional file from its mount.
       COLOR_MODE: ${COLOR_MODE:?} # Select the site palette.
       GLASS_MODE: ${GLASS_MODE:?} # Select opaque or automatic glass surfaces.
@@ -49,6 +50,7 @@ services: # List the processes Compose manages.
       DB_USER: ${DB_USER:?} # Connect as the development role.
       DB_PASSWORD: ${DB_PASSWORD:?} # Share the credential with the database only.
     volumes: # Make the branding directory available.
+      - photos:/app/photos
       - ../config/branding:/app/branding:ro # The ro suffix prevents writes through this mount.
     healthcheck: # Probe the private application endpoint.
       # Require a successful response within four seconds.
@@ -84,4 +86,5 @@ networks: # Define the two separate networks.
     internal: true # Disable external connectivity on this network.
   web: {} # Use normal local bridge settings for the gateway side.
 volumes: # Declare the persistent storage name.
+  photos: {} # Persist photos across local container restarts.
   db-data: {} # Let Compose manage this project-specific volume.

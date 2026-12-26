@@ -93,6 +93,7 @@ if (mode === '--apply' || rollback) {
   if (first) {
     compose(['pull', 'postgres'], '', 600000);
     docker(['volume', 'create', 'madethis-release-data']);
+    docker(['volume', 'create', 'madethis-release-photos']);
     start('postgres');
     assert.equal(sql('SELECT NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname=$$platform$$) AND ' +
       'NOT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname=$$public$$);', 'postgres'), 't');

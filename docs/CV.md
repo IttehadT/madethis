@@ -57,3 +57,13 @@ Reload explicitly discards the edits in this tab. Applying a merge uses the late
 **Review.** When do writes pause? On HTTP 409. What if the new GET fails? Local data stays in memory for retry. Why compare three versions? To identify independent edits.
 
 **Evidence** — 19 backend tests passed, including a stale browser write after MCP. Angular lint, build and a two-tab Edge exercise verified review, explicit merge, retained independent changes and discard.
+
+## 3.7 Protect private photos
+
+Start with [PhotoImage](../backend/src/main/java/org/madethis/platform/cv/PhotoImage.java). The [Java image reader](https://docs.oracle.com/en/java/javase/21/docs/api/java.desktop/javax/imageio/ImageReader.html) checks the dimensions before allocating pixels. A [WebP reader](https://central.sonatype.com/artifact/com.twelvemonkeys.imageio/imageio-webp) extends the available codecs. Repainting onto a fresh canvas and writing JPEG drops metadata. Compare the signature and size checks with [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
+In [PhotoStore](../backend/src/main/java/org/madethis/platform/cv/PhotoStore.java), `UUID` is a generated file key. Knowing the key grants no access. A query checks the current account before each read. An upload is staged until a revision-checked save references it. Old references disappear with that same transaction. A trigger adds the key to a durable removal queue. The [restore exercise](../infra/scripts/rehearse-recovery.sh) verifies an older backup against a newer list of surviving assets.
+
+**Review.** Why check pixels and bytes? A tiny file may expand dramatically. Why check the revision before removing an old file? Another tab may still own the winning edit. Why queue cleanup? The database and filesystem cannot commit together.
+
+**Evidence** — 17 backend tests passed, including quota, owner, export and removal cases. Lint, Angular build and the WebP browser lab passed. Three encrypted restores, missing-file rejection and the closed release rehearsal passed.

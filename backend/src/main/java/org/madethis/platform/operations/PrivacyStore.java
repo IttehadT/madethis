@@ -18,11 +18,13 @@ class PrivacyStore {
     private final JdbcTemplate db;
     PrivacyStore(JdbcTemplate db) { this.db=db; }
 
-    String export(UUID owner) {
+    String export(UUID owner,String photos) {
         // Nested SELECTs restrict every collection independently. PostgreSQL escapes JSON text for us.
         // The mailbox service enforces 100 messages and five MiB before accepting mail.
         return db.queryForObject("""
                 SELECT jsonb_build_object(
+                  'photos',?::jsonb,'cv',(SELECT jsonb_build_object('revision',c.draft_revision,'document',c.draft)
+                      FROM platform.cvs c WHERE c.user_id=u.id),
                   'email',u.email,'createdAt',u.created_at,'hasPassword',u.password_hash IS NOT NULL,
                   'signInMethods',ARRAY(SELECT provider FROM platform.auth_identities
                                        WHERE user_id=u.id ORDER BY provider LIMIT 10),
@@ -36,7 +38,7 @@ class PrivacyStore {
                          ORDER BY created_at,id LIMIT 100) m))
                       FROM platform.email_aliases a WHERE a.owner_id=u.id)
                 )::text FROM platform.users u WHERE u.id=? AND u.status='ACTIVE'
-                """,String.class,owner);
+                """,String.class,photos,owner);
     }
 
     boolean hasWebsite(UUID owner) {
@@ -46,6 +48,9 @@ class PrivacyStore {
 
     void erase(UUID owner) {
         db.update("INSERT INTO platform.deletions(owner_id) VALUES (?)",owner); // Same commit as revocation.
+        // update: Erase CV access even when DNS or mail withdrawal keeps an account shell.
+        db.update("DELETE FROM platform.cvs WHERE user_id=?",owner);
+        db.update("DELETE FROM platform.media WHERE user_id=?",owner); // A trigger queues private file deletion.
         db.update("DELETE FROM platform.access_grants WHERE user_id=?",owner); // Includes OAuth and pending changes.
         db.update("DELETE FROM platform.auth_tokens WHERE user_id=?",owner); // Invalidate old recovery links.
         db.update("DELETE FROM platform.auth_identities WHERE user_id=?",owner); // Detach linked sign-in subjects.

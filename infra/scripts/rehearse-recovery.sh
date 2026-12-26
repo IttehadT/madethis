@@ -41,6 +41,21 @@ INSERT INTO platform.mail_messages(alias_id,folder,peer,subject,body,delivery)
     SELECT handle_id,'inbox','lab@example.test','Sample','Synthetic mail','RECEIVED' FROM platform.email_aliases;
 SQL
 
+# Use different synthetic bytes so restoring another owner's file fails the comparison.
+export CV_MEDIA_DIR="$run/photos"
+mkdir "$CV_MEDIA_DIR"
+for owner in survivor erased suspended; do
+    photo=$("${sql[@]}" -c "SELECT user_id FROM platform.handles WHERE handle='$owner'" | tr -d '\r')
+    file="$CV_MEDIA_DIR/$photo.jpg"
+    printf 'synthetic bytes for %s' "$owner" >"$file"
+    digest=$(sha256sum "$file" | cut -d' ' -f1)
+    "${sql[@]}" -c "INSERT INTO platform.media VALUES ('$photo','$photo',$(stat -c%s "$file"),1,1,'$digest',now());
+        INSERT INTO platform.cvs(user_id,schema_version,draft,draft_revision)
+        VALUES ('$photo',1,jsonb_build_object('schemaVersion',1,'personal',jsonb_build_object('photoId','$photo'::text)),1);"
+    if [[ $owner == survivor ]]; then keep="$photo.jpg"; fi
+done
+if CV_MEDIA_DIR="$run/empty-keys" bash "$here/backup.sh" 2>"$run/missing.log"; then exit 7; fi
+grep -q 'missing photo' "$run/missing.log"
 # Keep the trusted digests separately from their corresponding bundles in this lab.
 capture() {
     local record
@@ -53,6 +68,7 @@ old=$path
 old_hash=$hash
 "${sql[@]}" <<'SQL'
 INSERT INTO platform.deletions(owner_id) SELECT user_id FROM platform.handles WHERE handle='erased';
+DELETE FROM platform.media WHERE user_id=(SELECT user_id FROM platform.handles WHERE handle='suspended');
 UPDATE platform.handles SET status='SUSPENDED' WHERE handle='suspended';
 UPDATE platform.handles SET status='RETIRED',mail_used=true,user_id=NULL WHERE handle='past-mail';
 SQL
@@ -76,9 +92,15 @@ result=$(psql -XqAt -d "$target" -v ON_ERROR_STOP=1 -c "SELECT
     AND EXISTS(SELECT 1 FROM platform.handles WHERE handle='suspended' AND status='SUSPENDED')
     AND EXISTS(SELECT 1 FROM platform.handles WHERE handle='past-mail' AND status='RETIRED')
     AND EXISTS(SELECT 1 FROM platform.handles WHERE handle='survivor' AND status='ACTIVE')
+    AND (SELECT count(*) FROM platform.cvs)=2
+    AND (SELECT count(*) FROM platform.media)=1
+    AND (SELECT count(*) FROM platform.cvs WHERE draft#>>'{personal,photoId}' IS NOT NULL)=1
     AND (SELECT count(*) FROM platform.mail_messages)=1
     AND (SELECT count(*) FROM platform.access_grants)=0" | tr -d '\r')
 [[ $result == t ]]
+cmp "$CV_MEDIA_DIR/$keep" "$run/$target-photos/$keep"
+[[ $(find "$run/$target-photos" -name '*.jpg' | wc -l) == 1 ]]
+echo 'Verified surviving CV and photo, removed photo and erased account.'
 if bash "$here/restore.sh" "$target" "$old" "$old_hash" "$new" "$new_hash" 2>"$run/existing.log"; then exit 6; fi
 grep -qi 'already exists' "$run/existing.log"
 # Verify two newer bundles before pruning the oldest synthetic backup.

@@ -21,5 +21,6 @@ export class CvSheet {
   period(start: string, end: string, current: boolean): string {
     return [start, current ? 'Present' : end].filter(Boolean).join(' – ');
   }
+  readonly photo = input<string | null>(null); // The caller chooses the authorized private or published asset route.
   readonly document = input.required<CvDocument>(); // Omitting the document is a template error.
 }

@@ -17,7 +17,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
     platform.routing_capacity, platform.mail_events, platform.mail_budget,
     platform.outbound_mail, platform.mail_attempts, platform.mail_suppressions,
     platform.mail_feedback, platform.mcp_dns_requests, public.oauth2_authorization,
-    platform.reports, platform.deletions, platform.cvs TO :"runtime";
+    platform.media, platform.media_removals, platform.reports, platform.deletions, platform.cvs TO :"runtime";
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA platform TO :"runtime";
 UPDATE platform.controls SET hold_signup=true, hold_alias=true, hold_external=true,
     hold_send=true, hold_mcp=true;
