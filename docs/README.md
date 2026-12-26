@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 8 operational preparation.** Review before Phase 3. See the [lessons](OPERATIONS-LAB.md) and [commands](BUILD.md#14-operations-lab). No production deployment.
+**Phase 3 private CV editor.** Next is 3.2. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
 
 ## Where to look
 
@@ -95,6 +95,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 8.3 | [Operating limits and alerts](OPERATIONS-LAB.md#83-operating-limits-and-alerts). 131 backend tests passed, including saturation, withheld work, removal during a pause, private alerts and disabled writes. Angular lint and build passed. | Next is 8.4. |
 | 2026-12-26 | 8.4 | [Rehearse encrypted recovery](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery). Three isolated PostgreSQL 18.7 restores passed with synthetic data. Missing key, damaged ciphertext, insufficient space and an existing target were refused. Two verified replacements survived pruning. No cloud resources were used. | Next is 8.5. |
 | 2026-12-26 | 8.5 | [Rehearse a closed release](OPERATIONS-LAB.md#85-rehearse-a-closed-release). Built and inspected three Linux ARM64 archives. Verified Compose configuration, a failed migration, restricted database roles, rebrand and restart of the prior configuration with real PostgreSQL and native Nginx. Passed 131 backend, 7 Node and 3 Angular tests, all 6 native browser tests and 3 applicable gateway tests. The 3 native-only identity tests skipped on the gateway. Linux container startup remains open at 8.7. | Review before Phase 3. |
+| 2026-12-26 | 3.1 | [Store a private draft](CV.md#31-store-a-private-draft). Six PostgreSQL and foundation tests passed, including an incomplete project round trip and invalid input cases. Angular lint passed. | Next is 3.2. |
 
 ## Open issues and decisions
 

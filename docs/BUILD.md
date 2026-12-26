@@ -323,7 +323,6 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
-
 ## 9. Phase 1 identity lab
 
 [Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.
@@ -1445,5 +1444,57 @@ git update-index --chmod=+x -- infra/scripts/deploy.sh
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: prepare pinned ARM64 releases and rehearse migration failure, rollback and rebranding"
+git status --short --branch
+```
+
+## 15. CV editor
+
+Use the prepared PowerShell tools, test database and preview in sections 2–4. Run from the repository root. Git lines are a historical record, never a request to repeat a push. Only stage files you reviewed. A failed test or unexpected branch means stop and investigate. Each commit records one checkpoint locally.
+
+### Publishing the earlier phase commits
+
+The owner authorized publishing the 35 pending commits through Phase 8.5. [GitHub run 51912519762](https://github.com/IttehadT/madethis/actions/runs/51912519762) checks [4ef83bd](https://github.com/IttehadT/madethis/commit/4ef83bd732a4ccdc04f229f9ff179d0f6c53d78b). The refspec before the colon selects the local branch. The destination after it updates GitHub main. Git refuses a divergent history. Compare the server hash before advancing local main with `--ff-only`. The new editor branch starts at the same commit.
+
+```powershell
+git ls-remote --heads origin
+git rev-list --count origin/main..HEAD
+git diff --check origin/main..HEAD
+$ErrorActionPreference='Stop'
+$release = git rev-parse feature/operational-preparation
+if ($release -notlike '4ef83bd*' -or (git status --porcelain)) {throw 'Review the selected commit'}
+git merge-base --is-ancestor main $release
+if ($LASTEXITCODE) {throw 'Unexpected divergence'}
+git push origin feature/operational-preparation:refs/heads/main
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+$remote = git ls-remote --heads origin main
+if (($remote -split '\s+')[0] -ne $release) {throw 'Unexpected remote tip'}
+$remote
+git switch main
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+git merge --ff-only --quiet feature/operational-preparation
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+git switch -c feature/cv-editor
+git status --short --branch
+```
+
+### Checkpoint 3.1
+
+[Lesson](CV.md#31-store-a-private-draft)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=CvTest,FoundationTest" test
+Set-Location ../frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv
+npm.cmd run lint
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src frontend/src/app/features/cv infra/scripts/runtime.sql
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: validate versioned private CV documents and store one draft per owner"
 git status --short --branch
 ```
