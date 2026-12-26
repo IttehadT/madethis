@@ -60,11 +60,18 @@ counts=$("${sql[@]}" -c "SELECT concat_ws('|',(SELECT max(version::int) FROM fly
 # The temp table and the replay share one transaction. No half-applied replay can be served.
 {
     echo "BEGIN;"
-    echo "CREATE TEMP TABLE recovery(kind text NOT NULL CHECK(kind IN ('DELETE','RETIRED','MAIL','SUSPENDED','CLEANUP','HELD','PHOTO')),identity uuid NOT NULL,label text) ON COMMIT DROP;"
+    echo "CREATE TEMP TABLE recovery(kind text NOT NULL CHECK(kind IN ('DELETE','RETIRED','MAIL','SUSPENDED','CLEANUP','HELD','PHOTO','PUBLISHED')),identity uuid NOT NULL,label text) ON COMMIT DROP;"
     echo "COPY recovery FROM STDIN;"
     tr -d '\r' <"$work/ledger"
     echo '\.'
     cat "$here/replay.sql"
+    # V25 introduced publication IDs. An older ledger contains no positive consent.
+    # Keeping only exact matches also rejects a withdrawn photo before media cleanup.
+    if (( ${info[0]%%|*} >= 25 )); then
+        echo "DELETE FROM platform.publications p WHERE NOT EXISTS (
+                SELECT 1 FROM recovery r WHERE r.kind='PUBLISHED' AND r.identity=p.id);
+              UPDATE platform.handles SET publication_key=gen_random_uuid();"
+    fi
     if [[ ${info[3]:-} == media-v1 ]]; then
         # Reapply photo removals before extracting anything into the new volume.
         echo "DELETE FROM platform.media m WHERE NOT EXISTS(SELECT 1 FROM recovery r WHERE r.kind='PHOTO' AND r.identity=m.id);

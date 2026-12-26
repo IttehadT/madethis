@@ -32,7 +32,7 @@ sql=(psql -XqAt -v ON_ERROR_STOP=1)
 "${sql[@]}" <<'SQL'
 INSERT INTO platform.controls DEFAULT VALUES;
 INSERT INTO platform.users(email,email_verified_at,status)
-SELECT label||'@example.test',now(),'ACTIVE' FROM unnest(ARRAY['erased','suspended','survivor','past-mail']) label;
+SELECT label||'@example.test',now(),'ACTIVE' FROM unnest(ARRAY['erased','suspended','survivor','past-mail','withdrawn','replaced']) label;
 INSERT INTO platform.handles(user_id,handle) SELECT id,split_part(email,'@',1) FROM platform.users;
 INSERT INTO platform.access_grants(user_id,kind,method) SELECT id,'BROWSER','password' FROM platform.users;
 INSERT INTO platform.email_aliases(handle_id,owner_id,scope,state,destination)
@@ -54,6 +54,10 @@ for owner in survivor erased suspended; do
         VALUES ('$photo',1,jsonb_build_object('schemaVersion',1,'personal',jsonb_build_object('photoId','$photo'::text)),1);"
     if [[ $owner == survivor ]]; then keep="$photo.jpg"; fi
 done
+# Older public copies include a photo reference and two independent changes on active accounts.
+"${sql[@]}" -c "INSERT INTO platform.publications(handle_id,user_id,revision,snapshot,photo_id)
+    SELECT h.id,h.user_id,1,'{}',m.id FROM platform.handles h LEFT JOIN platform.media m ON m.user_id=h.user_id
+    WHERE h.handle<>'past-mail';"
 if CV_MEDIA_DIR="$run/empty-keys" bash "$here/backup.sh" 2>"$run/missing.log"; then exit 7; fi
 grep -q 'missing photo' "$run/missing.log"
 # Keep the trusted digests separately from their corresponding bundles in this lab.
@@ -68,8 +72,11 @@ old=$path
 old_hash=$hash
 "${sql[@]}" <<'SQL'
 INSERT INTO platform.deletions(owner_id) SELECT user_id FROM platform.handles WHERE handle='erased';
-DELETE FROM platform.media WHERE user_id=(SELECT user_id FROM platform.handles WHERE handle='suspended');
 UPDATE platform.handles SET status='SUSPENDED' WHERE handle='suspended';
+DELETE FROM platform.media WHERE user_id=(SELECT user_id FROM platform.handles WHERE handle='suspended');
+DELETE FROM platform.publications WHERE user_id=(SELECT user_id FROM platform.handles WHERE handle='withdrawn');
+UPDATE platform.publications SET id=gen_random_uuid(),revision=2
+    WHERE user_id=(SELECT user_id FROM platform.handles WHERE handle='replaced');
 UPDATE platform.handles SET status='RETIRED',mail_used=true,user_id=NULL WHERE handle='past-mail';
 SQL
 sleep 1
@@ -92,6 +99,9 @@ result=$(psql -XqAt -d "$target" -v ON_ERROR_STOP=1 -c "SELECT
     AND EXISTS(SELECT 1 FROM platform.handles WHERE handle='suspended' AND status='SUSPENDED')
     AND EXISTS(SELECT 1 FROM platform.handles WHERE handle='past-mail' AND status='RETIRED')
     AND EXISTS(SELECT 1 FROM platform.handles WHERE handle='survivor' AND status='ACTIVE')
+    AND (SELECT count(*) FROM platform.publications)=1
+    AND EXISTS(SELECT 1 FROM platform.publications p JOIN platform.handles h ON p.handle_id=h.id
+               WHERE h.handle='survivor' AND p.photo_id IS NOT NULL)
     AND (SELECT count(*) FROM platform.cvs)=2
     AND (SELECT count(*) FROM platform.media)=1
     AND (SELECT count(*) FROM platform.cvs WHERE draft#>>'{personal,photoId}' IS NOT NULL)=1
@@ -100,7 +110,7 @@ result=$(psql -XqAt -d "$target" -v ON_ERROR_STOP=1 -c "SELECT
 [[ $result == t ]]
 cmp "$CV_MEDIA_DIR/$keep" "$run/$target-photos/$keep"
 [[ $(find "$run/$target-photos" -name '*.jpg' | wc -l) == 1 ]]
-echo 'Verified surviving CV and photo, removed photo and erased account.'
+echo 'Verified only current consent survives withdrawal, replacement, suspension and account erasure.'
 if bash "$here/restore.sh" "$target" "$old" "$old_hash" "$new" "$new_hash" 2>"$run/existing.log"; then exit 6; fi
 grep -qi 'already exists' "$run/existing.log"
 # Verify two newer bundles before pruning the oldest synthetic backup.

@@ -74,6 +74,8 @@ class SafetyTest extends PostgresIntegrationTest {
         db.update("INSERT INTO platform.handles(id,user_id,handle) VALUES (?,?,'review-me')",claim,owner.owner());
         db.update("INSERT INTO platform.email_aliases(handle_id,owner_id,scope,state,destination) VALUES (?,?,gen_random_uuid(),'READY','private@example.test')",
                 claim,owner.owner());
+        // Suspension must withdraw the public copy permanently, even if moderation later restores the name.
+        db.update("INSERT INTO platform.publications(handle_id,user_id,revision,snapshot) VALUES (?,?,1,'{}')",claim,owner.owner());
         mvc.perform(report("192.0.2.84")).andExpect(status().isAccepted());
         mvc.perform(report("192.0.2.84")).andExpect(status().isAccepted()); // Coalesced.
         String queue="/api/v1/admin/reports";
@@ -96,6 +98,7 @@ class SafetyTest extends PostgresIntegrationTest {
         mvc.perform(browser(submit(path+"restore",body),admin)).andExpect(status().isNoContent());
         mvc.perform(browser(submit(path+"restore",body),admin)).andExpect(status().isConflict()); // Cannot replay.
         assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,claim)).isEqualTo("ACTIVE");
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.publications WHERE handle_id=?",Integer.class,claim)).isZero();
         db.update("UPDATE platform.access_grants SET reauthenticated_at=NULL WHERE id=?",admin.grant());
         mvc.perform(browser(get(queue),admin)).andExpect(status().isPreconditionRequired());
     }

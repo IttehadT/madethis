@@ -2034,3 +2034,78 @@ git diff --cached --check
 git commit -m "feat: require live client consent and owner review for publication requests"
 git status --short --branch
 ```
+
+### Checkpoint 4.6
+
+[Report and recover public pages](PUBLISHING.md#46-report-and-recover-public-pages)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+# Restart Spring from section 3 in its own terminal before using the lab.
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/cv playwright.config.ts e2e/share.lab.ts src/app/features/account/safety.ts src/app/features/account/safety.html
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run format:check
+npm.cmd run test:ci
+Set-Location ..
+# After restarting the renderer as in 4.4, run the gateway block in 4.4 in a fresh minute.
+# This separate rendering check exercises the same sheet with synthetic data.
+Set-Location frontend
+@'
+import {render} from './dist/renderer/render.mjs';
+import {readFileSync} from 'node:fs';
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+const page={photo:null,canonical:'http://sample.example.test:8080/',report:'http://example.test:8080/account/report?handle=sample',document:{
+ personal:{fullName:'Kai Example',summary:'I build learning tools. My work helps teachers adapt print materials for readers on small screens.',links:[],location:'Dhaka, Bangladesh'},
+ experience:[{employer:'North Studio',title:'Interaction designer',location:'',start:'2025-01',end:'',current:true,bullets:['Designed keyboard navigation for a digital library.']}],
+ settings:{theme:'modern',order:['experience'],pageSize:'A4',indexable:false}}};
+const html=await render(page,readFileSync('dist/renderer/page.html','utf8'));
+const browser=await chromium.launch({channel:'msedge'});
+try{
+ const tab=await browser.newPage();
+ for (const width of [320,390,768,1440]){
+   await tab.setViewportSize({width,height:844});
+   await tab.setContent(html);
+   assert.equal(await tab.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const size=await tab.locator('app-cv-sheet').evaluate(el=>getComputedStyle(el).fontSize);
+   console.log(width,size);
+   assert.equal(size,'16px');
+   if(width===390)await tab.screenshot({path:'../.local/website-mobile.png',fullPage:true});
+ }
+}finally{await browser.close()}
+'@ | node --input-type=module -
+Set-Location ..
+$env:PATH="$root\.local\pg-client\pgsql\bin;C:\Program Files\Git\usr\bin;$env:PATH"
+$env:PGDATABASE="madethis_test"
+$env:PGHOST="127.0.0.1"
+$env:PGUSER="madethis_local"
+$env:PGPORT="55438"
+$env:PGPASSWORD="local_demo_only"
+
+@'
+set -eu
+for f in infra/scripts/*.sh; do bash -n "$f"; done
+if bash infra/scripts/deploy.sh --unexpected; then exit 2; fi
+if env -u PROJECT_CONFIG_FILE bash infra/scripts/deploy.sh --apply; then exit 2; fi
+bash infra/scripts/rehearse-recovery.sh
+# end
+'@ | & 'C:\Program Files\Git\bin\bash.exe' -s
+if ($LASTEXITCODE) {throw 'Recovery failed'}
+$env:REGCTL_CONFIG="$(Get-Location)\.local\regctl.json"
+$env:DOCKER_CONFIG="$(Get-Location)\.local\empty-docker"
+$env:PATH="$root\.local;C:\Program Files\Git\usr\bin;$env:PATH"
+node infra/scripts/images.mjs --offline
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs backend/src/test frontend/src frontend/e2e frontend/renderer infra/scripts
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: connect guest reporting and protect withdrawn CVs during recovery"
+git status --short --branch
+```

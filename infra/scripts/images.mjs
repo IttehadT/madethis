@@ -58,6 +58,15 @@ for (const [service, ref] of Object.entries(images)) {
     const layer = work + '/' + service + '.tar';
     execFileSync('tar', ['--format=ustar', '--owner=0', '--group=0', '--mode=u=rwX,go=rX',
       '-cf', layer, '-C', work + '/' + service, ...readdirSync(work + '/' + service)], { timeout: 60_000 });
+    if (service === 'backend') {
+      // First use of a Docker volume inherits the directory owner from the image.
+      // Match the Dockerfile so the unprivileged JVM can persist private photos on ARM64.
+      mkdirSync(work + '/backend/app/photos');
+      execFileSync('tar', ['--format=ustar', '--owner=10001', '--group=10001', '--mode=700',
+        '-rf', layer, '-C', work + '/backend', 'app/photos'], { timeout: 60_000 });
+      const listing = execFileSync('tar', ['--numeric-owner', '-tvf', layer, 'app/photos/'], {encoding:'utf8'});
+      assert.match(listing, /^drwx------\s+10001\/10001\s/);
+    }
     run('mod', base, '--create', image, '--to-oci', '--layer-add', 'tar=' + layer, ...options);
   }
   const info = JSON.parse(run('inspect', image)); // Verify the actual result, including inherited defaults.

@@ -15,6 +15,13 @@ app-hosted {
   margin: var(--xl) auto;
   container-type: inline-size;
 }
+// The public page is for reading at full size. Only the private print preview scales with its pane.
+@media screen {
+  app-hosted app-cv-sheet[data-theme] {
+    font-size: 1rem;
+    min-height: auto;
+  }
+}
 footer {
   text-align: center;
   margin: var(--xl);

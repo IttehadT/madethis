@@ -46,14 +46,36 @@ test('review only approved saved fields before sharing a CV', async ({
   await page.getByRole('link', { name: 'Open CV editor' }).click();
 
   await page.getByLabel('Full name').fill('Kai Example');
-  await page.getByLabel('Summary').fill('I build learning tools.');
+  await page
+    .getByLabel('Summary')
+    .fill(
+      'I build learning tools. My work helps teachers adapt print materials for readers on small screens.',
+    );
+  await page.getByLabel('Headline').fill('Product designer');
+  await page.getByLabel('Location').fill('Dhaka, Bangladesh');
+  const experience = page.locator('summary').filter({ hasText: 'Experience' });
+  await experience.click();
+  await button('Add Experience entry').click();
+  await page.getByLabel('Job title').fill('Interaction designer');
+  await page.getByLabel('Employer').fill('North Studio');
+  await page.getByLabel('Start month').fill('2025-01');
+  await page.getByLabel('Currently here').check();
+  await button('Add bullet').click();
+  await page.getByLabel('Bullet 1').fill('Designed keyboard navigation for a digital library.');
+  await experience.click();
+  await button('modern').click();
   await page.getByLabel('Email', { exact: true }).fill('secret@example.test');
   const sharing = page.locator('app-cv-sharing');
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.screenshot({ path: '../.local/editor.png' }); // Disposable examples only.
   await sharing.locator('summary').click();
   const check = (name: string) => sharing.getByRole('checkbox', { name, exact: true });
   await expect(check('Full name')).not.toBeChecked();
   await check('Full name').check();
   await check('Summary').check();
+  await check('Experience').check();
+  await check('Location').check();
   await button('Review public CV').click();
   const proof = sharing.locator('app-cv-sheet');
   await expect(proof).toContainText('Kai Example');
@@ -83,12 +105,52 @@ test('review only approved saved fields before sharing a CV', async ({
     expect((await read('/internal/public-cv')).status()).toBe(404);
     expect((await read('/account/settings')).status()).toBe(404);
     expect((await read('/', 'nested.' + host)).status()).toBe(421);
+    // Display the exact gateway response on a narrow screen without using live DNS.
+    const visitor = await page
+      .context()
+      .browser()!
+      .newPage({ viewport: { width: 390, height: 844 } });
+    await visitor.setContent(html);
+    await expect(visitor.getByRole('heading', { name: 'Kai Example' })).toBeVisible();
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await visitor.screenshot({ path: '../.local/website.png', fullPage: true });
+    const report = new URL(
+      (await visitor.getByRole('link', { name: 'Report this website' }).getAttribute('href'))!,
+    );
+    expect(report.host).toBe(host.slice(name.length + 1));
+    expect(report.pathname).toBe('/account/report');
+    expect(report.searchParams.get('handle')).toBe(name);
+    // Follow only the path on the native preview. A new context has no owner cookie.
+    await visitor.goto(baseURL! + report.pathname + report.search);
+    await expect(visitor.getByLabel('Website name')).toHaveValue(name);
+    await visitor.getByLabel('Reason').selectOption('SPAM');
+    await visitor.getByRole('button', { name: 'Submit report' }).click();
+    await expect(visitor.getByText(/Report received/)).toBeVisible();
+    await visitor.goto(baseURL! + '/account/report?handle=wrong.example');
+    await expect(visitor.getByLabel('Website name')).toHaveValue('');
+    await visitor.close();
     // A new local save must not update published HTML.
     await page.locator('app-cv-sharing summary').click();
-    await page.getByLabel('Summary').fill('Confidential revision.');
+    await page.getByRole('textbox', { name: 'Summary' }).fill('Confidential revision.');
     await expect(page.getByRole('status')).toHaveText('Saved');
     expect(await (await read('/')).text()).not.toContain('Confidential revision.');
+    // Opt in to indexing only for an explicitly reviewed replacement.
+    await page
+      .getByRole('textbox', { name: 'Summary' })
+      .fill('New revision with <b>plain text</b>.');
     await page.locator('app-cv-sharing summary').click();
+    await check('Allow search engines to index this page').check();
+    await button('Review public CV').click();
+    await check('I approve this exact public preview.').check();
+    await button('Replace public CV').click();
+    await expect(sharing).toContainText('Website published.');
+    const replaced = await read('/');
+    expect(replaced.headers()['x-robots-tag']).toBe('index, follow');
+    const updated = await replaced.text();
+    expect(updated).toContain('New revision with &lt;b');
+    expect(updated).not.toMatch(/learning tools|Confidential revision|<b>plain text/);
   }
   await check('Remove the public copy').check();
   await button('Unpublish').click();

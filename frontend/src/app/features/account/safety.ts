@@ -27,6 +27,11 @@ interface Case {
 })
 export class Safety {
   private readonly api = inject(AccountApi);
+  // A report URL is a hint for an editable form. Never submit it or trust it as ownership proof.
+  private readonly suggested = inject(ActivatedRoute).snapshot.queryParamMap.get('handle') ?? '';
+  protected readonly handle = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/.test(this.suggested)
+    ? this.suggested
+    : '';
   protected readonly admin =
     inject(ActivatedRoute).snapshot.paramMap.get('screen') === 'moderation';
   protected readonly health = signal<{
@@ -65,7 +70,7 @@ export class Safety {
   }
 
   protected async report(event: Event, form: HTMLFormElement): Promise<void> {
-    event.preventDefault(); // Keep the handle out of the address bar.
+    event.preventDefault(); // Only the explicit submission sends a reason to the API.
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');

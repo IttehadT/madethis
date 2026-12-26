@@ -51,3 +51,13 @@ Open [PublicationService](../backend/src/main/java/org/madethis/platform/cv/Publ
 **Review.** Why check the time in SQL as well as running a cleanup job? A request may expire between cleanups. Why does another connection with the same permissions fail to revive a request? The grant reference is specific to the original connection.
 
 **Evidence** — 36 Spring tests, Angular lint and build passed. Inspector requested publication and withdrawal, the browser approved both, and disconnection denied further access. Tests covered rejection, CSRF, expiry, revocation, replay, export and erasure.
+
+## 4.6 Report and recover public pages
+
+**From visitor to moderator.** Open the report link on a hosted page. [The form](../frontend/src/app/features/account/safety.ts) pre-fills a valid name. The visitor can change it and must select a category and submit. Repeated reports share a case and a separate rate limit applies even for unknown names. Restoring a suspended name gives the owner an unpublished site.
+
+**Why a second record matters.** A backup on Monday has publication A. On Tuesday the owner replaces it with B. [The ledger](../infra/scripts/ledger.sql) records B. [Restore](../infra/scripts/restore.sh) keeps only IDs in both the older snapshot and the newer record. A stays withdrawn and B must be recovered from a newer backup or published again. Check for decisions made after the latest ledger before letting visitors in.
+
+**Review.** Why is the handle alone insufficient? It can survive a change of content or owner. Does a restored name reactivate a photo? The public route requires a current approved publication referencing that specific photo. Where does a report go? To the protected moderation queue after a deliberate browser submission.
+
+**Evidence** — 143 backend, 7 Node and 3 Angular tests passed. The gateway exercise covered replacement, indexing consent, escaping, guest reporting and removal. Three encrypted restores passed. Confirmed readable text at four widths and verified ARM64 media permissions.

@@ -100,7 +100,7 @@ node infra/scripts/local.mjs up
 node infra/scripts/local.mjs ps
 ```
 
-`check` validates the settings and Compose definition quietly. `up` builds images, starts services and waits for readiness. `ps` lists service state. Open [the local gateway](http://127.0.0.1:8080/) once all three are healthy. Stop with `node infra/scripts/local.mjs down`. Named volumes persist. Do not pass volume removal options to recover from a failed start.
+`check` validates the settings and Compose definition quietly. `up` builds images, starts services and waits for readiness. `ps` lists service state. Open [the local gateway](http://127.0.0.1:8080/) once all four services are healthy. Stop with `node infra/scripts/local.mjs down`. Named volumes persist. Do not pass volume removal options to recover from a failed start.
 
 A configuration error names a missing or conflicting key. Correct the selected settings or remove a conflicting variable from the current shell. Keep the launcher in the path so the proxy and backend receive the same derived domain. PostgreSQL and Spring have no published ports. Use the browser-facing gateway for smoke tests. The local database role initializes a disposable cluster. Production requires separate migration and runtime permissions.
 
@@ -381,6 +381,8 @@ For V24 onward, mount the private processed photo directory as `CV_MEDIA_DIR` in
 The `media-v1` encrypted database bundle contains the custom dump and only the immutable JPEGs from that PostgreSQL snapshot. Use GNU tar, private encrypted scratch space and enough room for both the plain archive and encrypted copy. Missing files or mismatched checksums require a fresh backup. Restore to a fresh database and a new `$RESTORE_TMP/<target>-photos` directory on private storage. Check the survivor list against the current ledger, then point the isolated application at the verified directory. Earlier database-only bundles have no photo data. Keep any failed restore offline.
 
 ### 5.2 Restore drill
+
+**Publication recovery.** Starting at schema V25 every replacement receives a new public ID. The encrypted recovery ledger includes the IDs of still-approved copies. Restore keeps only IDs present in both snapshots, rotates review keys and reconciles photo references before extracting media. An older ledger with no publication IDs clears all copies. The [recovery lab](PUBLISHING.md#46-report-and-recover-public-pages) checks withdrawal, replacement, suspension and erasure. Keep traffic closed until reconciling any changes since the most recent trusted ledger. If freshness is uncertain, withdraw affected pages and require fresh owner approval.
 
 Use `infra/scripts/backup.sh` and `infra/scripts/restore.sh` with explicit target, backup manifest/checksum validation, resource limits and production safeguards. Restore into a fresh isolated database and media volume first. Keep the live database untouched.
 

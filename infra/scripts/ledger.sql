@@ -13,4 +13,7 @@ COPY (
     UNION ALL
     -- Only IDs still permitted by this more recent snapshot can be restored.
     SELECT 'PHOTO',id,NULL::text FROM platform.media
+    UNION ALL
+    -- Replacing or removing a snapshot retires its ID even if the website survives.
+    SELECT 'PUBLISHED',id,NULL::text FROM platform.publications
 ) TO STDOUT;

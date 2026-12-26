@@ -135,7 +135,7 @@ Finish 8.1–8.5 with the services already available. Extend their tests when th
 - [x] **4.3** Serve only published fields and referenced assets for an active hosted name. Verify owner boundaries and prevent deleting assets still in use. [Protect public reads](PUBLISHING.md#43-protect-public-reads).
 - [x] **4.4** Render public HTML through Angular on Node using the shared CV renderer and a fixed internal API. Verify titles, canonical URLs, indexing and absence of private data in HTML and hydration data. [Render the approved website](PUBLISHING.md#44-render-the-approved-website).
 - [x] **4.5** Replace, unpublish, suspend and delete snapshots. Verify export, cache removal and safe assets. Returning from external mode preserves the draft and requires republication. Add `request_publish` and `request_unpublish` through the tested MCP confirmation flow. Retest consent, revocation, expiry and replay. [Review connected client requests](PUBLISHING.md#45-review-connected-client-requests).
-- [ ] **4.6** Connect public CVs to abuse reporting. Test rate limits, deduplication, moderation and cross-origin isolation. Review publishing consent and verify restoration cannot republish deleted or suspended content.
+- [x] **4.6** Connect public CVs to abuse reporting. Test rate limits, deduplication, moderation and cross-origin isolation. Review publishing consent and verify restoration cannot republish deleted or suspended content. [Report and recover public pages](PUBLISHING.md#46-report-and-recover-public-pages).
 
 **Demo** — Approve an MCP publication in the browser, edit a private draft, compare anonymous page source, then unpublish and recheck the public URL and photo.
 
