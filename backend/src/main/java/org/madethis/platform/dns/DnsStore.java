@@ -39,6 +39,10 @@ class DnsStore {
     boolean local() { return local; }
     UUID scope() { return scope; }
 
+    boolean acceptingExternal() {
+        return db.sql("SELECT NOT hold_external FROM platform.controls").query(Boolean.class).single();
+    }
+
     record Claim(UUID id, String handle, long revision, String status, String desiredMode, String appliedMode) {}
 
     Claim owned(UUID owner, boolean lock) {

@@ -50,7 +50,8 @@ class DnsQueue {
                     JOIN platform.users u ON u.id=h.user_id
                     WHERE j.scope=:scope AND j.state<>'FAILED' AND j.due<=now() AND j.attempts<5
                       AND (j.lease_until IS NULL OR j.lease_until<=now())
-                      AND (j.action<>'EXTERNAL' OR (h.status='ACTIVE' AND u.status='ACTIVE'))
+                      AND (j.action<>'EXTERNAL' OR (h.status='ACTIVE' AND u.status='ACTIVE'
+                           AND EXISTS(SELECT 1 FROM platform.controls WHERE NOT hold_external)))
                     ORDER BY (j.action='EXTERNAL'),j.due LIMIT 1 FOR UPDATE OF j SKIP LOCKED
                 )
                 UPDATE platform.dns_jobs j SET lease=gen_random_uuid(),lease_until=now()+interval '2 minutes',

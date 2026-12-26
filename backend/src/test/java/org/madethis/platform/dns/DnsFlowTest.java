@@ -425,4 +425,19 @@ class DnsFlowTest extends PostgresIntegrationTest {
         assertThat(store.owned(owner.owner(),false).status()).isEqualTo("CLEANUP");
         assertThat(claims.search(claim.handle()).available()).isFalse();
     }
+
+    @Test
+    void anExternalHoldAllowsWithdrawalAndStopsQueuedCreation() {
+        var user=member();
+        submit(user,dns.preview(user,EXTERNAL));
+        try {
+            db.update("UPDATE platform.controls SET hold_external=true");
+            worker.runOne();
+            assertThat(simulator.list()).isEmpty();
+            assertThatThrownBy(()->dns.preview(user,EXTERNAL)).isInstanceOf(DnsService.Refusal.class);
+            submit(user,dns.preview(user,new DnsService.Choice("HOSTED",null)));
+            worker.runOne();
+            assertThat(store.hasJob(ids.getFirst())).isFalse();
+        } finally { db.update("UPDATE platform.controls SET hold_external=false"); }
+    }
 }

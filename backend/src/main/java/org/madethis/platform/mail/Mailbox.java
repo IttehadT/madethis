@@ -69,6 +69,9 @@ class Mailbox {
     /** Store a bounded copy. Empty means queued mail occupies every available slot. */
     @Transactional(propagation=Propagation.MANDATORY)
     Optional<UUID> save(UUID alias, String folder, Text text) {
+        // Stop new storage before pruning anything. Existing mail remains readable.
+        if (!db.sql("SELECT used_bytes<max_bytes FROM platform.capacity").query(Boolean.class).single())
+            return Optional.empty();
         db.sql("SELECT handle_id FROM platform.email_aliases WHERE handle_id=:id FOR UPDATE")
                 .param("id",alias).query(UUID.class).single(); // Serialize both folders on the same row.
         int size = java.util.stream.Stream.of(text.peer(),text.subject(),text.body(),text.replyTo(),text.referenceId())

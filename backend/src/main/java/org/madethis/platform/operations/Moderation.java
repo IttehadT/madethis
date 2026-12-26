@@ -22,10 +22,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class Moderation {
+    private final Operations operations;
     private final ReviewStore cases;
     private final AccountSessions sessions;
 
-    Moderation(ReviewStore cases, AccountSessions sessions) {
+    Moderation(ReviewStore cases, AccountSessions sessions, Operations operations) {
+        this.operations=operations;
         this.cases = cases;
         this.sessions = sessions;
     }
@@ -61,6 +63,15 @@ class Moderation {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         if (!cases.resolve(member.owner(), id, input.revision(), restore))
             throw new ResponseStatusException(HttpStatus.CONFLICT); // Changed revision or outstanding withdrawal.
+    }
+
+    record Summary(Operations.Metrics metrics, List<String> alerts) {}
+
+    @Transactional
+    Summary summary(Member actor) {
+        authorize(actor); // The dashboard and queue use the same live role and reauthentication rule.
+        var metrics=operations.snapshot();
+        return new Summary(metrics,metrics.warnings());
     }
 
     @Scheduled(fixedDelay=3600000)

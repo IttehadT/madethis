@@ -2,10 +2,56 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account, handle, DNS, webmail and MCP API",
-    "version": "8.2.0",
+    "version": "8.3.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/admin/operations": {
+      "get": {
+        "summary": "Review current operational counts and alerts",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review current operational counts and alerts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operations"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Confirm identity first"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me/export": {
       "get": {
         "summary": "Download private account data",
@@ -2956,6 +3002,100 @@
       }
     },
     "schemas": {
+      "Operations": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metrics": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "usedBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "maxBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "queued": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "maxQueue": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dnsFailures": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "routeFailures": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "uncertain": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reports": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "deleting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "notices": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "holdSignup": {
+                "type": "boolean"
+              },
+              "holdExternal": {
+                "type": "boolean"
+              },
+              "holdAlias": {
+                "type": "boolean"
+              },
+              "holdSend": {
+                "type": "boolean"
+              },
+              "holdMcp": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "usedBytes",
+              "maxBytes",
+              "queued",
+              "maxQueue",
+              "dnsFailures",
+              "routeFailures",
+              "uncertain",
+              "reports",
+              "deleting",
+              "notices",
+              "holdSignup",
+              "holdExternal",
+              "holdAlias",
+              "holdSend",
+              "holdMcp"
+            ]
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "metrics",
+          "alerts"
+        ]
+      },
       "Erase": {
         "type": "object",
         "additionalProperties": false,

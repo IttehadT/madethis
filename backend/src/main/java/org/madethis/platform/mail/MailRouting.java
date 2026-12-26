@@ -47,6 +47,13 @@ class MailRouting {
         scope=UUID.nameUUIDFromBytes((region+"/"+site.baseDomain()).getBytes(StandardCharsets.UTF_8));
     }
     boolean enabled() { return enabled; }
+    boolean sending() {
+        return sender.ready() && Boolean.TRUE.equals(db.queryForObject(
+                "SELECT NOT hold_send FROM platform.controls", Boolean.class)); // Recheck before each handoff.
+    }
+    private boolean acceptingAliases() {
+        return Boolean.TRUE.equals(db.queryForObject("SELECT NOT hold_alias FROM platform.controls", Boolean.class));
+    }
     UUID scope() { return scope; }
     String address(String key) { return key+"@"+site.baseDomain(); }
 
@@ -62,10 +69,10 @@ class MailRouting {
         return db.query("""
                 SELECT state,destination,revision,scope,destination_id FROM platform.email_aliases WHERE owner_id=? AND handle_id=?
                 """,rs -> {
-            if (!rs.next()) return new State(address(claim.handle()),"DISABLED",null,0,local,enabled,sender.ready(),false,claim.mailUsed(),usage);
+            if (!rs.next()) return new State(address(claim.handle()),"DISABLED",null,0,local,enabled,sending(),false,claim.mailUsed(),usage);
             if (!scope.equals(rs.getObject(4))) throw new Problem("ROUTING_UNAVAILABLE");
             return new State(address(claim.handle()),rs.getString(1),rs.getString(2),rs.getLong(3),
-                    local,enabled,sender.ready(),rs.getString(5)!=null,claim.mailUsed(),usage);
+                    local,enabled,sending(),rs.getString(5)!=null,claim.mailUsed(),usage);
         },member.owner(),claim.id());
     }
 
@@ -78,7 +85,7 @@ class MailRouting {
     @Transactional
     void begin(Member member,String raw) {
         var claim=checked(member);
-        if (!enabled) throw new Problem("ROUTING_UNAVAILABLE");
+        if (!enabled || !acceptingAliases()) throw new Problem("ROUTING_UNAVAILABLE");
         String to=MailAddress.external(raw,site.baseDomain());
         // PostgreSQL's FOR UPDATE waits behind another reservation on this installation.
         // A missing or stale inventory yields -1, so an outage cannot grant a slot.
@@ -113,6 +120,7 @@ class MailRouting {
     @Transactional
     void decide(Member member,Confirmation input,boolean activate) {
         var claim=checked(member);
+        if (activate && !acceptingAliases()) throw new Problem("ROUTING_UNAVAILABLE"); // Withdrawal always survives a hold.
         if (!enabled || !input.confirmed()) throw new Problem("CONFIRMATION_REQUIRED");
         int count=db.update("""
                 UPDATE platform.email_aliases SET state=?,operation=?,revision=revision+1,attempts=0,due=now()

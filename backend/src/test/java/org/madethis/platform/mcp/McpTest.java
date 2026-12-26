@@ -397,4 +397,14 @@ class McpTest extends PostgresIntegrationTest {
         mvc.perform(admin.header("Host",site.host).header("Authorization","Bearer "+token))
                 .andExpect(status().isForbidden()); // No administrative scope exists.
     }
+
+    @Test
+    void emergencyPauseKeepsReadToolsAndRejectsNewClaims() throws Exception {
+        var bearer=connect(browser(),"profile:read handle:claim");
+        try {
+            db.update("UPDATE platform.controls SET hold_mcp=true");
+            assertThat(call(bearer,"get_my_status",Map.of()).toString()).contains("UNCLAIMED");
+            assertThat(call(bearer,"claim_handle",Map.of("handle","paused")).toString()).contains("WRITES_PAUSED");
+        } finally { db.update("UPDATE platform.controls SET hold_mcp=false"); }
+    }
 }

@@ -370,6 +370,8 @@ Target recovery point <= 24h of daily backup (subject to free provider reliabili
 
 Use local Spring Actuator private health/readiness and lightweight metrics endpoints, Nginx safe access logs, application job and quota summaries, OCI included monitoring where free, Cloudflare dashboard and provider status. No required paid monitoring service. Health checks verify DB and app readiness with minimal workload. Public status page may show coarse operational health only. No internals. Alert owner via verified bounded account emails or dashboard alerts within quotas.
 
+Open [the local operations dashboard](http://127.0.0.1:4200/account/moderation) after a recent administrator check. The [operations lab](OPERATIONS-LAB.md#83-operating-limits-and-alerts) documents the counters, holds and failure paths. Database size is an admission warning. Continue to monitor actual disk, backups and free allowances independently.
+
 ### Routine checks
 
 - Provider resource/free bill status, quota consumption, compute/memory/disk, PostgreSQL connections/slow queries, backups age and failure.

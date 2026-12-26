@@ -24,6 +24,12 @@ class AccountRepository {
         this.db = db; // Spring supplies a client for the configured data source.
     }
 
+    /** Registration can close under storage pressure while existing users still sign in. */
+    boolean admitting() {
+        return db.sql("SELECT NOT hold_signup AND used_bytes<max_bytes FROM platform.capacity")
+                .query(Boolean.class).single();
+    }
+
     Optional<UUID> pending(String email, boolean create) {
         String key = email.toLowerCase(Locale.ROOT); // Match the generated ASCII comparison column.
         // Serialize signup requests for this address even before a user row exists.
@@ -88,7 +94,7 @@ class AccountRepository {
             if (!known.equals(identity(proof.provider(), proof.subject()))) throw AccountSessions.denied();
             return account; // Recheck the same mapping under the owner lock.
         }
-        if (!signup) throw AccountSessions.denied();
+        if (!signup || !admitting()) throw AccountSessions.denied(); // Known linked accounts already returned.
         String email = PasswordPolicy.address(proof.email()); // A verified address may still fail local syntax.
         if (verified(email).isPresent()) throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.CONFLICT); // Explicit linking requires an authenticated owner.

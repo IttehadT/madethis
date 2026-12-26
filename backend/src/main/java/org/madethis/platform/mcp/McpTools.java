@@ -79,6 +79,9 @@ class McpTools {
                 return failure("INSUFFICIENT_SCOPE");
             Member member=actor.member(); // Only the verified actor selects the owner.
             if (!security.admit(member.owner().toString(),30)) return failure("RATE_LIMIT"); // Share one owner budget across all clients.
+            // Help the client understand a temporary write hold. The transactional service checks again.
+            if (!readOnly && !Boolean.TRUE.equals(db.queryForObject("SELECT NOT hold_mcp FROM platform.controls",Boolean.class)))
+                return failure("WRITES_PAUSED");
             Map<String,Object> args=request.arguments()==null ? Map.of() : request.arguments(); // Treat missing arguments as an empty object.
             if (!input.keySet().equals(args.keySet())) return failure("INVALID_ARGUMENT"); // Reject unknown fields and missing required values.
             for (var value:args.values()) { // Every current input is a bounded string.

@@ -61,7 +61,7 @@ class Delivery {
     private Letter reserve() {
         outbox.lockBudget();
         reconcile();
-        if (!routing.enabled() || !sender.ready()) return null;
+        if (!routing.enabled() || !routing.sending()) return null;
         var rows=db.query("""
                 SELECT o.id,h.handle,m.peer,m.subject,m.body,m.reference_id,o.owner_id,o.recipient_hash,
                     (h.status='ACTIVE' AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL

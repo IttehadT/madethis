@@ -103,6 +103,7 @@ class AccessRepository {
                 FROM platform.users u, oauth2_authorization a
                 WHERE g.id=:grant AND g.kind='MCP' AND g.user_id=:owner AND u.id=g.user_id
                     AND g.expires_at>statement_timestamp() AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL
+                    AND EXISTS(SELECT 1 FROM platform.controls WHERE NOT hold_mcp)
                     AND a.connection=g.id AND :scope=ANY(string_to_array(a.authorized_scopes,','))
                 """).param("grant", member.grant()).param("owner", member.owner())
                 .param("scope", scope).update() == 1; // Zero updated rows means no permission.

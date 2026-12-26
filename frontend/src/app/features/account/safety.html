@@ -36,6 +36,23 @@
   <h1 id="account-title">Review reports</h1>
   <a href="/account/settings">Check your identity in Settings</a>
   <button type="button" [disabled]="busy()" (click)="load()">Refresh queue</button>
+  @if (health(); as status) {
+    <section>
+      <h2>Operations</h2>
+      <p>Database · {{ status.metrics['usedBytes'] }} of {{ status.metrics['maxBytes'] }} bytes</p>
+      <p>Mail queue · {{ status.metrics['queued'] }} of {{ status.metrics['maxQueue'] }}</p>
+      <p>
+        Failed DNS jobs · {{ status.metrics['dnsFailures'] }} · Failed mail routes ·
+        {{ status.metrics['routeFailures'] }}
+      </p>
+      <p>Accounts awaiting cleanup · {{ status.metrics['deleting'] }}</p>
+      @for (alert of status.alerts; track alert) {
+        <strong>{{ alert.replaceAll('_', ' ') }}</strong>
+      } @empty {
+        <p>No current alerts</p>
+      }
+    </section>
+  }
   @for (item of items(); track item.id) {
     <section>
       <h2>{{ item.handle }}</h2>

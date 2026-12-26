@@ -527,4 +527,25 @@ class WebmailTest extends PostgresIntegrationTest {
         assertThat(message.subject()).endsWith("😀…");
         assertThat(message.omitted()).isTrue();
     }
+
+    @Test
+    void operatorHoldsBlockNewSendsAndDeliveryAndPreserveWithdrawal() {
+        try {
+            db.update("UPDATE platform.controls SET hold_alias=true,max_queue=1");
+            assertThatThrownBy(()->routing.begin(account,destination)).hasMessage("ROUTING_UNAVAILABLE");
+            db.update("UPDATE platform.controls SET hold_alias=false");
+            activate();
+            var first=outbox.queue(account,UUID.randomUUID(),request("First"));
+            assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Full"))).hasMessage("SEND_LIMIT");
+            db.update("UPDATE platform.controls SET hold_send=true,hold_alias=true");
+            delivery.runOne(); // A hold must also stop the already queued item.
+            assertThat(db.queryForObject("SELECT state FROM platform.outbound_mail WHERE id=?",String.class,first.id())).isEqualTo("QUEUED");
+            assertThatThrownBy(()->outbox.queue(account,UUID.randomUUID(),request("Paused"))).hasMessage("SENDING_DISABLED");
+            routing.decide(account,new MailRouting.Confirmation(routing.state(account).revision(),true),false);
+            routes.runOne();
+            assertThat(routing.state(account).state()).isEqualTo("DISABLED");
+        } finally {
+            db.update("UPDATE platform.controls SET hold_alias=false,hold_send=false,max_queue=80");
+        }
+    }
 }

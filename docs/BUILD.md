@@ -323,6 +323,30 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+### Checkpoint 8.3
+
+[Lesson](OPERATIONS-LAB.md#83-operating-limits-and-alerts)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features/account infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: expose private operational alerts and pause admissions without blocking cleanup"
+git status --short --branch
+```
+
 ### Checkpoint 8.2
 
 [Lesson](OPERATIONS-LAB.md#82-export-and-erase-an-account)

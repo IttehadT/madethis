@@ -171,4 +171,26 @@ class SafetyTest extends PostgresIntegrationTest {
     }
 
     @Autowired Privacy privacy; // Drive the scheduled sweep on demand.
+
+    @Test
+    void privateMetricsAlertOnStorageAndProviderFailureWithoutLeakingOwners() throws Exception {
+        var actor=account();
+        String path="/api/v1/admin/operations";
+        mvc.perform(browser(get(path),actor)).andExpect(status().isForbidden());
+        db.update("INSERT INTO platform.user_roles(user_id,role) VALUES (?,'ADMIN')",actor.owner());
+        db.update("UPDATE platform.controls SET max_bytes=1,hold_signup=true");
+        db.update("INSERT INTO platform.handles(id,user_id,handle) VALUES (?,?,'private-case')",claim,actor.owner());
+        db.update("""
+                INSERT INTO platform.email_aliases(handle_id,owner_id,scope,state,destination)
+                VALUES (?,?,gen_random_uuid(),'FAILED','private@example.test')
+                """,claim,actor.owner());
+        var response=mvc.perform(browser(get(path),actor).header("X-Request-ID","untrusted"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getHeader("X-Request-ID")).matches("[a-f0-9-]{36}");
+        assertThat(response.getContentAsString()).contains("STORAGE_PRESSURE","OPERATOR_HOLD","PROVIDER_FAILURE")
+                .doesNotContain("private-case","@",actor.owner().toString());
+        mvc.perform(submit("auth/register","{\"email\":\"paused@example.test\"}").header("Host",host))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(browser(get("/api/v1/me/export"),actor)).andExpect(status().isOk()); // Still accessible.
+    }
 }

@@ -48,7 +48,7 @@ class RegistrationService {
 
     /** Validate and enqueue only. An accepted request makes no promise about account existence. */
     void request(Request action, String input, String peer) {
-        if ((!signup && action != Request.FORGOT) || !mail.available()) {
+        if ((action != Request.FORGOT && (!signup || !users.admitting())) || !mail.available()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE); // Recovery survives closed registration.
         }
         passwords.admit(peer); // Slow abusive submissions even when no matching user exists.
@@ -66,6 +66,7 @@ class RegistrationService {
                 users.verified(email).ifPresent(id -> mail.request(id, AccountTokens.Purpose.RESET_PASSWORD, peer));
                 return; // No recovery path creates a new account.
             }
+            if (!users.admitting()) return; // A pause may have started while the request was queued.
             var owner = transactions.execute(tx -> users.pending(email, action == Request.REGISTER));
             owner.ifPresent(id -> { // Empty includes an existing verified owner and an unknown resend.
                 if (!mail.request(id, AccountTokens.Purpose.VERIFY_EMAIL, peer)) {
@@ -79,7 +80,7 @@ class RegistrationService {
 
     /** Only the explicit POST consumes a proof and installs the first password. */
     void confirm(String proof, String raw, String peer) {
-        if (!signup) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        if (!signup || !users.admitting()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         passwords.admit(peer); // Count malformed and repeated submissions.
         String encoded = passwords.encode(raw); // Expensive work happens before opening the transaction.
         transactions.executeWithoutResult(tx -> {

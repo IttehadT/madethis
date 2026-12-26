@@ -33,3 +33,23 @@ The first delete click asks for confirmation. The second sends only `{"confirmed
 **Review.** Why a separate marker? A backup might predate deletion. Does 202 mean all providers finished? No. Why delete tokens immediately? Another browser must lose access before cleanup finishes.
 
 **Evidence** — 127 backend checks passed, including two replays, cross-owner export isolation, marker expiry and deletion during cleanup. Angular lint and build plus the 390 px Edge report, export and deletion lab passed.
+
+## 8.3 Operating limits and alerts
+
+A recent administrator opens **Review reports** and refreshes to retrieve [aggregate counters](../backend/src/main/java/org/madethis/platform/operations/Operations.java). Review storage at 80%, 80 daily account notices, uncertain deliveries, open reports, full queues and failed providers. These warnings are visible in the dashboard and do not send email. Health and readiness remain limited to direct loopback probes. [RequestAudit](../backend/src/main/java/org/madethis/platform/operations/RequestAudit.java) emits a server-generated ID on the response and logs a fixed event, status and duration for errors and throttling. Exclude URL, query, request content, headers and exception text from operational logs.
+
+[Migration 21](../backend/src/main/resources/db/migration/V21__operator_controls.sql) adds one controls row. Below is an **operator-only example** in psql. Review current switches and modify only the intended columns. Reversing a hold can resume queued work, so inspect it first. The web role should have SELECT only. These holds close admission independently of provider readiness and cannot turn on a disabled provider.
+
+```sql
+SELECT * FROM platform.capacity;
+BEGIN;
+UPDATE platform.controls SET hold_external=true, hold_send=true WHERE singleton;
+COMMIT;
+-- After incident review, restore the previous values for those two switches.
+```
+
+Use `hold_signup` to stop new registration, `hold_alias` to pause new forwarding setup and `hold_mcp` to pause MCP writes. New external jobs, activations and SMTP submissions check their respective holds at admission and before worker handoff. Removal and recovery remain available. A call already sent to a provider can finish. Queue admission uses the existing database budget lock. The size check pauses new registration and message storage at the configured limit. It estimates PostgreSQL storage and does not reserve disk against concurrent writes. The deployment still needs host monitoring.
+
+**Review.** Does a hold revoke a connection? No. What serializes the last queue slot? A database row lock. What if a mail submission is uncertain? Review the receipt before trying again.
+
+**Evidence** — 131 backend tests passed, including saturation, withheld work, removal during a pause, private alerts and disabled writes. Angular lint and build passed.

@@ -51,6 +51,12 @@ class SafetyController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     void report(@RequestBody Moderation.Report report) { moderation.report(report); }
 
+    /** Return counts only, never database connection details or request data. */
+    @GetMapping("/admin/operations")
+    Moderation.Summary summary(@AuthenticationPrincipal Member actor) {
+        return moderation.summary(actor);
+    }
+
     @GetMapping("/admin/reports")
     List<ReviewStore.Item> list(@AuthenticationPrincipal Member actor, @RequestParam(required=false) UUID after) {
         return moderation.list(actor, after); // Null starts from the first row.

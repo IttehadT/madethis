@@ -62,6 +62,7 @@ public class DnsService {
             return List.of();
         }
         if (choice == null || !"EXTERNAL".equals(choice.mode())) throw new Refusal("INVALID_DNS");
+        if (!store.acceptingExternal()) throw new Refusal("DNS_DISABLED"); // Returning to hosted stays available.
         try {
             return DnsPolicy.records(claim.handle(), site.baseDomain(), choice.target());
         } catch (IllegalArgumentException badTarget) {

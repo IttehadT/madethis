@@ -79,7 +79,8 @@ class RouteWorker {
                     JOIN platform.handles h ON h.id=a.handle_id JOIN platform.users u ON u.id=h.user_id
                     WHERE a.scope=? AND a.operation IS NOT NULL AND a.due<=now() AND a.attempts<5
                       AND (a.lease_until IS NULL OR a.lease_until<=now())
-                      AND (a.operation='REMOVE' OR (h.status='ACTIVE' AND u.status='ACTIVE'))
+                      AND (a.operation='REMOVE' OR (h.status='ACTIVE' AND u.status='ACTIVE'
+                            AND EXISTS(SELECT 1 FROM platform.controls WHERE NOT hold_alias)))
                     ORDER BY (a.operation<>'REMOVE'),a.due LIMIT 1 FOR UPDATE OF a SKIP LOCKED)
                 UPDATE platform.email_aliases a SET lease=gen_random_uuid(),lease_until=now()+interval '90 seconds',
                 attempts=attempts+1 FROM next n WHERE a.handle_id=n.handle_id

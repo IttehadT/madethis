@@ -102,6 +102,11 @@ class Outbox {
         var text=compose.validate(member,draft); // Never trust previous browser validation.
         String recipient=hash(text.peer());
         if (blocked(owner,recipient)) throw new Problem("SEND_BLOCKED");
+        // The shared mail budget row is already locked. Simultaneous requests cannot both take the last slot.
+        if (!Boolean.TRUE.equals(db.queryForObject("""
+                SELECT (SELECT count(*) FROM platform.outbound_mail WHERE state IN ('QUEUED','SUBMITTING'))<max_queue
+                FROM platform.controls
+                """,Boolean.class))) throw new Problem("SEND_LIMIT");
         allowance(owner);
         var id=mailbox.save(claim.id(),"sent",text).orElseThrow(()->new Problem("MAIL_FULL"));
         db.update("""

@@ -29,6 +29,10 @@ export class Safety {
   private readonly api = inject(AccountApi);
   protected readonly admin =
     inject(ActivatedRoute).snapshot.paramMap.get('screen') === 'moderation';
+  protected readonly health = signal<{
+    metrics: Record<string, number | boolean>;
+    alerts: string[];
+  } | null>(null);
   protected readonly items = signal<Case[]>([]);
   protected readonly pending = signal<{ item: Case; action: string; reason: string } | null>(null);
   protected readonly busy = signal(false);
@@ -40,10 +44,16 @@ export class Safety {
   }
 
   protected async load(after = ''): Promise<void> {
+    this.health.set(null); // Never retain operational details after a failed refresh.
     this.items.set([]); // Do not show stale reports if access was revoked.
     this.pending.set(null);
     this.error.set('');
     try {
+      this.health.set(
+        await this.api.get<{ metrics: Record<string, number | boolean>; alerts: string[] }>(
+          'admin/operations',
+        ),
+      );
       this.items.set(
         await this.api.get<Case[]>(
           'admin/reports' + (after ? '?after=' + encodeURIComponent(after) : ''),
