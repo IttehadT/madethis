@@ -83,7 +83,7 @@ if (-not (Test-Path -LiteralPath .env.secrets)) {
 | OCI_SMTP_HOST, OCI_SMTP_PORT, OCI_SMTP_USERNAME, OCI_SMTP_PASSWORD | Verified regional TLS submission endpoint and dedicated operator credential for webmail only |
 | OCI_BACKUP_* | Scoped object storage credential/namespace/bucket for backup job |
 | BACKUP_ENCRYPTION_PUBLIC_KEY / restore key | Backup encryption key. Restore private key held separately encrypted/off VM |
-| ADMIN_BOOTSTRAP_IDENTITY | Exact operator bootstrap provider subject/email as appropriate. Invite/explicit confirmation. No default password |
+| Admin setup | A private operator transaction uses a verified UUID and explicit grant or revoke action. See [admin setup](OPERATIONS-LAB.md#81-review-reported-handles). No HTTP role assignment or default password. |
 | DNS_ENABLED, EMAIL_ROUTING_ENABLED, WEBMAIL_SEND_ENABLED, MCP_ENABLED | Feature guards. Prod enabled only after real smoke |
 | SIGNUP_ENABLED, PUBLIC_PUBLISH_ENABLED | Emergency admission/public mutation switches |
 | INGRESS_BODY_LIMIT, cap/rate settings | Central per-deployment policy config defaults defined in specification |

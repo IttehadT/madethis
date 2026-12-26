@@ -1239,3 +1239,32 @@ git status --short --branch
 ```
 
 See [checkpoint 7.6](MCP.md#76-verify-and-disconnect) for the expected outcome and recovery notes.
+
+## 14. Operations lab
+
+Use the prepared PowerShell environment in sections 2 and 3. The database tests use disposable PostgreSQL. Read each result before continuing. The Git commands below record the checkpoint history only. Review changes before staging, stop for unrelated work and never replay commits. They create local history only.
+
+### Checkpoint 8.1
+
+[Lesson](OPERATIONS-LAB.md#81-review-reported-handles)
+
+```powershell
+git switch -c feature/operational-preparation
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=SafetyTest,DnsFlowTest,FoundationTest" test
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app infra/nginx.conf.template infra/scripts/admin.sql
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: protect moderation and restore reported handles after verified cleanup"
+git status --short --branch
+```

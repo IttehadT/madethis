@@ -30,6 +30,8 @@
         Continue with test account
       </button>
       <button type="button" [disabled]="busy()" (click)="finish(true)">Cancel</button>
+    } @else if (screen === 'report' || screen === 'moderation') {
+      <app-safety />
     } @else if (screen === 'connect') {
       <h1 id="account-title">Connect a client</h1>
       @if (approval(); as grant) {

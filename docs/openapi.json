@@ -2,10 +2,236 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account, handle, DNS, webmail and MCP API",
-    "version": "7.6.0",
+    "version": "8.1.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/public/reports": {
+      "post": {
+        "summary": "Report a handle without identifying the reporter",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Report a handle without identifying the reporter"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "summary": "Review suspended and reported handles",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review suspended and reported handles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Confirm identity first"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/handles/{id}/restore": {
+      "post": {
+        "summary": "Administrator decision to restore",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Administrator decision to restore"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Confirm identity first"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/handles/{id}/dismiss": {
+      "post": {
+        "summary": "Administrator decision to dismiss",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Administrator decision to dismiss"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Confirm identity first"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/me/connections": {
       "get": {
         "summary": "Read MCP endpoint and local setup information",
@@ -2632,6 +2858,79 @@
       }
     },
     "schemas": {
+      "Report": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SPAM",
+              "ABUSE",
+              "PHISHING"
+            ]
+          }
+        },
+        "required": [
+          "handle",
+          "reason"
+        ]
+      },
+      "ReportPage": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "handle": {
+              "type": "string"
+            },
+            "reasons": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "id",
+            "handle",
+            "reasons",
+            "status",
+            "revision"
+          ]
+        }
+      },
+      "ReviewDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "confirmed",
+          "revision"
+        ]
+      },
       "McpSetup": {
         "type": "object",
         "additionalProperties": false,

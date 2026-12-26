@@ -11,11 +11,12 @@ import { Component, inject, signal } from '@angular/core'; // Local reactive vie
 import { ActivatedRoute } from '@angular/router'; // Read the screen from the account URL.
 import { AccountApi } from './account-api'; // The shared request and CSRF policy.
 
+import { Safety } from './safety'; // Guest reports and the private review queue share one layout.
 import { Settings } from './settings'; // Private settings share the same local approval screen.
 
 @Component({
   selector: 'app-account',
-  imports: [Settings],
+  imports: [Settings, Safety],
   templateUrl: './account.html',
   styleUrl: './account.scss',
 })

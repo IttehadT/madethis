@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 7 complete locally.** Pause for owner review before Phase 8.1. See the [MCP lessons](MCP.md) and [commands](BUILD.md#13-phase-7-mcp-lab). No external client has been connected.
+**Phase 8 operational preparation.** Next is 8.2. See the [lessons](OPERATIONS-LAB.md) and [commands](BUILD.md#14-operations-lab). No production deployment.
 
 ## Where to look
 
@@ -90,6 +90,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 7.4 | [Reserve a name](MCP.md#74-reserve-a-name). 22 backend checks passed, including competing clients, malformed values and owner isolation. Angular lint and build passed. | Next is 7.5. |
 | 2026-12-26 | 7.5 | [Review a DNS proposal](MCP.md#75-review-a-dns-proposal). 31 backend checks passed, including replay, consent loss, expiry, cancellation, stale claims and CSRF. Angular lint and build passed. | Next is 7.6. |
 | 2026-12-26 | 7.6 | [Verify and disconnect](MCP.md#76-verify-and-disconnect). 122 backend, 7 Node and 3 Angular tests passed. Format, lint, production build, 6 native Edge tests, 1 Inspector lab and 3 gateway checks passed. The gateway skipped 3 native-only cases. | Owner review. |
+| 2026-12-26 | 8.1 | [Review reported handles](OPERATIONS-LAB.md#81-review-reported-handles). 21 backend checks passed, including real operator SQL, revocation, admin privacy, DNS withdrawal, blocked restoration and replay. Angular lint and build passed. | Next is 8.2. |
 
 ## Open issues and decisions
 

@@ -27,6 +27,7 @@ import org.springframework.web.filter.OncePerRequestFilter; // Spring avoids rep
 // final prevents another subclass. extends inherits Spring’s dispatch behavior.
 final class BrowserSessionFilter extends OncePerRequestFilter {
     private static final long MAX_AGE = Duration.ofDays(7).toMillis(); // Session creation time uses milliseconds.
+    private final java.util.Map<String,Integer> reports = new java.util.HashMap<>(); // Bounded like session peers.
     private static final int PER_MINUTE = 60; // Applies to session requests and writes, including failed attempts.
     private static final int MAX_PEERS = 2048; // Bound memory even when many different addresses make requests.
 
@@ -94,7 +95,7 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
         // The parentheses keep both public routes subject to the same read-only test.
         boolean publicRead = search || read && (path.equals("/api/v1/config") || path.equals(Installation.LOGO_PATH)
                 || path.equals("/api/v1/auth/providers")); // Static installation choices also read no user data.
-        if ((search || !publicRead) && !admit(request.getRemoteAddr(), response, search)) { // !admit means this peer has no remaining budget.
+        if ((search || !publicRead) && !admit(request.getRemoteAddr(), response, search, path.equals("/api/v1/public/reports"))) { // !admit means this peer has no remaining budget.
             response.setStatus(429); // Too Many Requests, with a Retry-After header from admit().
             return; // End processing immediately so the rejected attempt cannot allocate a session.
         }
@@ -129,7 +130,7 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
         // update: A 64 KiB text body may expand to six JSON characters per byte when escaped.
         int limit=path.equals("/api/v1/me/mail/preview") || path.equals("/api/v1/me/mail/send") ? 409600 : 4096;
         if (!read && (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/handles")
-                || path.startsWith("/api/v1/me/") || path.startsWith("/api/v1/admin/")) && !path.equals(BrowserSessionController.LOGOUT)
+                || path.startsWith("/api/v1/me/") || path.equals("/api/v1/public/reports") || path.startsWith("/api/v1/admin/")) && !path.equals(BrowserSessionController.LOGOUT)
                 && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > limit)) {
             response.setStatus(413); // Bound JSON before parsing, including unbounded chunked bodies.
             return;
@@ -159,12 +160,13 @@ final class BrowserSessionFilter extends OncePerRequestFilter {
 
     /** synchronized protects the check and increment across Tomcat worker threads in this one JVM. */
     // A boolean result tells the caller whether it may proceed.
-    private synchronized boolean admit(String peer, HttpServletResponse response, boolean search) {
-        var counts = search ? searches : sessions; // Pick one counter without charging the other.
-        int limit = search ? 20 : PER_MINUTE; // Smaller allowance for public enumeration.
+    private synchronized boolean admit(String peer, HttpServletResponse response, boolean search, boolean report) {
+        var counts = report ? reports : search ? searches : sessions; // Pick one counter without charging the other.
+        int limit = report ? 5 : search ? 20 : PER_MINUTE; // Smaller allowance for public enumeration.
         long seconds = clock.instant().getEpochSecond(); // Seconds since the Unix epoch.
         long minute = seconds / 60; // Integer division groups requests into fixed minute windows.
         if (minute != window) { // != starts a new window on the first request in a different minute.
+            reports.clear(); // Guest reports have their own five-attempt budget.
             searches.clear(); // Both maps use the same clock.
             sessions.clear(); // Previous counters expire together. The map stays bounded.
             window = minute; // Start counting in the new minute.

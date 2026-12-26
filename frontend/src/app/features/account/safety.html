@@ -1,0 +1,87 @@
+<!--
+  Two routes use this view. Guests only need the short reporting form.
+  Avoid asking for personal details or copies of private mail.
+  Admins see only the handle, status and category for each case.
+  Each decision requires a second, explicit confirmation.
+  Restore never reactivates an old external destination.
+  A new page replaces the previous one to keep the list bounded.
+-->
+@if (!admin) {
+  <h1 id="account-title">Report abuse</h1>
+  <p>
+    Report a website name used for impersonation, phishing, spam or harassment. Send only the name
+    before the first dot.
+  </p>
+  <form #form (submit)="report($event, form)" method="post">
+    <label
+      >Website name<input
+        type="text"
+        name="handle"
+        required
+        maxlength="32"
+        minlength="3"
+        autocomplete="off"
+    /></label>
+    <label
+      >Reason<select name="reason" required>
+        <option value="">Choose a reason</option>
+        <option value="PHISHING">Phishing</option>
+        <option value="SPAM">Spam</option>
+        <option value="ABUSE">Impersonation, harassment or other abuse</option>
+      </select></label
+    >
+    <button type="submit" [disabled]="busy()">Submit report</button>
+  </form>
+} @else {
+  <h1 id="account-title">Review reports</h1>
+  <a href="/account/settings">Check your identity in Settings</a>
+  <button type="button" [disabled]="busy()" (click)="load()">Refresh queue</button>
+  @for (item of items(); track item.id) {
+    <section>
+      <h2>{{ item.handle }}</h2>
+      <p>{{ item.status }} · {{ item.reasons || 'Suspension under review' }}</p>
+      @if (pending(); as review) {
+        @if (review.item.id === item.id) {
+          <p>
+            Confirm {{ review.action }} for {{ item.handle }}? Restoration leaves DNS and forwarding
+            disconnected.
+          </p>
+          <button type="button" (click)="decide()">Confirm {{ review.action }}</button>
+          <button type="button" (click)="pending.set(null)">Cancel</button>
+        }
+      } @else {
+        <label
+          >Suspension reason<select #reason>
+            <option>ABUSE</option>
+            <option>PHISHING</option>
+            <option>SPAM</option>
+          </select></label
+        >
+        <button
+          type="button"
+          [disabled]="busy()"
+          (click)="pending.set({ item, action: 'suspend', reason: reason.value })"
+        >
+          {{ item.status === 'ACTIVE' ? 'Suspend' : 'Retry failed cleanup' }}
+        </button>
+        @let action = item.status === 'ACTIVE' ? 'dismiss' : 'restore';
+        <button
+          type="button"
+          [disabled]="busy()"
+          (click)="pending.set({ item, action, reason: '' })"
+        >
+          {{ action === 'restore' ? 'Restore hosted name' : 'Dismiss reports' }}
+        </button>
+      }
+    </section>
+  }
+  @if (items().length === 20) {
+    <button type="button" (click)="load(items()[19].id)">Next page</button>
+  }
+}
+@if (note()) {
+  <p role="status">{{ note() }}</p>
+}
+@if (error()) {
+  <p role="alert">{{ error() }}</p>
+}

@@ -100,7 +100,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                                 BrowserSessionController.CSRF).permitAll() // Anonymous reads still pass the guard.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/resend",
                                 "/api/v1/auth/confirm", "/api/v1/auth/login", "/api/v1/auth/forgot",
-                                "/api/v1/auth/reset").permitAll() // Guest writes require origin and CSRF proof.
+                                "/api/v1/auth/reset", "/api/v1/public/reports").permitAll() // Guest writes require origin and CSRF proof.
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers", "/api/v1/handles/availability")
                         .permitAll() // update: Anonymous users can check one name without signing in.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/provider/start", "/api/v1/auth/provider/finish")
@@ -110,7 +110,8 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                                 "/api/v1/handles", "/api/v1/me/handle/release", "/api/v1/me/domain/preview",
                                 "/api/v1/me/connections/actions/*", // Cookie, origin and CSRF checks apply here.
                                 "/api/v1/me/email/destination", "/api/v1/me/email/simulate", "/api/v1/me/email/sample",
-                                "/api/v1/me/mail/preview", "/api/v1/me/mail/send", "/api/v1/admin/handles/*/suspend") // update: The service also enforces ADMIN.
+                                "/api/v1/me/mail/preview", "/api/v1/me/mail/send", "/api/v1/admin/handles/*/suspend",
+                                "/api/v1/admin/handles/*/restore", "/api/v1/admin/handles/*/dismiss") // update: The service also enforces ADMIN.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         // update: Confirm an exact session preview only with a still-active account.
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/me/mail/*")
@@ -121,7 +122,7 @@ class HttpSecurityConfiguration { // No public modifier means only this package 
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/me", "/api/v1/me/domain", "/api/v1/me/email",
                                 "/api/v1/me/mail", "/api/v1/me/mail/*", "/api/v1/me/connections/approval",
-                                "/api/v1/me/connections", "/api/v1/me/connections/actions") // update: Private account views.
+                                "/api/v1/me/connections", "/api/v1/me/connections/actions", "/api/v1/admin/reports") // update: Private account views.
                         .access((auth, context) -> new AuthorizationDecision(accounts.live(auth.get())))
                         .anyRequest().denyAll()) // Adding a controller alone never exposes it publicly.
                 .build(); // Return the finished chain. The semicolon ends this multi-line statement.

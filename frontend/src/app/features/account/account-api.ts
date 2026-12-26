@@ -40,6 +40,7 @@ export class AccountApi {
   /** Resolve fixed feature paths before sending a session proof to this installation. */
   private endpoint(action: string): string {
     // update: Keep account email changes under auth. Only explicit mailbox actions use me.
+    if (action === 'public/reports' || action.startsWith('admin/')) return '/api/v1/' + action;
     if (action.startsWith('webmail/')) return '/api/v1/me/' + action.slice(8);
     if (action.startsWith('connections')) return '/api/v1/me/' + action; // update: Session-only MCP controls.
     if (action === 'domain') return '/api/v1/me/domain'; // update: Read or confirm one reviewed change.

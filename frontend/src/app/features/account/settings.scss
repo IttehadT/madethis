@@ -67,12 +67,15 @@ form label {
   flex: 1 1 14rem;
 }
 input:not([type='checkbox']),
+select,
 button {
   padding: var(--md) var(--lg);
   border-radius: var(--radius);
   min-height: 44px;
 }
+select,
 input:not([type='checkbox']) {
+  color: var(--ink);
   width: 100%;
   min-width: 0;
   background: var(--canvas);
