@@ -20,7 +20,7 @@
         (click)="save()"
         [disabled]="busy() || !dirty() || personal.invalid || entries.form.invalid"
       >
-        Save draft
+        {{ error() ? 'Retry save' : 'Save draft' }}
       </button>
     </div>
   </div>

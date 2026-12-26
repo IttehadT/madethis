@@ -7,7 +7,7 @@
  * The mobile layout switches panels without discarding any control or text.
  * No CV content goes into the URL, browser storage or application logs.
  */
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, HostListener, DestroyRef } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -37,6 +37,10 @@ export class Editor {
   readonly busy = signal(false);
   readonly dirty = signal(false);
   private revision = 0;
+  private timer?: ReturnType<typeof setTimeout>; // Only the most recent edit has a pending timer.
+  private nextWrite = 0;
+  private retries = 0;
+  private readonly destroy = inject(DestroyRef);
 
   // Full name is needed for publication. A private draft can begin with any field.
   readonly personal = this.fb.group({
@@ -65,6 +69,7 @@ export class Editor {
             personal: { ...current.personal, ...this.personal.getRawValue(), links },
           });
       });
+    this.destroy.onDestroy(() => clearTimeout(this.timer)); // Never submit after leaving the route.
     void this.load();
   }
 
@@ -88,6 +93,24 @@ export class Editor {
     this.document.set(next);
     this.dirty.set(true);
     this.error.set('');
+    this.retries = 0;
+    this.schedule(800);
+  }
+
+  /** Delay bursts of typing. Space repeated automatic writes to stay inside the rolling budget. */
+  private schedule(delay: number): void {
+    clearTimeout(this.timer);
+    if (this.destroy.destroyed || this.personal.invalid || this.entries.form.invalid) return;
+    this.timer = setTimeout(() => void this.save(), Math.max(delay, this.nextWrite - Date.now()));
+  }
+
+  /** Browser navigation would discard local changes. The browser chooses its warning text. */
+  @HostListener('window:beforeunload', ['$event'])
+  warn(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
   }
 
   /** Swap two neighboring sections. Keep the saved array immutable until the write succeeds. */
@@ -112,6 +135,8 @@ export class Editor {
       this.entries.form.invalid
     )
       return;
+    clearTimeout(this.timer);
+    this.nextWrite = Date.now() + 2050;
     this.busy.set(true);
     this.error.set('');
     try {
@@ -120,13 +145,30 @@ export class Editor {
         document,
       });
       this.revision = saved.revision;
+      this.retries = 0;
       if (document === this.document()) this.dirty.set(false);
+      else this.schedule(800); // A newer edit arrived during the request. Use the newly confirmed revision.
     } catch (failure) {
-      this.error.set(
-        failure instanceof HttpErrorResponse && failure.status === 409
-          ? 'A newer draft exists. Your edits remain in this tab.'
-          : 'Save failed. Check the fields and your connection, then retry.',
-      );
+      const status = failure instanceof HttpErrorResponse ? failure.status : 0;
+      if (status === 409) {
+        clearTimeout(this.timer);
+        this.error.set('A newer draft exists. Your edits remain in this tab.');
+      } else if (status === 429) {
+        this.error.set('Save limit reached. Retrying in one minute.');
+        this.nextWrite = Date.now() + 60000;
+        this.schedule(60000);
+      } else if ((!status || status >= 500) && this.retries < 2) {
+        this.error.set('Connection interrupted. Retrying your save…');
+        this.schedule(2000 * ++this.retries);
+      } else {
+        this.error.set(
+          status === 413
+            ? 'The CV is too large. Shorten it before saving again.'
+            : status === 403
+              ? 'Your session ended. Sign in again in another tab, then retry.'
+              : 'Save failed. Check the fields and your connection, then retry.',
+        );
+      }
     } finally {
       this.busy.set(false);
     }

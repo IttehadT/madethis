@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 3 private CV editor.** Next is 3.5. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
+**Phase 3 private CV editor.** Next is 3.6. See [lessons](CV.md) and [commands](BUILD.md#15-cv-editor). Production remains disabled.
 
 ## Where to look
 
@@ -99,6 +99,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 3.2 | [Protect saves across clients](CV.md#32-protect-saves-across-clients). Four browser API tests passed first. Then 23 backend tests including MCP consent, revisions and database limits passed. Angular lint and production build passed. GitHub's earlier main run 51912519762 succeeded. | Next is 3.3. |
 | 2026-12-26 | 3.3 | [Edit and preview](CV.md#33-edit-and-preview). Angular lint, production build and Edge passed. The browser verified private saving, reload, inline validation, offline preview and a 390 px mobile view. | Next is 3.4. |
 | 2026-12-26 | 3.4 | [Organize repeated sections](CV.md#34-organize-repeated-sections). Angular lint and build passed. Edge checked reversed dates, rejected links, keyboard moves of bullets, entries and sections, deletion and persistence. | Next is 3.5. |
+| 2026-12-26 | 3.5 | [Save without losing edits](CV.md#35-save-without-losing-edits). Lint, build and Edge passed. A delayed response left a second edit intact. The next save used revision +1. Offline editing, a close warning and recovery by retry passed. | Next is 3.6. |
 
 ## Open issues and decisions
 

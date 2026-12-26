@@ -87,10 +87,41 @@ test('edit, preview and recover a private CV', async ({ page, request, baseURL, 
   await expect(page.getByLabel('Full name')).toHaveValue('Samira Khan');
   await expect(sheet).toContainText('Course planner');
   await expect(sheet).toContainText('Led user research.');
+  // Hold the first response until a second edit exists. The second request must wait for the first revision.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const writes: number[] = [];
+  await page.route('**/api/v1/me/cv', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    writes.push(route.request().postDataJSON().expectedRevision);
+    const response = await route.fetch();
+    if (writes.length === 1) await gate;
+    await route.fulfill({ response });
+  });
+  await page.getByLabel('Headline').fill('First edit');
+  await expect.poll(() => writes.length).toBe(1);
+  await page.getByLabel('Headline').fill('Latest edit');
+  expect(
+    await page.evaluate(
+      () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    ),
+  ).toBe(true);
+  release();
+  await expect.poll(() => writes.length).toBe(2);
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  expect(writes[1]).toBe(writes[0] + 1);
+  await page.unroute('**/api/v1/me/cv');
+  await page.reload();
+  await expect(page.getByLabel('Headline')).toHaveValue('Latest edit');
   await context.setOffline(true);
   await page.getByLabel('Headline').fill('Interaction designer');
   await expect(sheet).toContainText('Interaction designer');
+  await expect(page.getByRole('alert')).toContainText('Connection interrupted');
   await context.setOffline(false);
+  await button('Retry save').click();
+  await expect(page.getByRole('status')).toHaveText('Saved');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(sheet).toBeHidden();
   await button('Preview').click();

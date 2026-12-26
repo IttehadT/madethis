@@ -37,3 +37,13 @@ Open [the editor](http://127.0.0.1:4200/account/cv) after signing in. In [Editor
 **Review.** What follows an entry when moved? Its controls and values. Why hide an invalid link? The preview works before server validation. How many entries fit in one major section? Twenty-five.
 
 **Evidence** — Angular lint and build passed. Edge checked reversed dates, rejected links, keyboard moves of bullets, entries and sections, deletion and persistence.
+
+## 3.5 Save without losing edits
+
+In [Editor](../frontend/src/app/features/cv/editor.ts), a new edit replaces the previous 800 ms timer. One in-flight request owns an immutable document. When its reply arrives, only that exact object can clear the unsaved flag. A newer object uses the newly returned revision for the next write. Repeated automatic saves are spaced by at least 2.05 seconds. PostgreSQL enforces the shared limit across clients.
+
+A network failure leaves the text on screen. Two bounded retries and a manual retry use the normal revision check. The browser warns before leaving with unsaved changes. No private draft goes into local storage.
+
+**Review.** Why cancel the previous timer? To combine keystrokes. What if a response is lost after commit? Recheck the revision. Why warn before closing? The latest changes may still be in memory.
+
+**Evidence** — Lint, build and Edge passed. A delayed response left a second edit intact. The next save used revision +1. Offline editing, a close warning and recovery by retry passed.
