@@ -64,6 +64,41 @@ jobs: # Group work into jobs.
           # Private health must stay hidden.
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/actuator/health)" = 404
 
+      - name: Check private readiness and durable PostgreSQL storage
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Select only this temporary runner's Compose services. No ports are exposed.
+          local_service() {
+            docker ps -q --filter label=com.docker.compose.project=madethis-local \
+              --filter "label=com.docker.compose.service=$1"
+          }
+          database=$(local_service postgres)
+          backend=$(local_service backend)
+          [[ $database =~ ^[0-9a-f]+$ && $backend =~ ^[0-9a-f]+$ ]]
+
+          # Compare the original database ID and the actual Flyway rows across the restart.
+          history() {
+            docker exec "$database" sh -ec 'exec psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' \
+              sh "SELECT system_identifier FROM pg_control_system();
+                  SELECT version,installed_on FROM flyway_schema_history WHERE success ORDER BY installed_rank"
+          }
+          readiness() {
+            docker exec "$backend" curl -sS --max-time 12 -o /dev/null -w '%{http_code}' \
+              http://127.0.0.1:8081/actuator/health/readiness
+          }
+          before=$(history)
+          [[ -n $before && $(readiness) == 200 ]]
+          docker stop --time 20 "$database"
+          [[ $(readiness) == 503 ]]
+          docker start "$database"
+          for attempt in {1..20}; do
+            if [[ $(readiness) == 200 ]]; then break; fi
+            sleep 2
+          done
+          [[ $(readiness) == 200 && $(history) == "$before" ]]
+          echo 'Readiness recovered from 503 and the migration rows survived.'
+
       - name: Stop local services # Release test containers even after failures.
         if: always() && hashFiles('.env.local') != '' # Attempt cleanup only if the environment file exists.
         run: node infra/scripts/local.mjs down # Stop the local Compose project.
