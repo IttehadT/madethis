@@ -93,7 +93,11 @@ if (import.meta.main) { // Run commands only when Node starts this file directly
   const env = { ...process.env, ...settings, DB_NAME: settings.DB_URL.split('/').at(-1) };
   let command = 'docker'; // Compose is the default driver.
   let args; // Arguments depend on the selected operation.
-  if (action === 'backend') { // Use a native JVM for the prepared Windows setup.
+  if (action === 'renderer') {
+    // The renderer uses only the public domain, never a database connection or dashboard session.
+    command = process.execPath;
+    args = ['--max-old-space-size=128',resolve(root,'frontend/dist/renderer/server.mjs')];
+  } else if (action === 'backend') { // Use a native JVM for the prepared Windows setup.
     // A native development database is dedicated to this project and listens on loopback.
     // Swap just the internal address for the dedicated local server.
     env.DB_URL = settings.DB_URL.replace('//postgres:5432/', '//127.0.0.1:55438/');
@@ -114,12 +118,13 @@ if (import.meta.main) { // Run commands only when Node starts this file directly
       ['down', ['down']], // Stop the stack while leaving the database volume intact.
     ]);
     // Reject an unknown command before starting a process.
-    if (!actions.has(action)) throw new Error('Use up, check, ps, down or backend');
+    if (!actions.has(action)) throw new Error('Use up, check, ps, down, backend or renderer');
     // Use the project Compose file and add the selected arguments.
     args = ['compose', '-f', 'infra/compose.yml', ...actions.get(action)];
   }
   // Start from the repository root with the validated environment.
-  const result = spawnSync(command, args, { cwd: root, env, stdio: 'inherit' });
+  const childSettings = action === 'renderer' ? {BASE_DOMAIN: settings.BASE_DOMAIN, APP_ENV:'local'} : env;
+  const result = spawnSync(command, args, { cwd: root, env: childSettings, stdio: 'inherit' });
   if (result.error) throw result.error; // Report a failure to launch the executable.
   process.exitCode = result.status ?? 1; // Forward the child exit status and treat absence as a failure.
 }

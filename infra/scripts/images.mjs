@@ -20,6 +20,7 @@ const run = (...args) => execFileSync('regctl', ['image', ...args], {
 // These are the individual ARM64 manifests inside the reviewed multi-platform indexes.
 const images = {
   backend: 'eclipse-temurin@sha256:a86e0b69cacbc82fd737eb6d0a944baba64971f242335c3485133109a42c397c',
+  renderer: 'node@sha256:d7c0d0e26a08caae4633b9be54935402065f0fa12746fbeabc4ce59a2e19c365',
   gateway: 'nginx@sha256:cb13fe7d2a995e6bce2c3182a6a0b95fa0622534417d5b92c7c883e28cab48f0',
   db: 'postgres@sha256:cbf115aa75eb3255271dab09143a60428d152d27c182fff6c299c0425dbae7ec',
 };
@@ -30,6 +31,7 @@ using scratch = mkdtempDisposableSync(dir + '/layer-');
 const work = scratch.path; // A previous build must never contribute stale browser files.
 const copy = (source, target) => cpSync(source, work + '/' + target, { recursive: true });
 copy('backend/target/' + jars[0], 'backend/app/platform.jar');
+copy('frontend/dist/renderer', 'renderer/app'); // Only the server bundle, template and handler.
 copy('frontend/dist/madethis/browser', 'gateway/usr/share/nginx/html');
 copy('infra/nginx.conf.template', 'gateway/etc/nginx/templates/default.conf.template');
 assert.ok(readFileSync(work + '/gateway/usr/share/nginx/html/index.html').length);
@@ -48,6 +50,9 @@ for (const [service, ref] of Object.entries(images)) {
     const options = service === 'backend' ? [
       '--workdir', '/app', '--user', '10001:10001', '--config-cmd=',
       '--config-entrypoint', JSON.stringify(['java', '-Xmx384m', '-jar', '/app/platform.jar']),
+    ] : service === 'renderer' ? [
+      '--workdir', '/app', '--user', '10001:10001', '--config-cmd=',
+      '--config-entrypoint', JSON.stringify(['node','--max-old-space-size=128','/app/server.mjs','--container']),
     ] : [];
     // Windows reports broad default permissions. GNU tar normalizes those on every parent folder too.
     const layer = work + '/' + service + '.tar';
@@ -57,6 +62,10 @@ for (const [service, ref] of Object.entries(images)) {
   }
   const info = JSON.parse(run('inspect', image)); // Verify the actual result, including inherited defaults.
   assert.equal(info.os + '/' + info.architecture, 'linux/arm64');
+  if (service === 'renderer') {
+    assert.equal(info.config.User, '10001:10001');
+    assert.ok(info.config.Entrypoint.includes('/app/server.mjs'));
+  }
   if (service === 'backend') {
     assert.equal(info.config.User, '10001:10001');
     assert.equal(info.config.Entrypoint.at(-1), '/app/platform.jar');

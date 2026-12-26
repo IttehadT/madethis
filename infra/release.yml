@@ -72,6 +72,25 @@ services:
       timeout: 5s
       retries: 15
 
+  # One small internal Angular render process, with no DB connection or secrets.
+  renderer:
+    image: madethis-renderer:${RELEASE_ID:?}
+    platform: linux/arm64
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+      target: renderer
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+      APP_ENV: production
+    networks: [web]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:http').get('http://127.0.0.1:4000/ready',r=>process.exit(r.statusCode===404?0:1)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   gateway:
     image: madethis-gateway:${RELEASE_ID:?}
     platform: linux/arm64

@@ -1,0 +1,47 @@
+/*
+ * Use the account preview's global tokens without loading the account shell.
+ * The paper component scales its type to this bounded column.
+ * Give visitors a visible report link and a keyboard focus outline.
+ * The page is readable at phone widths with or without a photograph.
+ * Print the approved document alone with a physical margin.
+ */
+@use '../src/styles';
+body {
+  background: var(--hint);
+}
+app-hosted {
+  display: block;
+  max-width: 50rem;
+  margin: var(--xl) auto;
+  container-type: inline-size;
+}
+footer {
+  text-align: center;
+  margin: var(--xl);
+  color: var(--muted);
+}
+h1 {
+  margin: var(--xl);
+  font-size: 1.4rem;
+}
+@media (max-width: 50rem) {
+  app-hosted {
+    margin: 0;
+  }
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body {
+    background: var(--white);
+  }
+  footer {
+    display: none;
+  }
+  app-hosted {
+    margin: 0;
+    max-width: none;
+    container-type: normal;
+  }
+}

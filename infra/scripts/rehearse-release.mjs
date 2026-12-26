@@ -89,6 +89,12 @@ async function serve(config, offset, verify) {
   const file = resolve(cwd, 'nginx.conf');
   const nginx = process.env.NGINX_BIN ?? 'nginx';
   const args = ['-p', cwd.replaceAll('\\', '/') + '/', '-c', 'nginx.conf'];
+  // Use a separate renderer per release, including a rebrand or rollback.
+  const renderPort=18301+offset;
+  const renderer=spawn(process.execPath,['frontend/dist/renderer/server.mjs'],{
+    env:{BASE_DOMAIN:config.BASE_DOMAIN,APP_ENV:'production',LOCAL_SPRING_PORT:String(backendPort),RENDER_PORT:String(renderPort)},
+    windowsHide:true,stdio:'ignore',
+  });
   let gateway;
   try {
     for (let remaining = 120; remaining > 0; remaining--) {
@@ -102,6 +108,7 @@ async function serve(config, offset, verify) {
       await sleep(500);
     }
     const routes = render(config.BASE_DOMAIN).replaceAll('listen 8080', 'listen 127.0.0.1:' + gatewayPort)
+      .replaceAll('http://renderer:4000','http://127.0.0.1:'+renderPort)
       .replaceAll('http://backend:8081', 'http://127.0.0.1:' + backendPort)
       .replaceAll('/usr/share/nginx/html', '"' + resolve('frontend/dist/madethis/browser').replaceAll('\\', '/') + '"');
     writeFileSync(file, 'daemon off; events {} http {\n' + routes + '\n}');
@@ -112,6 +119,7 @@ async function serve(config, offset, verify) {
     await smoke(gatewayPort, config);
     await verify(gatewayPort);
   } finally {
+    if(renderer.exitCode===null) renderer.kill();
     backend.kill(); // Only this test's child, never the running developer preview.
     if (gateway && gateway.exitCode === null) run(nginx, [...args, '-s', 'quit'], { cwd });
   }

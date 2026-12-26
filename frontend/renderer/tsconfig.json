@@ -1,0 +1,16 @@
+/*
+ * Compile one read-only server entry with Angular's template compiler.
+ * Import the existing CV component from the same application.
+ * Preserve strict typing and emit only under the ignored build directory.
+ * Keep browser types here. The HTTP entry uses native Node JavaScript.
+ * A separate entry avoids loading dashboard routes or browser-only state.
+ */
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../dist/render-compiled",
+    "rootDir": "..",
+    "types": []
+  },
+  "files": ["render.ts"]
+}

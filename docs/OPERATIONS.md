@@ -354,6 +354,12 @@ Use these acceptance criteria for the final deployment path.
 3. **Apply and verify.** Start dependencies and run Flyway once with a controlled migration role. The application runtime role needs only the permissions used in normal operation. Prefer backward-compatible migrations. Require readiness before switching traffic and reloading Nginx. Verify the effective domain and brand, apex, wildcard, private API, OAuth, mail and MCP feature status. Do live provider checks only with authorized test accounts.
 4. **Record the result.** Record release and schema versions, previous revision, backup reference, smoke test results and rollback procedure. Exclude credentials, message content and private CVs.
 
+### Public rendering
+
+The browser build also creates a Node bundle under `frontend/dist/renderer`. The renderer has no public port, user session or database credentials. Its only upstream request is a bounded read of Spring's `/internal/public-cv` with the installation's validated host. Nginx forwards the wildcard root to this process and serves approved image requests through Spring. Keep both routes out of intermediary caches. Block direct public access to Spring, the renderer and the database. A renderer failure must show an unavailable site. Never fall back to a draft or an older page.
+
+Build all four ARM64 images together. Check renderer health before gateway startup, and verify an anonymous wildcard page through the gateway after each change. A listener check alone cannot prove the private Spring route or template is healthy. Reset all upstream routes when rolling back. Rehearse deletion and recovery against the same release format before rollout.
+
 ### 4.3 Rollback
 
 If an upgrade failed before promotion and the schema still matches `current.json`, keep maintenance active. Use the **previous** clean checkout, its recorded settings and unchanged images. Set both revision confirmations to that previous commit and keep the verified upgrade backup available. Run `./infra/scripts/deploy.sh --rollback` in upgrade mode. It checks the stored metadata fingerprint, schema, mount and image IDs, skips build and migration, starts the previous services and repeats smoke checks. This path only recovers a failed candidate. A promoted revision or changed schema needs a separately reviewed recovery. A stale backup, missing image or inconclusive smoke check means ingress must stay closed.

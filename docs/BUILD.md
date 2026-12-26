@@ -561,6 +561,8 @@ git status --short --branch
 
 ### Native wildcard check
 
+From Phase 4 onward run `npm.cmd --prefix frontend run build` first. In a separate root terminal with section 2 tools start `node infra/scripts/local.mjs renderer` on loopback port 4000. Stop with Ctrl+C when finished. See [publishing](#16-publishing).
+
 On this prepared Windows checkout, start section 2 from the repository root. Run the section 3 backend and section 4 Angular preview and production build first. Use a free port 8080. This renders the tracked template into the ignored native Nginx folder, changes only the listening address, upstream and compiled asset path for this machine, validates the result and starts a hidden loopback gateway. No external DNS changes are involved.
 
 ```powershell
@@ -569,7 +571,7 @@ $domain = (Invoke-RestMethod 'http://127.0.0.1:4200/api/v1/config').baseDomain
 if ($domain -notmatch '^[a-z0-9.-]+\.test$') { throw 'Expected the local test domain' }
 $browser = (Resolve-Path 'frontend/dist/madethis/browser').Path.Replace('\','/')
 $template = [IO.File]::ReadAllText("$root/infra/nginx.conf.template")
-$conf = $template.Replace('${BASE_DOMAIN}',$domain).Replace('listen 8080','listen 127.0.0.1:8080').Replace('backend:8081','127.0.0.1:8081').Replace('/usr/share/nginx/html',('"' + $browser + '"'))
+$conf = $template.Replace('${BASE_DOMAIN}',$domain).Replace('listen 8080','listen 127.0.0.1:8080').Replace('backend:8081','127.0.0.1:8081').Replace('renderer:4000','127.0.0.1:4000').Replace('/usr/share/nginx/html',('"' + $browser + '"'))
 $wrapper = "pid logs/handles.pid; events {} http { include mime.types;`n$conf`n}"
 [IO.File]::WriteAllText("$gateway/conf/handles.conf",$wrapper,[Text.UTF8Encoding]::new($false))
 Push-Location $gateway
@@ -1418,7 +1420,7 @@ node infra/scripts/images.mjs
 if ($LASTEXITCODE) {throw 'ARM64 archive build failed'}
 # Verify every image descriptor and layer digest, then check architecture and application permissions.
 Get-ChildItem .local/images/*.tar | Select-Object Name,Length
-foreach ($service in 'backend','gateway','db') {
+foreach ($service in 'backend','renderer','gateway','db') {
   $prefix=".local/images/$service/blobs/sha256"
   $index=Get-Content ".local/images/$service/index.json" -Raw | ConvertFrom-Json
   $tag = if ($service -eq 'db') {'base'} else {'release'}
@@ -1761,6 +1763,7 @@ const root=process.cwd().replaceAll('\\','/');
 const server=readFileSync('infra/nginx.conf.template','utf8')
   .replaceAll('${BASE_DOMAIN}',localSettings().BASE_DOMAIN)
   .replaceAll('listen 8080','listen 127.0.0.1:8080')
+  .replaceAll('http://renderer:4000','http://127.0.0.1:4000')
   .replaceAll('http://backend:8081','http://127.0.0.1:8081')
   .replaceAll('/usr/share/nginx/html',root+'/frontend/dist/madethis/browser');
 writeFileSync('.local/nginx-test/nginx-1.30.2/conf/webmail.conf','pid logs/webmail.pid; events {} http { include mime.types;\n'+server+'\n}');
@@ -1929,5 +1932,78 @@ git add -- docs backend/src infra/nginx.conf.template
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: bind anonymous content and portraits to the active website"
+git status --short --branch
+```
+
+### Checkpoint 4.4
+
+[Render the approved website](PUBLISHING.md#44-render-the-approved-website)
+
+```powershell
+Set-Location frontend
+npm.cmd install --save-exact --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=25000 @angular/platform-server@22.3.4
+if ($LASTEXITCODE) {exit $LASTEXITCODE}
+npm.cmd install --save-dev --save-exact --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=25000 esbuild@0.28.2 sass@1.108.2
+.\node_modules\.bin\prettier.cmd --write renderer src/app/features/cv e2e/share.lab.ts
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+# In a separate root terminal run the next command and leave it open.
+node infra/scripts/local.mjs renderer
+# Continue in the first root terminal with the preview already running.
+@'
+import {localSettings} from './infra/scripts/local.mjs';
+import {readFileSync,writeFileSync} from 'node:fs';
+const root=process.cwd().replaceAll('\\','/');
+const server=readFileSync('infra/nginx.conf.template','utf8')
+  .replaceAll('${BASE_DOMAIN}',localSettings().BASE_DOMAIN)
+  .replaceAll('listen 8080','listen 127.0.0.1:8080')
+  .replaceAll('http://renderer:4000','http://127.0.0.1:4000')
+  .replaceAll('http://backend:8081','http://127.0.0.1:8081')
+  .replaceAll('/usr/share/nginx/html',root+'/frontend/dist/madethis/browser');
+writeFileSync('.local/nginx-test/nginx-1.30.2/conf/webmail.conf','pid logs/webmail.pid; events {} http { include mime.types;\n'+server+'\n}');
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) {throw 'Nginx preparation failed'}
+$dir = "$root\.local\nginx-test\nginx-1.30.2"
+Set-Location $dir
+.\nginx.exe -t -c conf/webmail.conf
+if ($LASTEXITCODE -ne 0) { throw 'Nginx configuration failed' }
+if (((Test-Path logs/webmail.pid) -and (Get-Item logs/webmail.pid).Length -gt 0) -or (netstat -ano -p TCP | Select-String ':8080\s+\S+\s+LISTENING')) {throw 'Port or temporary gateway already in use'}
+$gateway = Start-Process -FilePath "$dir\nginx.exe" -ArgumentList '-c','conf/webmail.conf' -WorkingDirectory $dir -WindowStyle Hidden -PassThru
+try {
+  Start-Sleep -Milliseconds 850
+  if($gateway.HasExited) {throw "Temporary gateway did not start"}
+  curl.exe -sS -H 'Host: unknown.test' -o NUL -w 'host %{http_code}\n' http://127.0.0.1:8080/
+  curl.exe -sS -o NUL -w 'health %{http_code}\n' http://127.0.0.1:8080/actuator/health
+  curl.exe -sS -o NUL -w 'private actions %{http_code}\n' http://127.0.0.1:8080/api/v1/me/connections/actions
+  curl.exe -sS -o NUL -w 'non-issuer mcp %{http_code}\n' http://127.0.0.1:8080/mcp
+  $env:SHARE_LAB = 'true'
+  $env:TEST_HOSTED = 'true'
+  $env:EDGE_BROWSER = 'true'
+  Set-Location "$root\frontend"
+  npm.cmd run e2e
+  if ($LASTEXITCODE -ne 0) { throw 'Gateway browser tests failed' }
+} finally {
+  Remove-Item Env:SHARE_LAB, Env:TEST_HOSTED -ErrorAction SilentlyContinue
+  Set-Location $dir
+  if ((Test-Path logs/webmail.pid) -and ([int] (Get-Content logs/webmail.pid -First 1) -eq $gateway.Id)) {.\nginx.exe -c conf/webmail.conf -s quit}
+}
+Set-Location $root
+# Repeat the closed release rehearsal from 8.5 before image export.
+$env:REGCTL_CONFIG="$(Get-Location)\.local\regctl.json"
+$env:DOCKER_CONFIG="$(Get-Location)\.local\empty-docker"
+$env:PATH="$root\.local;C:\Program Files\Git\usr\bin;$env:PATH"
+.\.local\regctl.exe image digest --platform linux/arm64 docker.io/library/node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+.\.local\regctl.exe image copy --platform linux/arm64 docker.io/library/node@sha256:d7c0d0e26a08caae4633b9be54935402065f0fa12746fbeabc4ce59a2e19c365 ocidir://.local/images/renderer:base
+if ($LASTEXITCODE) {throw 'Missing renderer base'}
+node infra/scripts/images.mjs --offline
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs README.md frontend infra
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: render approved CVs with isolated Angular server rendering and wildcard routing"
 git status --short --branch
 ```

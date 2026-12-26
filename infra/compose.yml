@@ -1,5 +1,5 @@
 # Run Compose through the local Node launcher to validate each setting first.
-# This file describes three cooperating local containers.
+# This file describes four cooperating local containers.
 # PostgreSQL keeps data in a named volume across ordinary restarts.
 # Spring connects to PostgreSQL on a private network.
 # Nginx can contact Spring and serves the compiled Angular files.
@@ -61,13 +61,32 @@ services: # List the processes Compose manages.
     mem_limit: 768m # Budget heap plus native memory.
     networks: [data, web] # Join both networks to serve the gateway and access storage.
 
+  # One small internal Angular render process, with no DB connection or secrets.
+  renderer:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+      target: renderer
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+      APP_ENV: local
+    networks: [web]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:http').get('http://127.0.0.1:4000/ready',r=>process.exit(r.statusCode===404?0:1)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   frontend: # Serve the public browser bundle.
+    depends_on:
+      renderer:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
     build: # Build the two-stage web image.
       context: .. # Start at the repository root.
       dockerfile: infra/frontend.Dockerfile # Choose the Angular and Nginx recipe.
-    depends_on: # Wait before serving requests.
-      backend: # The API is the immediate dependency.
-        condition: service_healthy # Require backend readiness.
     environment: # Only the generated hostname is needed here.
       BASE_DOMAIN: ${BASE_DOMAIN:?} # Use the same resolved domain as Spring.
     ports: # Publish a single local endpoint.

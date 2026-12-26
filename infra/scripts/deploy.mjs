@@ -51,7 +51,7 @@ compose(['config', '--quiet']);
 // Validate in a temporary, disconnected container. The planned upstream alias needs no live backend.
 const nginx = readFileSync('infra/frontend.Dockerfile', 'utf8').match(/^FROM (nginx:\S+@sha256:[0-9a-f]{64})$/m);
 assert.ok(nginx, 'Missing gateway pin');
-docker(['run', '--rm', '-i', '--pull=never', '--network=none', '--add-host=backend:127.0.0.1',
+docker(['run', '--rm', '-i', '--pull=never', '--network=none', '--add-host=backend:127.0.0.1', '--add-host=renderer:127.0.0.1',
   '--platform=linux/arm64', '--entrypoint=sh', nginx[1], '-ec',
   'cat > /etc/nginx/conf.d/default.conf && nginx -t'], render(config.BASE_DOMAIN));
 
@@ -80,9 +80,9 @@ if (mode === '--apply' || rollback) {
   // Build before interrupting a healthy service. The Dockerfiles use digest-pinned ARM64-compatible bases.
   // A configuration-only switch reuses the reviewed images, preserving rollback even at the same revision.
   const reuseImages = previous?.revision === RELEASE_ID;
-  if (!reuseImages) compose(['build', '--quiet', 'backend', 'gateway'], '', 1800000);
+  if (!reuseImages) compose(['build', '--quiet', 'backend', 'renderer', 'gateway'], '', 1800000);
   const images = {};
-  for (const service of ['backend', 'gateway']) {
+  for (const service of ['backend', 'renderer', 'gateway']) {
     const image = 'madethis-' + service + ':' + RELEASE_ID;
     const result = docker(['image', 'inspect', '--format', '{{.Os}}/{{.Architecture}} {{.Id}}', image]);
     assert.match(result, /^linux\/arm64 sha256:[0-9a-f]{64}$/);
@@ -100,7 +100,7 @@ if (mode === '--apply' || rollback) {
     sql(bootstrap(config, 'platform', 'platform_owner', 'platform_app'), 'postgres');
   } else {
     // Never recreate the storage service during an application update.
-    compose(['stop', 'gateway', 'backend']);
+    compose(['stop', 'gateway', 'renderer', 'backend']);
   }
   const entry = { revision: RELEASE_ID, previous: previous?.revision ?? null, domain: config.BASE_DOMAIN,
     backup: BACKUP_SHA256 ?? null, images, branding, rollback: 'docs/OPERATIONS.md#43-rollback' };
@@ -114,6 +114,7 @@ if (mode === '--apply' || rollback) {
     entry.schema = version();
     assert.match(entry.schema, /^\d+$/);
     start('backend'); // Health includes a database connection with the restricted role.
+    start('renderer'); // Warm the private HTML service before starting Nginx.
     start('gateway'); // Only 127.0.0.1:8180 is published. External ingress stays paused.
     await smoke(8180, config);
     if (rollback) {
@@ -126,7 +127,7 @@ if (mode === '--apply' || rollback) {
     console.log('Private smoke passed. Keep ingress and registration closed for the release gate.');
   } catch (error) {
     try { audit('failed, keep maintenance active'); }
-    finally { compose(['stop', 'gateway', 'backend']); } // No down, volume removal or automatic schema downgrade.
+    finally { compose(['stop', 'gateway', 'renderer', 'backend']); } // No down, volume removal or automatic schema downgrade.
     throw error;
   }
 }

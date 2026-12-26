@@ -31,3 +31,13 @@ A [publication](../backend/src/main/java/org/madethis/platform/cv/PublicationSer
 **Review.** Why check the host twice? The gateway and application each protect their own boundary. What authorizes a photo? A matching active publication. Can a guest fetch the private API? No.
 
 **Evidence** — 30 backend checks passed, including an isolated anonymous read, a cross-host denial and image withdrawal.
+
+## 4.4 Render the approved website
+
+[Node](../frontend/renderer/server.mjs) accepts a single validated label and sends one request to a fixed internal address. A hostname cannot change the upstream service. The [render function](../frontend/renderer/render.ts) uses Angular's [renderApplication](https://angular.dev/api/platform-server/renderApplication) with the validated canonical host and a fresh request context. It imports the same sheet component as the editor. No dashboard scripts or hydration data are shipped.
+
+Inspect the raw response before trusting what the screen shows. The [browser test](../frontend/e2e/share.lab.ts) checks the title, canonical URL, noindex default, absence of private details, isolation and withdrawal. Keep the Java and Angular previews open. Start the renderer in its own root terminal after building. Run the gateway block in another PowerShell terminal. The last commands are the optional ARM64 archive rehearsal with the verified tools from 8.5.
+
+**Review.** Why a fixed internal path? Prevent the client from choosing a server. Where is the canonical address built? From the configured domain and validated label. Is the draft in the source? No.
+
+**Evidence** — Angular build and lint, the Nginx publishing exercise, closed rebrand and rollback rehearsal, and four ARM64 archive builds passed. Container execution remains unverified.

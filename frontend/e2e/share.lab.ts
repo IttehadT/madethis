@@ -39,6 +39,10 @@ test('review only approved saved fields before sharing a CV', async ({
   await page.getByLabel('Website name').fill(name);
   await button('Claim name').click();
   await expect(page.getByText('Claimed', { exact: true })).toBeVisible();
+  const href = await page.getByRole('link', { name: new RegExp(name) }).getAttribute('href');
+  const host = new URL(href!).hostname + ':8080';
+  const read = (path: string, authority = host) =>
+    request.get('http://127.0.0.1:8080' + path, { headers: { Host: authority }, maxRedirects: 0 });
   await page.getByRole('link', { name: 'Open CV editor' }).click();
 
   await page.getByLabel('Full name').fill('Kai Example');
@@ -64,7 +68,34 @@ test('review only approved saved fields before sharing a CV', async ({
   await check('I approve this exact public preview.').check();
   await button('Publish CV').click();
   await expect(sharing).toContainText('Website published.');
+  if (process.env['TEST_HOSTED'] === 'true') {
+    // Check raw HTML so a client-side filter cannot conceal a server disclosure.
+    const publicPage = await read('/');
+    expect(publicPage.status()).toBe(200);
+    expect(publicPage.headers()['x-robots-tag']).toContain('noindex');
+    expect(publicPage.headers()['cache-control']).toContain('no-store');
+    expect(publicPage.headers()['set-cookie']).toBeUndefined();
+    const html = await publicPage.text();
+    expect(html).toContain('<title>Kai Example</title>');
+    expect(html).toContain('http://' + host + '/');
+    expect(html).toContain('I build learning tools.');
+    expect(html).not.toMatch(/secret@example|<script|\/api\/v1\/me|ng-state/);
+    expect((await read('/internal/public-cv')).status()).toBe(404);
+    expect((await read('/account/settings')).status()).toBe(404);
+    expect((await read('/', 'nested.' + host)).status()).toBe(421);
+    // A new local save must not update published HTML.
+    await page.locator('app-cv-sharing summary').click();
+    await page.getByLabel('Summary').fill('Confidential revision.');
+    await expect(page.getByRole('status')).toHaveText('Saved');
+    expect(await (await read('/')).text()).not.toContain('Confidential revision.');
+    await page.locator('app-cv-sharing summary').click();
+  }
   await check('Remove the public copy').check();
   await button('Unpublish').click();
   await expect(sharing).toContainText('Website unpublished.');
+  if (process.env['TEST_HOSTED'] === 'true') {
+    const neutral = await (await read('/')).text();
+    expect(neutral).not.toContain('Kai Example');
+    expect(neutral).toContain('not been published');
+  }
 });

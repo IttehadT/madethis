@@ -18,8 +18,14 @@ COPY frontend/ ./
 # Compile the production browser assets.
 RUN npm run build
 
-# The official image substitutes BASE_DOMAIN at startup. Dynamic public CV
-# rendering joins the deployment in Phase 4 when published snapshots exist.
+# Only compiled code is copied into the isolated server image. No credentials are needed.
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS renderer
+WORKDIR /app
+COPY --from=build /build/dist/renderer/ /app/
+USER 10001:10001
+ENTRYPOINT ["node","--max-old-space-size=128","/app/server.mjs","--container"]
+
+# The default final stage serves only static Angular files and proxies public reads.
 # Use the web server as the runtime process.
 FROM nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
 # The startup script renders this file into the default virtual host.

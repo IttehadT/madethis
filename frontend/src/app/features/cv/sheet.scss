@@ -44,7 +44,7 @@ p {
 .hint {
   color: var(--placeholder);
 }
-// Use relative type so the same layout works on screen and on paper.
+/* Use relative type so the same layout works on screen and on paper. */
 h3 {
   font-size: 1.08em;
   letter-spacing: 0.04em;
@@ -69,7 +69,7 @@ ul {
 a + a {
   margin-left: 1em;
 }
-// Keep a square crop inside the heading, including for tall source photographs.
+/* Keep a square crop inside the heading, including for tall source photographs. */
 header {
   display: flow-root;
 }
@@ -81,7 +81,7 @@ img {
   border-radius: 50%;
   margin-left: 1em;
 }
-// The accent is also used by underlined links, preserving a non-color cue.
+/* The accent is also used by underlined links, preserving a non-color cue. */
 h2,
 h3 {
   font-family: var(--paper-heading);
@@ -107,13 +107,13 @@ a {
 :host([data-theme='compact']) header {
   padding-bottom: var(--paper-entry);
 }
-// Match the relative height of US Letter in the continuous on-screen preview.
+/* Match the relative height of US Letter in the continuous on-screen preview. */
 :host([data-paper='Letter']) {
   min-height: 129.41cqi;
 }
 
 @media print {
-  // A physical page supplies the outer margin. Remove simulated paper edges and viewport scaling.
+  /* A physical page supplies the outer margin. Remove simulated paper edges and viewport scaling. */
   :host,
   :host([data-paper]) {
     padding: 0;
@@ -126,12 +126,12 @@ a {
   }
   .hint {
     display: none;
-  } // Never export "Your name" for a partial draft.
+  } /* Never export "Your name" for a partial draft. */
   header,
   article,
   li {
     break-inside: avoid;
-  } // Longer-than-page entries can still flow across pages.
+  } /* Longer-than-page entries can still flow across pages. */
   h3,
   h4 {
     break-after: avoid;

@@ -1,6 +1,6 @@
 # madethis
 
-[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). Public CV publishing is the next phase.
+[Search for a website name](http://127.0.0.1:4200/) against the local PostgreSQL registry. Verified accounts can claim one available name automatically and manage it in [account settings](http://127.0.0.1:4200/account/settings). Use **Public preview and privacy** in the CV editor to select exactly what to share on a claimed hosted name. Review the saved copy and explicitly approve it. Publishing, replacement and withdrawal use the [local wildcard setup](docs/BUILD.md#native-wildcard-check).
 
 **Create a private CV.** Sign in and [open the editor](http://127.0.0.1:4200/account/cv) with or without a website name. Add sections and an optional photo. Try the four themes, choose A4 or Letter, then select **Print / PDF** and **Save as PDF** in the browser. On a phone, open **Preview** to see the print controls. The file includes the personal details visible in this private preview. Check it before sharing. The [nine lessons](docs/CV.md) and [build guide](docs/BUILD.md#15-cv-editor) cover verification, autosave, merging and recovery.
 
