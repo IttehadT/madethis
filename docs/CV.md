@@ -88,6 +88,10 @@ In the [Edge exercise](../frontend/e2e/cv.lab.ts), the first test document once 
 
 **Review.** Why wait for the image? Its bytes may still be decoding. Why keep real headings and links? The browser can export selectable text and clickable links. Does printing publish the CV? No. The saved file stays with you.
 
-The gateway logout check failed once immediately after the other browser suite and passed in a fresh request window. The two suites share a loopback peer with a 60-request session budget. The first check did not record the response status, so the precise cause remains unconfirmed. Space the runs as shown in the guide. The native Docker CLI was absent. The standalone Compose binary validated both models. Test Linux container execution and actual device printing separately.
+The gateway logout check failed once immediately after the other browser suite and passed in a fresh request window. The two suites share a loopback peer with a 60-request session budget. The first check did not record the response status, so the precise cause remains unconfirmed. Space the runs as shown in the [logout follow-up](BUILD.md#checking-the-logout-response).
+
+The [session test](../frontend/e2e/session.spec.ts) now checks the original POSTs in order. Without the proof, Spring returns 403. With the proof, Spring sends 303 and the browser follows the link home. Looking only at the final page hides this distinction. After 57 controlled local reads, the test's two proof reads and the rejected POST consumed requests 58–60. The protected POST then returned 429 and a 53-second wait. This reproduces the symptom while keeping the [session budget](../backend/src/main/java/org/madethis/platform/config/BrowserSessionFilter.java) unchanged.
+
+**Environment.** The native Docker CLI was absent. The standalone Compose binary validated both models. Test Linux container execution and actual device printing separately.
 
 **Evidence** — 139 Spring tests, 7 Node tests, 3 Angular tests, format, lint, build, 6 native Edge checks, the CV exercise and 3 gateway checks passed. Three native-only cases skipped at the gateway. All five PDFs passed text, portrait, link, ink, page and margin checks.

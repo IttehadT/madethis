@@ -1803,3 +1803,52 @@ git diff --cached --check
 git commit -m "feat: print private CV previews on A4 or Letter and verify multi-page PDFs"
 git status --short --branch
 ```
+### Checking the logout response
+
+From the repository root, use the native preview and section 2 tools. The Java tests use a controlled clock to verify the boundary. The normal browser test expects the original logout responses to be 403 without proof and 303 with proof. It also checks that the browser follows the redirect home and removes the cookie. Playwright reports only the numeric status and any numeric retry delay for these requests. The formatting command rewrites this one test file. Run the gateway block in [checkpoint 3.9](#checkpoint-39) in a fresh request window.
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp "-Dtest=BrowserSessionTest" test
+if ($LASTEXITCODE) {throw 'Inspect the session tests'}
+Set-Location ..\frontend
+.\node_modules\.bin\prettier.cmd --write e2e/session.spec.ts
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run e2e -- session.spec.ts
+Set-Location ..
+```
+
+**Optional negative control, executed locally.** This deliberately spends the local minute's session allowance. Run it only on an idle disposable preview after the minute changes. Expect one failing test reporting 403 followed by 429 with a retry delay. Never aim it at a shared or live service. Wait for the indicated delay, then repeat the normal check. Keep the quota and the redirect assertion intact.
+
+```powershell
+# Only run this negative control on the private preview with no other active lab.
+if ((Get-Date).Second -gt 37) { Start-Sleep -Seconds (62 - (Get-Date).Second) }
+@'
+for (let i=0; i<57; i++) {
+  const response=await fetch('http://127.0.0.1:4200/api/v1/auth/me');
+  await response.body?.cancel();
+  if(response.status!==403)throw new Error('Unexpected local session state: '+response.status);
+}
+console.log('57 anonymous checks completed.');
+'@ | node --input-type=module -
+if ($LASTEXITCODE) { throw 'Check the local session lab' }
+Set-Location frontend
+npm.cmd run e2e -- session.spec.ts
+# Read the deliberately failing test report before proceeding.
+Set-Location ..
+```
+
+The following local history records the reviewed paths. Check the branch and working tree before staging. Only commit when the normal tests pass and only these intended paths are present. A review failure means stop and inspect the diff. These commands leave GitHub unchanged.
+
+```powershell
+git status --short --branch
+git diff --stat
+git diff -- frontend/e2e/session.spec.ts
+git diff --check
+git add -- frontend/e2e/session.spec.ts docs/BUILD.md docs/CV.md docs/README.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "test: distinguish throttled session requests from logout redirects"
+git status --short --branch
+```

@@ -19,10 +19,26 @@ test('the preview stays anonymous and a session ends only with valid proof', asy
     (await context.cookies()).filter((cookie) => cookie.name === 'platform-local'); // Ignore unrelated cookies.
   expect((await sessions()).length).toBe(0); // A public visit should allocate no session.
 
+  // Fetch follows the 303 automatically. Listen to the two original POST responses
+  // so the report can distinguish proof rejection (403) from throttling (429).
+  const logout: { status: number; retrySeconds?: number }[] = [];
+  page.on('response', (response) => {
+    if (
+      response.request().method() !== 'POST' ||
+      new URL(response.url()).pathname !== '/api/v1/auth/logout'
+    )
+      return;
+    const retry = response.headers()['retry-after']; // Keep only numeric timing, never cookies or a request body.
+    const status = response.status();
+    logout.push(
+      retry && /^\d+$/.test(retry) ? { status, retrySeconds: Number(retry) } : { status },
+    );
+  });
+
   // Keep the token in the page. No cookie value or token needs to cross into the test report.
   await page.evaluate(async () => {
     const read = await fetch('/api/v1/auth/csrf'); // The first explicit GET creates a session.
-    if (!read.ok) throw new Error('Session setup failed');
+    if (!read.ok) throw new Error('Session setup returned HTTP ' + read.status);
     await read.json(); // Consume the response body. The second GET will supply a fresh mask.
   });
   const cookies = await sessions();
@@ -37,6 +53,7 @@ test('the preview stays anonymous and a session ends only with valid proof', asy
     const url = '/api/v1/auth/logout'; // A real POST rather than navigation to a logout link.
     const denied = await fetch(url, { method: 'POST' }); // Omit the CSRF request header on purpose.
     const read = await fetch('/api/v1/auth/csrf'); // Fetch a request token from the same session.
+    if (!read.ok) throw new Error('Proof refresh returned HTTP ' + read.status);
     const { token }: { token: string } = await read.json(); // Destructure the one public field.
     const allowed = await fetch(url + '?next=https://other.test', {
       method: 'POST',
@@ -44,6 +61,8 @@ test('the preview stays anonymous and a session ends only with valid proof', asy
     });
     return { denied: denied.status, redirected: allowed.redirected, url: allowed.url }; // No credentials.
   });
+  // Check the exact statuses before the final navigation. A failed check exposes only safe diagnostics.
+  expect(logout).toEqual([{ status: 403 }, { status: 303 }]);
   expect(result.denied).toBe(403); // Missing proof prevented logout.
   expect(result.redirected).toBe(true); // The protected write was accepted.
   expect(result.url).toBe(page.url()); // User input cannot redirect to another website.

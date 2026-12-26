@@ -104,6 +104,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 3.7 | [Protect private photos](CV.md#37-protect-private-photos). 17 backend tests passed, including quota, owner, export and removal cases. Lint, Angular build and the WebP browser lab passed. Three encrypted restores, missing-file rejection and the closed release rehearsal passed. | Next is 3.8. |
 | 2026-12-26 | 3.8 | [Switch CV themes](CV.md#38-switch-cv-themes). 22 backend tests, format, lint, build, the Edge CV lab and the authenticated Inspector lab passed. All four themes retained text, passed the 4.5 contrast check on the tested sample and fit desktop and phone previews. | Next is 3.9. |
 | 2026-12-26 | 3.9 | [Print a private CV](CV.md#39-print-a-private-cv). 139 Spring tests, 7 Node tests, 3 Angular tests, format, lint, build, 6 native Edge checks, the CV exercise and 3 gateway checks passed. Three native-only cases skipped at the gateway. All five PDFs passed text, portrait, link, ink, page and margin checks. | Review the editor before Phase 4. |
+| 2026-12-26 | 3.9 follow-up | [Logout diagnostics](BUILD.md#checking-the-logout-response). Eight Spring tests, format, lint, the native session test and three gateway tests passed. Three native-only tests skipped at the gateway. A deliberate local limit check reported HTTP 429 on request 61 with a 53-second delay. | Keep the minute windows separate. Review the editor before Phase 4. |
 
 ## Open issues and decisions
 
