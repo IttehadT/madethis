@@ -53,3 +53,22 @@ Use `hold_signup` to stop new registration, `hold_alias` to pause new forwarding
 **Review.** Does a hold revoke a connection? No. What serializes the last queue slot? A database row lock. What if a mail submission is uncertain? Review the receipt before trying again.
 
 **Evidence** — 131 backend tests passed, including saturation, withheld work, removal during a pause, private alerts and disabled writes. Angular lint and build passed.
+
+## 8.4 Rehearse encrypted recovery
+
+[backup.sh](../infra/scripts/backup.sh) uses a PostgreSQL snapshot to count and dump the same database version. Mail lives in PostgreSQL today. A separate encrypted recovery record captures later removals. The copy omits authorization rows, recovery tokens, sessions, pending changes and operator roles. It carries public metadata and the release ID. Keep a protected copy of any custom branding asset separately. Future media will need a consistent asset snapshot. See the official [pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html), [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html) and [GnuPG commands](https://www.gnupg.org/documentation/manuals/gnupg/Operational-GPG-Commands.html).
+
+**Operator example, never run against public data as a test.** On an encrypted staging volume set `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, protected libpq credentials, absolute `PROJECT_CONFIG_FILE`, private absolute `BACKUP_DIR` and the verified full public fingerprint in `BACKUP_RECIPIENT`. Set `BACKUP_LIMIT_BYTES` below the actual available allowance. The ceiling defaults to 18 GiB. Run `bash infra/scripts/backup.sh` and store its output path and SHA-256 digest in a trusted independent record. Keep private keys separate. The four encrypted files travel together. Do not carry forward private auth settings from the source.
+
+On an isolated recovery machine with the restore key, select a protected `RESTORE_TMP`, set PGHOST to 127.0.0.1 and use a fresh database name. Replace shell variables with verified references. [restore.sh](../infra/scripts/restore.sh) checks both bundles and freshness, verifies the schema version and data counts, applies restrictions and leaves all holds on.
+
+```bash
+bash infra/scripts/restore.sh restore_review "$snapshot" "$digest" "$latest" "$latest_digest"
+bash infra/scripts/backup.sh --prune
+```
+
+Use the newest trusted record, even for a stale snapshot. A ledger older than 24 hours is refused. Reconcile every subsequent deletion and provider record before reopening. Restore makes no live requests and never switches traffic. Login sessions and admin roles need explicit renewal. A failed target must remain isolated. Keep the latest two verified bundles. Prune checks fingerprints and refuses unrecognized directories. Review unverified or overdue copies manually. A capacity refusal requires operator attention. There is no automatic upload, purchase, key provisioning or remote deletion.
+
+**Review.** Why separate the recovery record? The original dump predates later removals. Who holds the private key? The restore operator. What proves recoverability? A real restore followed by checks of both content and restrictions.
+
+**Evidence** — Three isolated PostgreSQL 18.7 restores passed with synthetic data. Missing key, damaged ciphertext, insufficient space and an existing target were refused. Two verified replacements survived pruning. No cloud resources were used.

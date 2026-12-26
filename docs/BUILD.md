@@ -323,60 +323,6 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
-### Checkpoint 8.3
-
-[Lesson](OPERATIONS-LAB.md#83-operating-limits-and-alerts)
-
-```powershell
-Set-Location backend
-.\mvnw.cmd -o -B -ntp verify
-Set-Location ..
-Set-Location frontend
-.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html
-npm.cmd run lint
-npm.cmd run build
-Set-Location ..
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs frontend/src/app/features/account infra/nginx.conf.template
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: expose private operational alerts and pause admissions without blocking cleanup"
-git status --short --branch
-```
-
-### Checkpoint 8.2
-
-[Lesson](OPERATIONS-LAB.md#82-export-and-erase-an-account)
-
-```powershell
-Set-Location backend
-.\mvnw.cmd -o -B -ntp verify
-Set-Location ..
-Set-Location frontend
-.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html e2e/safety.lab.ts playwright.config.ts
-npm.cmd run lint
-npm.cmd run build
-Set-Location ..
-# Restart Spring from section 3 after building the JAR. Use a disposable local account.
-Set-Location frontend
-$env:EDGE_BROWSER='true'
-$env:SAFETY_LAB='true'
-try { npm.cmd run e2e } finally { Remove-Item Env:SAFETY_LAB }
-Set-Location ..
-git status --short --branch
-git diff --stat
-git diff --check
-git ls-files --others --exclude-standard
-git add -- backend/src docs frontend/src/app frontend/e2e/safety.lab.ts frontend/playwright.config.ts infra/nginx.conf.template infra/scripts/ledger.sql infra/scripts/replay.sql
-git diff --cached --stat
-git diff --cached --check
-git commit -m "feat: export owner data and erase accounts with durable recovery markers"
-git status --short --branch
-```
-
 ## 9. Phase 1 identity lab
 
 [Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.
@@ -1320,5 +1266,98 @@ git add -- backend/src docs frontend/src/app infra/nginx.conf.template infra/scr
 git diff --cached --stat
 git diff --cached --check
 git commit -m "feat: protect moderation and restore reported handles after verified cleanup"
+git status --short --branch
+```
+
+### Checkpoint 8.2
+
+[Lesson](OPERATIONS-LAB.md#82-export-and-erase-an-account)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html e2e/safety.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+# Restart Spring from section 3 after building the JAR. Use a disposable local account.
+Set-Location frontend
+$env:EDGE_BROWSER='true'
+$env:SAFETY_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:SAFETY_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app frontend/e2e/safety.lab.ts frontend/playwright.config.ts infra/nginx.conf.template infra/scripts/ledger.sql infra/scripts/replay.sql
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: export owner data and erase accounts with durable recovery markers"
+git status --short --branch
+```
+
+### Checkpoint 8.3
+
+[Lesson](OPERATIONS-LAB.md#83-operating-limits-and-alerts)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app/features/account infra/nginx.conf.template
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: expose private operational alerts and pause admissions without blocking cleanup"
+git status --short --branch
+```
+
+### Checkpoint 8.4
+
+[Lesson](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery)
+
+```powershell
+# One-time Windows setup from the repository root. Obtain the [EDB PostgreSQL 18.7 archive] from the official binaries page.
+$ErrorActionPreference='Stop'
+$zip='.local/pg-client-18.7.zip'
+if (!(Test-Path $zip)) { curl.exe --fail --silent --show-error --max-time 180 --retry 2 https://get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip -o $zip }
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne 'ead0bbc27fb678fa24dcf86b738981323042abd073c744103bf7f3aed23f9a33') {throw 'Archive mismatch'}
+New-Item -ItemType Directory .local/pg-client -Force | Out-Null
+tar.exe -xf $zip -C .local/pg-client pgsql/bin/pg_dump.exe pgsql/bin/pg_restore.exe pgsql/bin/psql.exe pgsql/bin/createdb.exe "pgsql/bin/*.dll"
+if ($LASTEXITCODE) {throw 'Extraction failed'}
+.local\pg-client\pgsql\bin\pg_dump.exe --version
+.local\pg-client\pgsql\bin\pg_restore.exe --version
+# Git for Windows includes Bash and GnuPG. Use the local test credentials only.
+$env:PATH="$root\.local\pg-client\pgsql\bin;C:\Program Files\Git\usr\bin;$env:PATH"
+$env:PGDATABASE="madethis_test"
+$env:PGHOST="127.0.0.1"
+$env:PGUSER="madethis_local"
+$env:PGPORT="55438"
+$env:PGPASSWORD="local_demo_only"
+
+try {
+  & 'C:\Program Files\Git\bin\bash.exe' infra/scripts/rehearse-recovery.sh
+  if ($LASTEXITCODE) { throw 'Read the failing recovery step before retrying' }
+} finally { Remove-Item Env:PGPASSWORD }
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- docs infra/scripts/backup.sh infra/scripts/restore.sh infra/scripts/rehearse-recovery.sh
+git update-index --chmod=+x -- infra/scripts/backup.sh infra/scripts/restore.sh infra/scripts/rehearse-recovery.sh
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: rehearse encrypted backup, restricted recovery and verified retention"
 git status --short --branch
 ```

@@ -350,13 +350,15 @@ Before deployment capture release tag, migration version and backup ID. On backw
 
 ### 5.1 Backup strategy
 
+[Local rehearsal and command contract](OPERATIONS-LAB.md#84-rehearse-encrypted-recovery) use PostgreSQL custom dumps, GnuPG and separately verified recovery records. The operator must provide protected key storage, an independent trusted digest record, encrypted staging, daily scheduling and a current off-host ledger. Off-host transfers, provider billing checks and an ARM64 recovery remain release gates.
+
 - Daily consistent `pg_dump` custom-format plus persistent processed media, mail data in DB, public config and release manifest. To ensure DB/asset consistency, freeze profile/media mutations briefly using maintenance mode or produce a documented snapshot protocol. No raw mail temporary files persisted. Include version/IDs, counts, checksum and migration version. Do not put plaintext passwords, tokens or backup private key inside the archive. Secret config and OAuth signing key backed up separately in encrypted owner-controlled storage. Use age/GPG or supported vetted encryption. Encrypt before upload with offline/separate restore key. Never upload unencrypted user data.
 - Keep object storage private, scoped credential, HTTPS, integrity checksum and bounded retention. Verify free-only quota and estimated next archive before sending. Initially keep latest two daily successful encrypted backups if <= 18 GiB combined on free-only account (<= 8 GiB standard during trial). Retain separately encrypted local copy off VM, weekly/monthly only within actual budget. Do not delete last known-good copy before successful verification. Prune older backup data within security/privacy retention (max 30 days unless documented obligation). Add alert if quota prevents backup. Pause new admissions if loss of recovery assurance. Use object requests under 50,000/month (very few daily). Optional eligible volume backup within five cap. Does not replace logical DB backup.
 - Retain a separate encrypted record of deletions, suspensions and permanently retired mail names to prevent older backups from reactivating them. Keep distinct from old DB snapshot. Reapply after restore. If latest state uncertain, leave accounts/public DNS and email disabled until reviewed. Do not restore older secrets or forward destinations blindly. Rotate compromised keys and revoke restored sessions/MCP grants when appropriate.
 
 ### 5.2 Restore drill
 
-Document and implement `infra/scripts/backup.sh` and `infra/scripts/restore.sh` with explicit target, backup manifest/checksum validation, resource limits and production safeguards. Restore into a fresh isolated database and media volume first. Keep the live database untouched.
+Use `infra/scripts/backup.sh` and `infra/scripts/restore.sh` with explicit target, backup manifest/checksum validation, resource limits and production safeguards. Restore into a fresh isolated database and media volume first. Keep the live database untouched.
 
 1. Select trusted backup and retrieve encrypted file. Verify hash and decrypt with protected key in private temporary directory.
 2. Bring up clean compatible PostgreSQL container, restore schema/data via `pg_restore`, restore only referenced media and correct permissions.
