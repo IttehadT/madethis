@@ -99,4 +99,76 @@ class SafetyTest extends PostgresIntegrationTest {
         db.update("UPDATE platform.access_grants SET reauthenticated_at=NULL WHERE id=?",admin.grant());
         mvc.perform(browser(get(queue),admin)).andExpect(status().isPreconditionRequired());
     }
+
+    private MockHttpServletRequestBuilder erase(Member member, String body) {
+        return browser(delete("/api/v1/me"),member).header("Origin","http://"+host)
+                .session(new org.springframework.mock.web.MockHttpSession()).with(csrf().asHeader())
+                .contentType("application/json").content(body);
+    }
+
+    @Test
+    void exportAndDeletionArePrivateAndDoNotWaitForProviderRecovery() throws Exception {
+        var owner=account();
+        var other=account();
+        var old=session(owner.owner()); // Another device must lose access on the same commit.
+        db.update("INSERT INTO platform.handles(id,user_id,handle,mail_used) VALUES (?,?,'erase-me',true)",claim,owner.owner());
+        db.update("""
+                INSERT INTO platform.email_aliases(handle_id,owner_id,scope,state,destination)
+                VALUES (?,?,gen_random_uuid(),'READY','private@example.test')
+                """,claim,owner.owner());
+        db.update("""
+                INSERT INTO platform.mail_messages(alias_id,folder,peer,subject,body,delivery)
+                VALUES (?,'inbox','peer@example.test','Test','Retained text','RECEIVED')
+                """,claim);
+        String path="/api/v1/me/export";
+        String yes="{\"confirmed\":true}";
+        db.update("UPDATE platform.access_grants SET reauthenticated_at=NULL WHERE id=?",old.grant());
+        mvc.perform(browser(get(path),old)).andExpect(status().isPreconditionRequired());
+        mvc.perform(erase(old,yes)).andExpect(status().isPreconditionRequired());
+        var otherData=mvc.perform(browser(get(path),other)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(otherData).doesNotContain("Retained text","private@example.test");
+        var own=mvc.perform(browser(get(path),owner)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control","no-store")).andReturn().getResponse().getContentAsString();
+        assertThat(own).contains("Retained text","private@example.test","erase-me").doesNotContain(
+                "password_hash","secret","token",owner.grant().toString(),other.owner().toString());
+        mvc.perform(erase(owner,"{\"confirmed\":false}")).andExpect(status().isBadRequest());
+        mvc.perform(erase(owner,yes).with(csrf().asHeader().useInvalidToken())).andExpect(status().isForbidden());
+        mvc.perform(erase(owner,yes)).andExpect(status().isAccepted());
+        mvc.perform(browser(get(path),old)).andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.mail_messages WHERE alias_id=?",Integer.class,claim)).isZero();
+        assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,claim)).isEqualTo("CLEANUP");
+        assertThat(db.queryForObject("SELECT operation FROM platform.email_aliases WHERE handle_id=?",String.class,claim)).isEqualTo("REMOVE");
+    }
+
+    @Test
+    void staleRecoveryCannotResurrectAccountsClaimsOrMailNames() throws Exception {
+        var deleted=account();
+        var suspended=account();
+        db.update("INSERT INTO platform.handles(id,user_id,handle) VALUES (?,?,'disabled')",claim,suspended.owner());
+        db.execute("CREATE TEMP TABLE recovery(kind text,identity uuid,label text) ON COMMIT DROP");
+        db.update("INSERT INTO recovery VALUES ('DELETE',?,NULL),('SUSPENDED',?,'disabled'),('RETIRED',gen_random_uuid(),'past-mail')",
+                deleted.owner(),claim);
+        var replay=Files.readString(Path.of("../infra/scripts/replay.sql"));
+        db.execute(replay); // Simulate the restore after a crash, without touching the development database.
+        db.execute(replay); // An interrupted rehearsal can be repeated safely.
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.users WHERE id=?",Integer.class,deleted.owner())).isZero();
+        assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,claim)).isEqualTo("SUSPENDED");
+        assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE handle='past-mail'",String.class)).isEqualTo("RETIRED");
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.access_grants",Integer.class)).isZero();
+    }
+
+    @Test
+    void deleteDetachesHostedNameAndExpiresOnlyOldCompletedMarkers() throws Exception {
+        var user=account();
+        db.update("INSERT INTO platform.handles(id,user_id,handle,mail_used) VALUES (?,?,'gone-mail',true)",claim,user.owner());
+        mvc.perform(erase(user,"{\"confirmed\":true}")).andExpect(status().isAccepted());
+        assertThat(db.queryForObject("SELECT status FROM platform.handles WHERE id=?",String.class,claim)).isEqualTo("RETIRED");
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.users WHERE id=?",Integer.class,user.owner())).isZero();
+        assertThat(db.update("UPDATE platform.deletions SET requested_at=now()-interval '91 days' WHERE owner_id=?",user.owner())).isOne();
+        privacy.finish();
+        assertThat(db.queryForObject("SELECT count(*) FROM platform.deletions WHERE owner_id=?",Integer.class,user.owner())).isZero();
+    }
+
+    @Autowired Privacy privacy; // Drive the scheduled sweep on demand.
 }

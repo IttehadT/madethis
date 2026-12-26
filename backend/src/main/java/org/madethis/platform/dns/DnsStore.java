@@ -117,6 +117,12 @@ class DnsStore {
                 .param("id",claim.id()).update(); // enqueue already advanced a pending revision.
     }
 
+    void blockForDeletion(UUID id) {
+        // This transition stays inside the erasure transaction. Other readers never see it as active.
+        db.sql("UPDATE platform.handles SET blocked=true,status='ACTIVE' WHERE id=:id AND status='SUSPENDED'")
+                .param("id", id).update(); // finishRelease will make this name permanently unavailable.
+    }
+
     Claim moderation(UUID actor, UUID id, String reason) {
         // Membership is read inside the same transaction as the immutable audit decision.
         if (!db.sql("SELECT EXISTS(SELECT 1 FROM platform.user_roles WHERE user_id=:actor AND role='ADMIN')")

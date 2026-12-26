@@ -2,10 +2,56 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Installation, account, handle, DNS, webmail and MCP API",
-    "version": "8.1.0",
+    "version": "8.2.0",
     "description": "Only the application host can use the API. A separate public host serves the root document. The gateway rejects unexpected hosts with 421 before routing."
   },
   "paths": {
+    "/api/v1/me/export": {
+      "get": {
+        "summary": "Download private account data",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Download private account data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Confirm identity first"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/public/reports": {
       "post": {
         "summary": "Report a handle without identifying the reporter",
@@ -1934,6 +1980,58 @@
       }
     },
     "/api/v1/me": {
+      "delete": {
+        "summary": "Erase my account and queue provider withdrawal",
+        "security": [
+          {
+            "productionSession": []
+          },
+          {
+            "developmentSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestProof"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Erase"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Erase my account and queue provider withdrawal"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Session or request proof denied"
+          },
+          "409": {
+            "description": "Resource changed or awaiting cleanup"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "428": {
+            "description": "Confirm identity first"
+          },
+          "429": {
+            "description": "Rate or capacity limit reached"
+          },
+          "503": {
+            "description": "Disabled or inventory unavailable"
+          }
+        }
+      },
       "get": {
         "summary": "Read the signed-in account's handle status",
         "security": [
@@ -2858,6 +2956,178 @@
       }
     },
     "schemas": {
+      "Erase": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "confirmed"
+        ]
+      },
+      "PrivateData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "signInMethods": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "handle": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "desiredMode": {
+                    "type": "string"
+                  },
+                  "appliedMode": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "handle",
+                  "status",
+                  "desiredMode",
+                  "appliedMode",
+                  "target"
+                ]
+              }
+            ]
+          },
+          "mailbox": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "destination": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "messages": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
+                        "peer": {
+                          "type": "string"
+                        },
+                        "reply_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reference_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "omitted": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "read_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "delivery": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "folder",
+                        "peer",
+                        "reply_to",
+                        "reference_id",
+                        "subject",
+                        "body",
+                        "omitted",
+                        "created_at",
+                        "read_at",
+                        "delivery"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "destination",
+                  "state",
+                  "messages"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "createdAt",
+          "hasPassword",
+          "signInMethods",
+          "website",
+          "mailbox"
+        ]
+      },
       "Report": {
         "type": "object",
         "additionalProperties": false,

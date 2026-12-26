@@ -218,6 +218,35 @@
       </div>
     }
   </section>
+  <section>
+    <h2>Privacy and data</h2>
+    <p>
+      Your export includes private messages and forwarding details. Keep the file somewhere safe.
+    </p>
+    <a href="/account/privacy">Read the privacy notice</a>
+    @if (user.recent) {
+      <a href="/api/v1/me/export" download="account.json">Download my data</a>
+      @if (deleting()) {
+        <p>
+          Delete {{ user.email }}, its messages and all sign-in methods? You will lose access
+          immediately. Active mail names retire permanently. Provider cleanup can take longer. This
+          cannot be undone.
+        </p>
+        <div class="row">
+          <button type="button" (click)="deleting.set(false)">Keep account</button>
+          <button type="button" [disabled]="busy()" (click)="erase()">
+            Permanently delete account
+          </button>
+        </div>
+      } @else {
+        <button type="button" [disabled]="busy()" (click)="deleting.set(true)">
+          Delete account
+        </button>
+      }
+    } @else {
+      <p>Complete the security check above to download your data or delete this account.</p>
+    }
+  </section>
 } @else if (error()) {
   <h1 id="account-title">Sign in required</h1>
   <p role="alert">{{ error() }}</p>

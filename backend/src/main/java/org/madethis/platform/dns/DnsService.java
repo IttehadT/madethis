@@ -113,6 +113,17 @@ public class DnsService {
         return new Receipt(claim.revision()+1,"PENDING"); // Ownership stays attached until verified absence.
     }
 
+    /** Account erasure runs under the owner's lock and must not bypass ordinary withdrawal. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void eraseWebsite(UUID owner) {
+        var claim = store.owned(owner, true); // Lock the claim after the user, before the mailbox.
+        mail.withdraw(claim.id()); // Cancel queued sends and request provider removal.
+        if (claim.status().equals("SUSPENDED")) store.blockForDeletion(claim.id());
+        if (claims.finishRelease(owner, claim.handle(), false)) return; // Already safely hosted.
+        if (claims.finishRelease(owner, claim.handle(), true)) return; // Cleanup finished first.
+        store.withdraw(claim, "RELEASE"); // Keep ownership until both provider checks succeed.
+    }
+
     record Suspension(boolean confirmed, String reason) {}
 
     /** A recent browser check alone is insufficient. The repository also checks operator-granted ADMIN. */

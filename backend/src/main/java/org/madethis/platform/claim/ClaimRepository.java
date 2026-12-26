@@ -94,8 +94,8 @@ public class ClaimRepository {
         return db.sql("""
                 WITH released AS (
                     UPDATE platform.handles SET user_id=NULL, revision=revision+1,
-                        status=CASE WHEN mail_used THEN 'RETIRED' ELSE 'HELD' END,
-                        hold_until=CASE WHEN NOT mail_used THEN statement_timestamp()+interval '720 hours' END
+                        status=CASE WHEN mail_used OR blocked THEN 'RETIRED' ELSE 'HELD' END,
+                        hold_until=CASE WHEN NOT mail_used AND NOT blocked THEN statement_timestamp()+interval '720 hours' END
                     WHERE user_id=:owner AND handle=:key AND status=:expected
                         AND NOT EXISTS (SELECT 1 FROM platform.dns_jobs j WHERE j.handle_id=handles.id)
                         AND NOT EXISTS (SELECT 1 FROM platform.email_aliases a WHERE a.handle_id=handles.id)

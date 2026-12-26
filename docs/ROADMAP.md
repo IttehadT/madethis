@@ -103,7 +103,7 @@ Use this checklist for feature status. The [documentation index](README.md) hold
 Finish 8.1–8.5 with the services already available. Extend their tests when the CV features land. Leave the release decision for 8.6–8.13.
 
 - [x] **8.1** Implement protected admin setup, reports on handles, suspension and controlled restoration. Verify mailbox privacy and provider cleanup. Public CV pages will reuse the reporting service in 4.6. [Lesson](OPERATIONS-LAB.md#81-review-reported-handles).
-- [ ] **8.2** Implement account export, reauthenticated deletion, revocation and cleanup for existing data. Exercise retention and replay of deletions, suspensions and retired names. Review privacy and abuse notices. Extend export and deletion in 3.7 and 4.5.
+- [x] **8.2** Implement account export, reauthenticated deletion, revocation and cleanup for existing data. Exercise retention and replay of deletions, suspensions and retired names. Review privacy and abuse notices. Extend export and deletion in 3.7 and 4.5. [Lesson](OPERATIONS-LAB.md#82-export-and-erase-an-account).
 - [ ] **8.3** Add private health, metrics, redacted logs, alerts and emergency feature switches. Test capacity limits, queue saturation and provider outages without exposing personal data or triggering purchases.
 - [ ] **8.4** Implement encrypted backups, retention and verified restore into isolated storage. Simulate a stale backup, missing key and corrupt archive. Demonstrate that deleted users and retired names stay disabled.
 - [ ] **8.5** Build pinned ARM64 images and checked deployment, migration, rollback and domain migration procedures. Rehearse a failed upgrade and rebrand in isolation. Preserve volumes and unrelated records.

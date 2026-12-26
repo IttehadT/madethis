@@ -21,3 +21,15 @@ Sign in again, confirm identity in Settings and open [/account/moderation](http:
 **Review.** Why use a UUID? The spelling may be reused. What does 202 reveal about ownership? Nothing. Can removing a report restore a suspended name? No.
 
 **Evidence** — 21 backend checks passed, including real operator SQL, revocation, admin privacy, DNS withdrawal, blocked restoration and replay. Angular lint and build passed.
+
+## 8.2 Export and erase an account
+
+In Settings, confirm your identity and choose **Download my data**. [PrivacyStore](../backend/src/main/java/org/madethis/platform/operations/PrivacyStore.java) uses one database snapshot and explicit fields. The JSON includes the current email, linked methods, website, DNS target, forwarding setup and retained messages. Keep downloads private. Message storage is bounded to 100 entries and 5 MiB. No provider credentials, session secrets or password hashes belong in the document.
+
+The first delete click asks for confirmation. The second sends only `{"confirmed":true}`. [Privacy](../backend/src/main/java/org/madethis/platform/operations/Privacy.java) rechecks the browser, cancels pending sends, clears messages and credentials, revokes grants and requests withdrawal in one transaction. A suspended shell keeps the provider relationships intact until cleanup finishes. The login address is replaced, and provider details needed for withdrawal remain private. Previously activated mail names and deleted suspended claims remain unavailable. Anonymous quota charges retain their existing expiry rules. A separate UUID marker lasts 90 days or until the cleanup finishes, whichever is later. See [the user notice](../frontend/src/app/features/account/account.html). Final public policy review is still required.
+
+[Recovery replay](../infra/scripts/replay.sql) invalidates restored permissions and holds affected names offline. Run it only through an isolated restore using a newer independently protected [recovery record](../infra/scripts/ledger.sql). Uncertain records stay quarantined for operator reconciliation. Future CV and asset exports arrive with the editor.
+
+**Review.** Why a separate marker? A backup might predate deletion. Does 202 mean all providers finished? No. Why delete tokens immediately? Another browser must lose access before cleanup finishes.
+
+**Evidence** — 127 backend checks passed, including two replays, cross-owner export isolation, marker expiry and deletion during cleanup. Angular lint and build plus the 390 px Edge report, export and deletion lab passed.

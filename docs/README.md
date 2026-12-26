@@ -1,6 +1,6 @@
 # madethis documentation
 
-**Phase 8 operational preparation.** Next is 8.2. See the [lessons](OPERATIONS-LAB.md) and [commands](BUILD.md#14-operations-lab). No production deployment.
+**Phase 8 operational preparation.** Next is 8.3. See the [lessons](OPERATIONS-LAB.md) and [commands](BUILD.md#14-operations-lab). No production deployment.
 
 ## Where to look
 
@@ -91,6 +91,7 @@ Update the opening status when work changes hands. Record a short row per meanin
 | 2026-12-26 | 7.5 | [Review a DNS proposal](MCP.md#75-review-a-dns-proposal). 31 backend checks passed, including replay, consent loss, expiry, cancellation, stale claims and CSRF. Angular lint and build passed. | Next is 7.6. |
 | 2026-12-26 | 7.6 | [Verify and disconnect](MCP.md#76-verify-and-disconnect). 122 backend, 7 Node and 3 Angular tests passed. Format, lint, production build, 6 native Edge tests, 1 Inspector lab and 3 gateway checks passed. The gateway skipped 3 native-only cases. | Owner review. |
 | 2026-12-26 | 8.1 | [Review reported handles](OPERATIONS-LAB.md#81-review-reported-handles). 21 backend checks passed, including real operator SQL, revocation, admin privacy, DNS withdrawal, blocked restoration and replay. Angular lint and build passed. | Next is 8.2. |
+| 2026-12-26 | 8.2 | [Export and erase an account](OPERATIONS-LAB.md#82-export-and-erase-an-account). 127 backend checks passed, including two replays, cross-owner export isolation, marker expiry and deletion during cleanup. Angular lint and build plus the 390 px Edge report, export and deletion lab passed. | Next is 8.3. |
 
 ## Open issues and decisions
 

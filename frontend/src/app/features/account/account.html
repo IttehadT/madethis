@@ -30,6 +30,28 @@
         Continue with test account
       </button>
       <button type="button" [disabled]="busy()" (click)="finish(true)">Cancel</button>
+    } @else if (screen === 'deleted') {
+      <h1 id="account-title">Account access ended</h1>
+      <p>Your deletion request was accepted. DNS and email cleanup may still be running.</p>
+    } @else if (screen === 'privacy') {
+      <h1 id="account-title">Privacy and fair use</h1>
+      <p>
+        We store sign-in details, website settings and retained mail to run your account. Only your
+        account can read the mailbox. Forwarding sends a copy to the address you verify.
+      </p>
+      <p>
+        Download your data before deleting your account. Deletion ends access and removes retained
+        messages. External hosts, recipients and caches may still hold copies. We keep routing
+        details until cleanup completes. Names used for mail cannot be claimed again.
+      </p>
+      <p>
+        Backups are limited to 30 days. Report categories and security decisions are kept for up to
+        90 days. Unresolved withdrawals stay blocked until verified.
+      </p>
+      <p>
+        Phishing, spam, impersonation and harassment are prohibited. Reports can lead to suspension.
+      </p>
+      <a href="/account/report">Report abuse</a>
     } @else if (screen === 'report' || screen === 'moderation') {
       <app-safety />
     } @else if (screen === 'connect') {

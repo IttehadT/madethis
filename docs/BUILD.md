@@ -323,6 +323,36 @@ git commit -m "docs: record passing GitHub checks and remaining container exerci
 git status --short --branch
 ```
 
+### Checkpoint 8.2
+
+[Lesson](OPERATIONS-LAB.md#82-export-and-erase-an-account)
+
+```powershell
+Set-Location backend
+.\mvnw.cmd -o -B -ntp verify
+Set-Location ..
+Set-Location frontend
+.\node_modules\.bin\prettier.cmd --write src/app/features/account src/app/app.html e2e/safety.lab.ts playwright.config.ts
+npm.cmd run lint
+npm.cmd run build
+Set-Location ..
+# Restart Spring from section 3 after building the JAR. Use a disposable local account.
+Set-Location frontend
+$env:EDGE_BROWSER='true'
+$env:SAFETY_LAB='true'
+try { npm.cmd run e2e } finally { Remove-Item Env:SAFETY_LAB }
+Set-Location ..
+git status --short --branch
+git diff --stat
+git diff --check
+git ls-files --others --exclude-standard
+git add -- backend/src docs frontend/src/app frontend/e2e/safety.lab.ts frontend/playwright.config.ts infra/nginx.conf.template infra/scripts/ledger.sql infra/scripts/replay.sql
+git diff --cached --stat
+git diff --cached --check
+git commit -m "feat: export owner data and erase accounts with durable recovery markers"
+git status --short --branch
+```
+
 ## 9. Phase 1 identity lab
 
 [Lessons, examples and review answers](IDENTITY.md) follow each checkpoint. For the first compile after a dependency change run `.\mvnw.cmd -B -ntp compile` in `backend` to populate the cache. Then follow sections 3 and 4. Restart the backend after packaging. Tests create disposable accounts and use the development mail budget. Use only a native test preview with synthetic data. A local process restart clears captured links, sessions and short cooldowns. PostgreSQL retains the account rows and overall budget.

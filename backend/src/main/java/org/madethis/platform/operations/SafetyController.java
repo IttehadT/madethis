@@ -21,7 +21,31 @@ import org.springframework.web.bind.annotation.*;
 class SafetyController {
     private final Moderation moderation;
 
-    SafetyController(Moderation moderation) { this.moderation = moderation; }
+    private final Privacy privacy; // Private actions share the authenticated session boundary.
+
+    SafetyController(Moderation moderation, Privacy privacy) {
+        this.moderation = moderation;
+        this.privacy = privacy;
+    }
+
+    /** Use an attachment to keep the private document out of Angular state and history. */
+    @GetMapping(value="/me/export",produces="application/json")
+    org.springframework.http.ResponseEntity<String> export(@AuthenticationPrincipal Member member) {
+        return org.springframework.http.ResponseEntity.ok().header("Cache-Control","no-store")
+                .header("Content-Disposition","attachment; filename=account.json").body(privacy.export(member));
+    }
+
+    /** Only accept the explicit confirmation literal. The browser session selects the account. */
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void delete(@AuthenticationPrincipal Member member, @RequestBody tools.jackson.databind.JsonNode decision,
+                jakarta.servlet.http.HttpServletRequest request) {
+        privacy.delete(member,decision.isObject() && decision.size()==1 && decision.path("confirmed").isBoolean()
+                && decision.path("confirmed").asBoolean());
+        var session=request.getSession(false); // Invalidate this server-side session after the commit.
+        if (session!=null) session.invalidate();
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
 
     @PostMapping("/public/reports")
     @ResponseStatus(HttpStatus.ACCEPTED)

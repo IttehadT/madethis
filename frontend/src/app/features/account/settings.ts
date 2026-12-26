@@ -64,6 +64,7 @@ export class Settings {
   protected readonly message = signal('');
   protected readonly error = signal('');
   protected readonly alternate = signal(false); // The second fixed provider account is useful for linking exercises.
+  protected readonly deleting = signal(false); // Only an explicit second confirmation submits erasure.
   protected readonly pending = signal<{ action: 'revoke' | 'unlink'; value: string } | null>(null); // Review before removal.
 
   constructor() {
@@ -138,6 +139,23 @@ export class Settings {
       await this.load(); // Recheck expiry and recent identity after an uncertain outcome.
     } finally {
       this.busy.set(false); // Re-enable controls even after a network error.
+    }
+  }
+
+  /** Never retry an uncertain deletion. Reload to learn whether the old session is still valid. */
+  protected async erase(): Promise<void> {
+    if (!this.deleting() || this.busy()) return;
+    this.busy.set(true);
+    this.deleting.set(false);
+    this.error.set('');
+    try {
+      await this.api.write('DELETE', 'dashboard', { confirmed: true }); // The session identifies this account.
+      location.replace('/account/deleted'); // Clear private data from the active page.
+    } catch (error) {
+      this.error.set(this.api.explain(error));
+      await this.load();
+    } finally {
+      this.busy.set(false);
     }
   }
 
